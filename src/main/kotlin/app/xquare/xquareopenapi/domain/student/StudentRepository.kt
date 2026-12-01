@@ -41,6 +41,11 @@ interface StudentRepository : JpaRepository<Student, Long> {
     @Query("select s from Student s where s.club.id in :clubIds order by s.studentNumber")
     fun findAllByClubIdIn(clubIds: Collection<Long>): List<Student>
 
+    // 수정이 쓴다. 읽은 뒤 다른 관리자의 삭제가 먼저 커밋되면 UPDATE가 0행이 되어 500이 나므로, 행을 잠그고 읽어 삭제가 끝난 뒤에는 null을 받는다.
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select s from Student s where s.id = :id")
+    fun findByIdForUpdate(id: Long): Student?
+
     // 조회 후 삭제하면 동시 삭제 때 늦은 쪽이 커밋하며 0행 삭제로 500이 난다. 한 번에 지우고 지운 행 수를 돌려준다.
     @Modifying
     @Query("delete from Student s where s.id = :id")

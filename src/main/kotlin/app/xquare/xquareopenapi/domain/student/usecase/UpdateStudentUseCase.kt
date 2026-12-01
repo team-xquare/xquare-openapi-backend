@@ -7,7 +7,6 @@ import app.xquare.xquareopenapi.global.error.ErrorCode
 import app.xquare.xquareopenapi.global.error.XquareException
 import app.xquare.xquareopenapi.global.error.violates
 import org.springframework.dao.DataIntegrityViolationException
-import org.springframework.data.repository.findByIdOrNull
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 
@@ -18,7 +17,8 @@ class UpdateStudentUseCase(
 
     @Transactional
     fun execute(studentId: Long, request: StudentRequest) {
-        val student = studentRepository.findByIdOrNull(studentId) ?: throw XquareException(ErrorCode.STUDENT_NOT_FOUND)
+        // 잠그고 읽는다. 읽은 뒤 삭제가 먼저 커밋되면 UPDATE가 0행이 되어 500이 되므로, 삭제가 끝난 뒤에는 404로 바꾼다.
+        val student = studentRepository.findByIdForUpdate(studentId) ?: throw XquareException(ErrorCode.STUDENT_NOT_FOUND)
         if (request.studentNumber != student.studentNumber && studentRepository.existsByStudentNumber(request.studentNumber)) {
             throw XquareException(ErrorCode.STUDENT_NUMBER_ALREADY_EXISTS)
         }

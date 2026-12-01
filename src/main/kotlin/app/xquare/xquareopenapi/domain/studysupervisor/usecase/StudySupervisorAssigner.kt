@@ -18,9 +18,10 @@ class StudySupervisorAssigner(
 ) {
 
     // 없는 교직원이 하나라도 있으면 TEACHER_NOT_FOUND. 같은 교직원이 여러 층을 맡으면 한 번만 읽는다.
+    // 읽은 교직원은 배정이 커밋될 때까지 잠근다. 그 사이 삭제가 끼면 배정 INSERT가 외래 키에 걸려 500이 되기 때문이다.
     fun loadTeachers(assignments: List<StudySupervisorAssignmentRequest>): Map<Long, Teacher> {
         val teacherIds = assignments.map { it.teacherId }.toSet()
-        val teachers = teacherRepository.findAllById(teacherIds).associateBy { it.id!! }
+        val teachers = teacherRepository.findAllByIdInForUpdate(teacherIds).associateBy { it.id!! }
         if (teachers.size != teacherIds.size) throw XquareException(ErrorCode.TEACHER_NOT_FOUND)
         return teachers
     }
