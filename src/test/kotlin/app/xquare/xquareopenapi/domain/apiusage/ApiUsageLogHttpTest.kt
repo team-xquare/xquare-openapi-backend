@@ -674,7 +674,7 @@ class ApiUsageLogHttpTest @Autowired constructor(
         seedDetail("/students", projectId = null, userId = null, errorCode = null, level = "SCHOOL", at = "2026-11-14 00:00:00")
         val ids = jdbc.queryForList("select id from api_usage_logs order by id", Long::class.java).map { it!! }
 
-        val list = send("GET", LIST, admin)
+        val list = send("GET", "$LIST?from=2026-11-01T00:00:00Z&to=2026-11-30T00:00:00Z", admin)
         assertEquals(200, list.statusCode())
         val content = json(list).path("content")
         assertEquals(2, content.size())
