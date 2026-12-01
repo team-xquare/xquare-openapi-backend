@@ -864,8 +864,8 @@ paths:
       tags:
       - API 키
       summary: 분야 신청
-      description: '내 프로젝트에 분야를 신청한다. 분야마다 사용 목적(`purpose`)을 받고, 선택으로 서비스 URL(`serviceUrl`)을 함께 받아 프로젝트의 값을 바꾼다. 공개(`PUBLIC`, 급식)·교내(`SCHOOL`, 일정·동아리)
-        분야는 바로 승인, 제한(`RESTRICTED`, 학생·교직원·자습 감독) 분야는 관리자 승인 대기다. 요청의 분야가 모두 공개면 이메일 인증 없이 신청할 수 있고(`emailVerifiedToken` 생략),
+      description: '내 프로젝트에 분야를 신청한다. 분야마다 사용 목적(`purpose`)을 받고, 선택으로 서비스 URL(`serviceUrl`)을 함께 받아 프로젝트의 값을 바꾼다. 공개(`PUBLIC`, 급식·시간표)·교내(`SCHOOL`, 일정·동아리)
+        분야는 바로 승인, 제한(`RESTRICTED`, 학생·교직원·자습 감독) 분야는 관리자 승인 대기다. 요청의 분야가 모두 공개(`MEAL`·`TIMETABLE`)면 이메일 인증 없이 신청할 수 있고(`emailVerifiedToken` 생략),
         교내·제한 분야가 하나라도 있으면 토큰이 필요하다. 프로젝트에 키가 아직 없으면 단계와 상관없이 이 요청에서 키를 발급해 원문을 `apiKey`에 담고(이 응답에서만 볼 수 있음, 60일 만료), 이미 있으면 null이다.
         승인 전(대기·반려) 분야의 조회 API는 키가 있어도 403 `API_KEY_FIELD_FORBIDDEN`이다. 프로젝트의 첫 신청 요청에 들어 있던 분야는 `FIRST`, 그 뒤 요청의 분야는 `ADDITIONAL`로
         구분해 저장한다(관리자 신청 목록에서 쓴다). 반려(`REJECTED`)된 분야는 다시 신청할 수 있고, 그러면 처음 신청할 때와 같은 상태로 돌아가며 반려 사유가 지워지고 사용 목적은 새 값으로
@@ -4055,10 +4055,10 @@ paths:
       - name: field
         in: query
         required: false
-        description: '저장된 MVC 템플릿으로 정하는 기존 분야. 다른 필터와 AND로 적용합니다. MEAL은 공개 급식 조회 경로이고, 시간표와 UNMAPPED 등 미분류는 분야를 지정하면 제외합니다. 빈 값 또는 목록에 없는 값은 400입니다.'
+        description: '저장된 MVC 템플릿으로 정하는 기존 분야. 다른 필터와 AND로 적용합니다. MEAL은 공개 급식 조회 경로, TIMETABLE은 공개 시간표 조회 경로이고, UNMAPPED 등 미분류는 분야를 지정하면 제외합니다. 빈 값 또는 목록에 없는 값은 400입니다.'
         schema:
           type: string
-          enum: [STUDENT, TEACHER, CLUB, SCHEDULE, STUDY_SUPERVISOR, MEAL]
+          enum: [STUDENT, TEACHER, CLUB, SCHEDULE, STUDY_SUPERVISOR, MEAL, TIMETABLE]
       - name: level
         in: query
         required: false
@@ -4196,8 +4196,8 @@ components:
   schemas:
     ApiKeyField:
       type: string
-      description: '분야. STUDENT(학생, 제한), TEACHER(교직원, 제한), STUDY_SUPERVISOR(자습 감독, 제한), CLUB(동아리, 교내), SCHEDULE(일정, 교내), MEAL(급식, 공개).
-        급식 조회 API는 키 없이도 열려 있고, MEAL은 프로젝트에서 쓰는 분야로 신청하는 용도다(신청 즉시 승인). 시간표는 분야가 없다'
+      description: '분야. STUDENT(학생, 제한), TEACHER(교직원, 제한), STUDY_SUPERVISOR(자습 감독, 제한), CLUB(동아리, 교내), SCHEDULE(일정, 교내), MEAL(급식, 공개), TIMETABLE(시간표, 공개).
+        급식·시간표 조회 API는 키 없이도 열려 있고, MEAL·TIMETABLE은 신청해 두면 프로젝트에서 쓰는 분야로 기록되는 용도다(이메일 인증 없이 신청 즉시 승인)'
       enum:
       - STUDENT
       - TEACHER
@@ -4205,6 +4205,7 @@ components:
       - SCHEDULE
       - STUDY_SUPERVISOR
       - MEAL
+      - TIMETABLE
       example: STUDENT
     AccessLevel:
       type: string

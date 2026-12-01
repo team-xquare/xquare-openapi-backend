@@ -42,8 +42,10 @@
 - `CLUB`: `/clubs`, `/clubs/{clubId}`
 - `SCHEDULE`: `/schedules`, `/schedules/{scheduleId}`
 - `STUDY_SUPERVISOR`: `/study-supervisors`, `/study-supervisors/day`, `/study-supervisors/{studySupervisorId}`
+- `MEAL`: `/meals`, `/meals/{mealId}` (공개)
+- `TIMETABLE`: `/timetables` (공개)
 
-분야가 없는 공개 급식과 그 밖의 미분류 행(`UNMAPPED` 포함)은 어떤 분야와도 일치하지 않습니다. `field`를 생략하면 다른 조회 조건에 따라 기존과 동일하게 볼 수 있습니다. 예를 들어 `api=meals`로 공개 급식을, `status=401`만 지정해 템플릿이 없는 인증 실패를 볼 수 있습니다. 템플릿이 없는 키 조회 거절은 `level`로 단계별로 볼 수 있습니다.
+그 밖의 미분류 행(`UNMAPPED` 포함, 공지 등)은 어떤 분야와도 일치하지 않습니다. `field`를 생략하면 다른 조회 조건에 따라 기존과 동일하게 볼 수 있습니다. 예를 들어 `api=meals`로 공개 급식을, `status=401`만 지정해 템플릿이 없는 인증 실패를 볼 수 있습니다. 템플릿이 없는 키 조회 거절은 `level`로 단계별로 볼 수 있습니다.
 
 ## 관리자 상세 조회
 
