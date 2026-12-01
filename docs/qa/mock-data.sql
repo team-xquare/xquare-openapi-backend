@@ -16,6 +16,20 @@
 --   만료 테스트   SCHEDULE 승인이지만 만료 → 401 API_KEY_EXPIRED
 --
 -- 비밀번호나 키를 바꾸려면 새 BCrypt 해시·SHA-256 해시로 이 파일의 값을 바꾸고, 이미 넣은 서버에는 다시 실행한다.
+--
+-- 이미 넣은 DB: 2026-12-01 이전 버전의 이 파일을 넣은 DB는 계정 비밀번호와 키가 공개 히스토리에 있다. 이 파일을 다시 실행해 값을 바꾼다.
+--   다시 실행하기 전에 qa_admin의 id를 적어 두고(select id from users where username = 'qa_admin'),
+--   qa 계정 소유가 아닌 프로젝트에 대한 처리 내역이 있는지 본다(다시 실행하면 qa_admin의 id가 바뀐다).
+--     select f.* from api_project_fields f join api_projects p on p.id = f.project_id
+--      where f.decided_by = (select id from users where username = 'qa_admin')
+--        and p.user_id not in (select id from users where username like 'qa!_%' escape '!');
+--   값을 바꾼 뒤 1시간(액세스 토큰 만료 PT1H)은 이전 ADMIN 액세스 토큰이 통할 수 있다.
+--   실행 뒤 새 해시가 들어갔는지 확인한다(해시 앞 12자가 이 파일의 값과 같아야 한다).
+--     select username, left(password, 12) from users where username like 'qa!_%' escape '!';
+--
+-- 실행 조건: 이 파일 전체는 #72의 docs/schema/migrations/2026-11-28-api-usage-logs-detail.sql이 적용된 DB에서만 끝까지 실행된다.
+--   그 마이그레이션이 없는 develop 스키마에서는 api_usage_logs의 user_id 등이 없어 첫 delete에서 멈추고 비밀번호가 바뀌지 않는다.
+--   그런 DB에는 파일 맨 끝의 주석 처리된 update 블록만 골라 실행한다.
 -- 시각: api_projects·api_project_fields는 한국 시간, api_usage_logs.occurred_at은 UTC로 저장한다(앱과 같음).
 
 set names utf8mb4;
@@ -87,3 +101,15 @@ insert into api_usage_logs (occurred_at, http_method, route, http_status, durati
     (@utc - interval 8 minute, 'POST', '/projects/{projectId}/fields', 201, 40, null, @u3, null, null, null),
     (@utc - interval 5 minute, 'POST', '/admin/api-applications/{applicationId}/approve', 200, 27, null, @admin, null, null, null),
     (@utc - interval 2 minute, 'GET', '/timetables', 200, 210, null, @u1, null, null, 'PUBLIC');
+
+-- 대체 절차: #72 마이그레이션이 없는 DB에서 값만 바꿀 때 아래 주석을 풀어 실행한다(위 본문의 값과 같다).
+-- update users set password = '$2a$10$o3GIoKyyaCzz0.QHGrGviO5F6vMXgu9a6UIbr4iLcjxN8c1IHW0Sq' where username = 'qa_admin';
+-- update users set password = '$2a$10$TBEC9qd9XsS9xyy39sVaIuzGYPfdc7ym5az0uRwOB6w3nQU4oJ3li' where username = 'qa_user1';
+-- update users set password = '$2a$10$E7JuRJbfVdUWAOwyaBy6I.IXIhhPsk3HPp7mZfE.1ZUBqBKp.IDS.' where username = 'qa_user2';
+-- update users set password = '$2a$10$7cNBpSvcYsAUBkummO/mXe828J7X3hG5nh2T2zyAd8jyWepYPqee2' where username = 'qa_user3';
+-- update users set password = '$2a$10$ofwDvtrHItUjcrvcFfK95uJtnwz/Gzh3mBouNZJfjXfDaIw9NZyAm' where username = 'qa_user4';
+-- update api_projects set key_hash = 'ad0c3cb4113290580efa57126030c75c1d19fbac8a52cededc8a659864468ba0' where name = '급식 알리미' and user_id = (select id from users where username = 'qa_user1');
+-- update api_projects set key_hash = '4e064abb73ff2ac42455b8f4b6ccb8a3a29ba10f7ed33921959bf4a96d3d7052' where name = '학생 인증 봇' and user_id = (select id from users where username = 'qa_user1');
+-- update api_projects set key_hash = '42f18030ceec18dc9fb7d380209c2eaa9fdbad59dc1a7a6b11f478196ba957ac' where name = '시간표 위젯' and user_id = (select id from users where username = 'qa_user2');
+-- update api_projects set key_hash = '3e8babfea13fb67b0787472f3ed754f7fa119f6924151239abc1536b6b89ba29' where name = '만료 테스트' and user_id = (select id from users where username = 'qa_user4');
+-- 실행 뒤: select username, left(password, 12) from users where username like 'qa!_%' escape '!';
