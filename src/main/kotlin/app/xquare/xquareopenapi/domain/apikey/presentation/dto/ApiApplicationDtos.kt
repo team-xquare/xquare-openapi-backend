@@ -8,6 +8,8 @@ import app.xquare.xquareopenapi.domain.apikey.ApplicationStatus
 import app.xquare.xquareopenapi.domain.apikey.ApplicationType
 import app.xquare.xquareopenapi.domain.apikey.withSeoulOffset
 import app.xquare.xquareopenapi.domain.user.User
+import app.xquare.xquareopenapi.global.validation.CodePointLength
+import app.xquare.xquareopenapi.global.validation.SafeText
 import io.swagger.v3.oas.annotations.Parameter
 import io.swagger.v3.oas.annotations.media.Schema
 import jakarta.validation.constraints.Max
@@ -51,7 +53,8 @@ data class ApiApplicationSearchRequest(
 data class ApiApplicationRejectRequest(
     // 사용자에게 그대로 보여 주는 반려 사유
     @field:NotBlank
-    @field:Size(max = 200)
+    @field:CodePointLength(max = 200)
+    @field:SafeText(allowLineBreaks = true)
     val reason: String,
 )
 

@@ -1,5 +1,7 @@
 package app.xquare.xquareopenapi.domain.apikey.presentation.dto
 
+import app.xquare.xquareopenapi.global.validation.CodePointLength
+import app.xquare.xquareopenapi.global.validation.SafeText
 import jakarta.validation.constraints.NotBlank
 import jakarta.validation.constraints.Size
 
@@ -8,7 +10,8 @@ import jakarta.validation.constraints.Size
 data class CreateProjectRequest(
     // 같은 사용자 안에서 겹치지 않아야 한다.
     @field:NotBlank
-    @field:Size(max = 30)
+    @field:CodePointLength(max = 30)
+    @field:SafeText
     val name: String,
 
     // http·https 주소. 없으면 null. 규칙은 ProjectServiceUrl.kt의 @ServiceUrl
