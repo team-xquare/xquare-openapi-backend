@@ -151,6 +151,18 @@ class ApiProjectRepositoryMySqlTest @Autowired constructor(
         assertEquals(emptySet(), search(keyword = "없는 이름"))
     }
 
+    @Test
+    fun `utf8mb4 컬럼은 이모지로 채운 이름 30글자와 사용 목적 200글자를 글자 단위로 저장한다`() {
+        val name = "😀".repeat(30)
+        val purpose = "😀".repeat(200)
+
+        val saved = projectRepository.saveAndFlush(project(2L, name))
+        fieldRepository.saveAndFlush(ApiProjectField(saved.id!!, ApiKeyField.MEAL, purpose, ApplicationType.FIRST, NOW))
+
+        assertEquals(name, projectRepository.findById(saved.id!!).orElseThrow().name)
+        assertEquals(purpose, fieldRepository.findAll().single().purpose)
+    }
+
     private fun project(userId: Long, name: String) = ApiProject(userId, name, NOW)
 
     companion object {

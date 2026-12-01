@@ -761,7 +761,7 @@ paths:
                     code: PROJECT_NOT_FOUND
                     message: 존재하지 않는 프로젝트입니다.
         '409':
-          description: '`API_KEY_NOT_ISSUED`: 승인된 분야가 없어 아직 키가 발급되지 않음'
+          description: '`API_KEY_NOT_ISSUED`: 분야를 신청한 적이 없어 아직 키가 발급되지 않음'
           content:
             application/json:
               schema:
@@ -770,7 +770,7 @@ paths:
                 API_KEY_NOT_ISSUED:
                   value:
                     code: API_KEY_NOT_ISSUED
-                    message: 아직 발급된 API 키가 없습니다. 분야가 승인된 뒤 다시 시도해 주세요.
+                    message: 아직 발급된 API 키가 없습니다. 분야를 신청하면 키가 발급됩니다.
   /projects/{projectId}/api-key/renew:
     post:
       tags:
@@ -849,7 +849,7 @@ paths:
                     code: PROJECT_NOT_FOUND
                     message: 존재하지 않는 프로젝트입니다.
         '409':
-          description: '`API_KEY_NOT_ISSUED`: 승인된 분야가 없어 아직 키가 발급되지 않음'
+          description: '`API_KEY_NOT_ISSUED`: 분야를 신청한 적이 없어 아직 키가 발급되지 않음'
           content:
             application/json:
               schema:
@@ -858,7 +858,7 @@ paths:
                 API_KEY_NOT_ISSUED:
                   value:
                     code: API_KEY_NOT_ISSUED
-                    message: 아직 발급된 API 키가 없습니다. 분야가 승인된 뒤 다시 시도해 주세요.
+                    message: 아직 발급된 API 키가 없습니다. 분야를 신청하면 키가 발급됩니다.
   /projects/{projectId}/fields:
     post:
       tags:
@@ -4238,7 +4238,7 @@ components:
           type: string
           minLength: 1
           maxLength: 30
-          description: 서비스(프로젝트) 이름. 같은 사용자 안에서 겹치지 않아야 한다
+          description: 서비스(프로젝트) 이름. 같은 사용자 안에서 겹치지 않아야 한다. 길이는 글자(유니코드 코드 포인트) 수로 센다. 유니코드 공백(NBSP U+00A0 등)만 있으면 `400 INVALID_INPUT`. 제어 문자(줄바꿈·탭 포함), 줄·문단 구분자(U+2028, U+2029), 폭 없는 문자(U+200B~U+200D, U+2060, U+FEFF)와 방향 전환 문자(U+202A~U+202E, U+2066~U+2069, U+200E, U+200F, U+061C)도 `400 INVALID_INPUT`
           example: 급식 알리미
         serviceUrl:
           type:
@@ -4282,7 +4282,7 @@ components:
           type: string
           minLength: 1
           maxLength: 200
-          description: 이 분야를 쓰려는 목적. 앞뒤 공백은 다듬어 저장한다
+          description: 이 분야를 쓰려는 목적. 앞뒤 공백은 다듬어 저장한다. 유니코드 공백(NBSP U+00A0 등)만 있으면 `400 INVALID_INPUT`. 길이는 글자(유니코드 코드 포인트) 수로 센다. 줄바꿈(LF·CR)은 허용하고, 그 밖의 제어 문자, 줄·문단 구분자(U+2028, U+2029)와 방향 전환 문자(U+202A~U+202E, U+2066~U+2069, U+200E, U+200F, U+061C)는 `400 INVALID_INPUT`
           example: 반 단톡방에 학사 일정을 알려 주려고 합니다.
     ProjectFieldStatus:
       type: object
@@ -4498,7 +4498,7 @@ components:
           type: string
           minLength: 1
           maxLength: 200
-          description: 반려 사유. 사용자의 프로젝트 조회에 그대로 보인다
+          description: 반려 사유. 사용자의 프로젝트 조회에 그대로 보인다. 유니코드 공백(NBSP U+00A0 등)만 있으면 `400 INVALID_INPUT`. 길이는 글자(유니코드 코드 포인트) 수로 센다. 줄바꿈(LF·CR)은 허용하고, 그 밖의 제어 문자, 줄·문단 구분자(U+2028, U+2029)와 방향 전환 문자(U+202A~U+202E, U+2066~U+2069, U+200E, U+200F, U+061C)는 `400 INVALID_INPUT`
     ApiApplicationSummary:
       type: object
       required:

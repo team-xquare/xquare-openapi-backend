@@ -5,6 +5,7 @@ import app.xquare.xquareopenapi.domain.apikey.ApiProjectField
 import app.xquare.xquareopenapi.domain.apikey.ApiProjectFieldRepository
 import app.xquare.xquareopenapi.domain.apikey.ApplicationStatus
 import app.xquare.xquareopenapi.domain.apikey.ApplicationType
+import app.xquare.xquareopenapi.domain.apikey.nowForStorage
 import app.xquare.xquareopenapi.domain.apikey.presentation.dto.ApplyProjectFieldsRequest
 import app.xquare.xquareopenapi.domain.apikey.presentation.dto.ProjectApplyResponse
 import app.xquare.xquareopenapi.global.error.ErrorCode
@@ -14,7 +15,6 @@ import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.time.Clock
-import java.time.LocalDateTime
 
 // 내 프로젝트에 분야를 신청한다. 분야마다 사용 목적을 받고, 반려된 분야는 다시 신청할 수 있다.
 // 프로젝트에 키가 아직 없으면 단계와 상관없이 이번 신청에서 키를 발급해 원문을 응답에 준다.
@@ -39,7 +39,7 @@ class ApplyProjectFieldsUseCase(
         if (request.fields.distinctBy { it.field }.size != request.fields.size) throw XquareException(ErrorCode.INVALID_INPUT)
         // 서비스 URL이 있으면 바꾸고 없으면 기존 값을 둔다. 신청이 실패하면 같은 트랜잭션이라 함께 되돌아간다.
         request.serviceUrl?.let { project.changeServiceUrl(it) }
-        val now = LocalDateTime.now(clock)
+        val now = clock.nowForStorage()
         val applied = fieldRepository.findAllByProjectIdOrderByIdAsc(projectId).associateBy { it.field }
         // 프로젝트에 신청 기록이 하나도 없을 때 들어온 요청의 분야가 첫 신청이다.
         val type = if (applied.isEmpty()) ApplicationType.FIRST else ApplicationType.ADDITIONAL

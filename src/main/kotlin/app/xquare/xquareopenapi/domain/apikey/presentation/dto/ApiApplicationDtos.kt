@@ -8,11 +8,13 @@ import app.xquare.xquareopenapi.domain.apikey.ApplicationStatus
 import app.xquare.xquareopenapi.domain.apikey.ApplicationType
 import app.xquare.xquareopenapi.domain.apikey.withSeoulOffset
 import app.xquare.xquareopenapi.domain.user.User
+import app.xquare.xquareopenapi.global.validation.CodePointLength
+import app.xquare.xquareopenapi.global.validation.NotBlankText
+import app.xquare.xquareopenapi.global.validation.SafeText
 import io.swagger.v3.oas.annotations.Parameter
 import io.swagger.v3.oas.annotations.media.Schema
 import jakarta.validation.constraints.Max
 import jakarta.validation.constraints.Min
-import jakarta.validation.constraints.NotBlank
 import jakarta.validation.constraints.Size
 import java.time.OffsetDateTime
 
@@ -50,8 +52,10 @@ data class ApiApplicationSearchRequest(
 
 data class ApiApplicationRejectRequest(
     // 사용자에게 그대로 보여 주는 반려 사유
-    @field:NotBlank
-    @field:Size(max = 200)
+    @field:NotBlankText
+    @field:CodePointLength(max = 200)
+    @field:SafeText(allowLineBreaks = true)
+    @field:Schema(requiredMode = Schema.RequiredMode.REQUIRED, minLength = 1, maxLength = 200)
     val reason: String,
 )
 

@@ -35,7 +35,7 @@ class CorsPropertiesTest {
     fun `REST 메서드와 인증 헤더를 허용하고 preflight 결과를 1시간 캐시한다`() {
         val configuration = CorsProperties(listOf("http://localhost:3000")).toCorsConfiguration()
 
-        assertEquals(listOf("GET", "POST", "PUT", "PATCH", "DELETE"), configuration.allowedMethods)
+        assertEquals(listOf("GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"), configuration.allowedMethods)
         assertNull(configuration.checkHttpMethod(HttpMethod.TRACE))
         assertEquals(listOf("Authorization", "Content-Type", "X-API-Key"), configuration.allowedHeaders)
         assertEquals(3600L, configuration.maxAge)

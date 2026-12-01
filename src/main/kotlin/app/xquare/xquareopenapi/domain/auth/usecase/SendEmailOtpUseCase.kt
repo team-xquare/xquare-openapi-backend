@@ -1,7 +1,7 @@
 package app.xquare.xquareopenapi.domain.auth.usecase
 
 import app.xquare.xquareopenapi.domain.auth.presentation.dto.EmailOtpSendRequest
-import app.xquare.xquareopenapi.domain.auth.presentation.dto.MessageResponse
+import app.xquare.xquareopenapi.global.dto.MessageResponse
 import app.xquare.xquareopenapi.domain.auth.repository.EmailOtpRepository
 import app.xquare.xquareopenapi.domain.auth.repository.OtpSendRejection
 import app.xquare.xquareopenapi.domain.auth.mail.OtpMailMaybeSentException

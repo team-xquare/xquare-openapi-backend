@@ -196,6 +196,20 @@ class SwaggerTest @Autowired constructor(
     }
 
     @Test
+    fun `생성 문서에 프로젝트 이름과 사용 목적과 반려 사유의 길이 제한이 있다`() {
+        mockMvc.get("/v3/api-docs").andExpect {
+            status { isOk() }
+            jsonPath("$.components.schemas.CreateProjectRequest.properties.name.maxLength") { value(30) }
+            jsonPath("$.components.schemas.CreateProjectRequest.properties.name.minLength") { value(1) }
+            jsonPath("$.components.schemas.CreateProjectRequest.required") { value(org.hamcrest.Matchers.hasItem("name")) }
+            jsonPath("$.components.schemas.FieldApplication.properties.purpose.maxLength") { value(200) }
+            jsonPath("$.components.schemas.FieldApplication.required") { value(org.hamcrest.Matchers.hasItem("purpose")) }
+            jsonPath("$.components.schemas.ApiApplicationRejectRequest.properties.reason.maxLength") { value(200) }
+            jsonPath("$.components.schemas.ApiApplicationRejectRequest.required") { value(org.hamcrest.Matchers.hasItem("reason")) }
+        }
+    }
+
+    @Test
     fun `프로젝트 및 관리자 활용신청 API가 API 키 태그와 권한 확장으로 문서화된다`() {
         mockMvc.get("/v3/api-docs").andExpect {
             status { isOk() }

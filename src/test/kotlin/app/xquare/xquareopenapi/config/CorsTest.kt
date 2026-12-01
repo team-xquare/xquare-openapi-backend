@@ -9,6 +9,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 import org.springframework.http.MediaType
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.get
+import org.springframework.test.web.servlet.head
 import org.springframework.test.web.servlet.options
 import org.springframework.test.web.servlet.post
 
@@ -31,6 +32,23 @@ class CorsTest @Autowired constructor(
             header { string("Access-Control-Allow-Methods", containsString("POST")) }
             header { string("Access-Control-Allow-Headers", containsStringIgnoringCase("authorization")) }
             header { string("Access-Control-Max-Age", "3600") }
+        }
+    }
+
+    @Test
+    fun `허용한 origin의 브라우저는 공개 조회를 HEAD로도 보낼 수 있다`() {
+        mockMvc.options("/meals") {
+            header("Origin", ALLOWED_ORIGIN)
+            header("Access-Control-Request-Method", "HEAD")
+        }.andExpect {
+            status { isOk() }
+            header { string("Access-Control-Allow-Methods", containsString("HEAD")) }
+        }
+        mockMvc.head("/meals?startDate=2026-12-01&finishDate=2026-12-02") {
+            header("Origin", ALLOWED_ORIGIN)
+        }.andExpect {
+            status { isOk() }
+            header { string("Access-Control-Allow-Origin", ALLOWED_ORIGIN) }
         }
     }
 

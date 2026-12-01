@@ -22,7 +22,7 @@ data class CorsProperties(
     }
 
     companion object {
-        private val ALLOWED_METHODS = listOf("GET", "POST", "PUT", "PATCH", "DELETE")
+        private val ALLOWED_METHODS = listOf("GET", "HEAD", "POST", "PUT", "PATCH", "DELETE")
         private val ALLOWED_HEADERS = listOf("Authorization", "Content-Type", "X-API-Key")
         private val EXPOSED_HEADERS = listOf("Location", "Retry-After")
         private val MAX_AGE = Duration.ofHours(1)
