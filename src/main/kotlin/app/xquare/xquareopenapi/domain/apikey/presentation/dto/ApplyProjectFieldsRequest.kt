@@ -20,9 +20,9 @@ data class ApplyProjectFieldsRequest(
     val emailVerifiedToken: String? = null,
 
     // 프로젝트의 서비스 URL. 있으면 프로젝트의 값을 이 값으로 바꾸고, 없으면 기존 값을 그대로 둔다(지우려면 PATCH /projects/{id}).
-    // 검증 규칙은 프로젝트 생성·수정의 serviceUrl과 같다(ProjectServiceUrl.kt의 상수).
+    // 검증 규칙은 프로젝트 생성·수정의 serviceUrl과 같다(ProjectServiceUrl.kt의 @ServiceUrl).
     @field:Size(max = SERVICE_URL_MAX_LENGTH)
-    @field:Pattern(regexp = SERVICE_URL_PATTERN)
+    @field:ServiceUrl
     val serviceUrl: String? = null,
 ) {
     data class FieldApplication(

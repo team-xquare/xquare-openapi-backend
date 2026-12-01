@@ -12,6 +12,9 @@ interface ApiProjectRepository : JpaRepository<ApiProject, Long> {
 
     fun existsByUserIdAndName(userId: Long, name: String): Boolean
 
+    // 수정할 때 쓴다. 자기 자신은 빼고 찾아서, 대소문자를 가리지 않는 MySQL 정렬 규칙에서도 자기 이름의 대소문자만 바꾸는 수정이 중복이 되지 않는다.
+    fun existsByUserIdAndNameAndIdNot(userId: Long, name: String, id: Long): Boolean
+
     // id가 늘어나는 순서가 만든 순서다.
     fun findAllByUserIdOrderByIdAsc(userId: Long): List<ApiProject>
 

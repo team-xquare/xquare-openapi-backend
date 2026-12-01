@@ -915,7 +915,7 @@ paths:
                   status: PENDING
                   purpose: 학생 인증에 쓰려고 합니다.
         '400':
-          description: '`INVALID_INPUT`: 분야 목록이 비었거나 없는 분야, 같은 분야를 두 번 넣음, 사용 목적 누락·공백·200자 초과, 이메일 인증 토큰 공백, serviceUrl이 http(s) 주소가 아니거나 255자 초과, projectId가 숫자가 아님'
+          description: '`INVALID_INPUT`: 분야 목록이 비었거나 없는 분야, 같은 분야를 두 번 넣음, 사용 목적 누락·공백·200자 초과, 이메일 인증 토큰 공백, serviceUrl이 호스트가 있는 http(s) 주소가 아니거나 사용자 정보·ASCII 밖 문자 포함, 255자 초과, projectId가 숫자가 아님'
           content:
             application/json:
               schema:
@@ -3732,10 +3732,9 @@ paths:
       - name: keyword
         in: query
         required: false
-        description: 프로젝트 이름 또는 신청자 이름의 부분 일치(앞뒤 공백 제거). %, _, !는 글자 그대로 비교한다. 공백만이면 400
+        description: 프로젝트 이름 또는 신청자 이름의 부분 일치(앞뒤 공백 제거). %, _, !는 글자 그대로 비교한다. 빈 값이나 공백만이면 거르지 않는다
         schema:
           type: string
-          minLength: 1
           maxLength: 30
         example: 급식
       - name: page
@@ -3762,7 +3761,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ApiApplicationPageResponse'
         '400':
-          description: '`INVALID_INPUT`: page·size 범위 밖, 없는 status·field·level·type, keyword가 공백뿐이거나 30자 초과'
+          description: '`INVALID_INPUT`: page·size 범위 밖, 없는 status·field·level·type, keyword가 30자 초과'
           content:
             application/json:
               schema:
@@ -4245,8 +4244,8 @@ components:
           - string
           - 'null'
           maxLength: 255
-          pattern: ^https?://\S+$
-          description: 서비스 주소(http/https). 선택 입력이고, 수정 때 빼거나 null로 보내면 지운다
+          pattern: ^https?://[!-~]+$
+          description: 서비스 주소(http/https). 선택 입력이고, 수정 때 빼거나 null로 보내면 지운다. 출력 가능한 ASCII만 받고(한글 도메인은 퓨니코드), 호스트가 있어야 하며 사용자 정보(`user@host`)는 넣을 수 없다
           example: https://meal.example.com
     ProjectFieldsApplyRequest:
       type: object
@@ -4267,8 +4266,8 @@ components:
         serviceUrl:
           type: string
           maxLength: 255
-          pattern: ^https?://\S+$
-          description: 서비스 주소(http/https). 선택 입력이다. 있으면 프로젝트의 서비스 URL을 이 값으로 바꾸고, 없으면 기존 값을 그대로 둔다(지우려면 `PATCH /projects/{projectId}`). 형식 검증은 프로젝트 생성·수정과 같다
+          pattern: ^https?://[!-~]+$
+          description: 서비스 주소(http/https). 선택 입력이다. 있으면 프로젝트의 서비스 URL을 이 값으로 바꾸고, 없으면 기존 값을 그대로 둔다(지우려면 `PATCH /projects/{projectId}`). 형식 검증(출력 가능한 ASCII, 호스트 필수, 사용자 정보 금지)은 프로젝트 생성·수정과 같다
           example: https://meal.example.com
     ProjectFieldApplication:
       type: object

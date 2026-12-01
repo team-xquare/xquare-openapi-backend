@@ -15,6 +15,8 @@ concurrency:
 
 jobs:
   test:
+    # 수동 실행에서 다른 브랜치를 고르면 리뷰·병합 전 코드가 운영에 올라가므로 main에서만 돈다.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -27,22 +29,46 @@ jobs:
 
   deploy:
     needs: test
-    # 운영 VM 안의 self-hosted runner. push와 수동 실행에서만 돈다.
+    # test가 건너뛰어지면 deploy도 건너뛰지만, 조건이 바뀌어도 운영 배포는 main으로만 하도록 여기에도 둔다.
+    if: github.ref == 'refs/heads/main'
+    # 운영 VM 안의 self-hosted runner. main push와 main 수동 실행에서만 돈다(pull_request 트리거 없음).
     runs-on: [self-hosted, prod]
     env:
       DEPLOY_DIR: /srv/xquare-openapi-backend
     steps:
       - name: Checkout commit in deploy dir
+        id: checkout
         working-directory: ${{ env.DEPLOY_DIR }}
         run: |
+          # 롤백 때 이미지와 compose.yml을 함께 되돌리도록 checkout 전 커밋을 남긴다.
+          prev_sha=$(git rev-parse HEAD)
+          echo "previous deploy commit: $prev_sha"
+          echo "sha=$prev_sha" >> "$GITHUB_OUTPUT"
           git fetch --prune origin
           git checkout --force --detach "$GITHUB_SHA"
 
-      - name: Build and restart app
+      - name: Keep running image for rollback
+        id: prev
         working-directory: ${{ env.DEPLOY_DIR }}
         run: |
-          docker compose build app
-          docker compose up -d app
+          # 지금 떠 있는 컨테이너의 이미지를 :prev로 태그해 둔다. 태그가 있으면 prune에도 지워지지 않는다.
+          image=$(docker compose config --images app)
+          container=$(docker compose ps -q app)
+          if [ -n "$container" ]; then
+            docker tag "$(docker inspect --format '{{.Image}}' "$container")" "$image:prev"
+            echo "image=$image" >> "$GITHUB_OUTPUT"
+          else
+            echo "no running app container, rollback disabled"
+          fi
+
+      - name: Build app
+        working-directory: ${{ env.DEPLOY_DIR }}
+        run: docker compose build app
+
+      - name: Restart app
+        id: up
+        working-directory: ${{ env.DEPLOY_DIR }}
+        run: docker compose up -d app
 
       - name: Wait for app
         working-directory: ${{ env.DEPLOY_DIR }}
@@ -53,9 +79,32 @@ jobs:
             if [ "$code" = "401" ]; then echo "app is up"; exit 0; fi
             sleep 2
           done
-          docker compose logs --tail 100 app
+          # 공개 저장소라 Actions 로그는 누구나 본다. 운영 앱 로그(요청의 이메일 등)가 남지 않도록 여기서는 출력하지 않는다.
+          echo "::error::app did not start. check 'docker compose logs app' on the prod server"
           exit 1
 
+      # 컨테이너를 바꾼 뒤 실패하거나 취소됐을 때만 이전 이미지로 되돌린다. 빌드에서 실패하면 기존 컨테이너가 그대로라 할 일이 없다.
+      # 취소는 failure()가 false라 cancelled()도 본다. 기다리는 중에 취소하면 새 컨테이너가 뜨지 못한 채 남을 수 있다.
+      - name: Roll back to previous image
+        if: (failure() || cancelled()) && steps.up.outcome != 'skipped' && steps.prev.outputs.image != ''
+        working-directory: ${{ env.DEPLOY_DIR }}
+        env:
+          IMAGE: ${{ steps.prev.outputs.image }}
+          PREV_SHA: ${{ steps.checkout.outputs.sha }}
+        run: |
+          # 이미지만 되돌리면 실패한 커밋의 compose.yml(환경변수, 포트)로 뜨므로 배포 폴더도 이전 커밋으로 돌린다.
+          git checkout --force --detach "$PREV_SHA"
+          docker tag "$IMAGE:prev" "$IMAGE:latest"
+          docker compose up -d --no-build --force-recreate app
+          for _ in $(seq 1 60); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' localhost:8080/ || true)
+            if [ "$code" = "401" ]; then echo "rolled back, app is up"; exit 0; fi
+            sleep 2
+          done
+          # 공개 저장소라 Actions 로그는 누구나 본다. 운영 앱 로그(요청의 이메일 등)가 남지 않도록 여기서는 출력하지 않는다.
+          echo "::error::rollback also failed. check 'docker compose logs app' on the prod server"
+          exit 1
+
+      # 성공했을 때만 정리한다. 실패한 배포의 이미지는 원인 확인용으로 남긴다.
       - name: Remove dangling images
-        if: always()
         run: docker image prune -f

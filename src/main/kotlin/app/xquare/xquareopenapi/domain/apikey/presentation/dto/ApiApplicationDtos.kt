@@ -30,9 +30,10 @@ data class ApiApplicationSearchRequest(
     @field:Parameter(description = "구분 필터: FIRST(첫 신청) / ADDITIONAL(분야 추가). 생략 시 전체")
     val type: ApplicationType? = null,
 
-    // 프로젝트 이름이나 신청자 이름의 부분 일치. %, _, !는 글자 그대로 찾는다. 공백뿐이면 400이다.
-    @field:Parameter(description = "프로젝트 이름 또는 신청자 이름 부분 일치 검색 (1~30자, 공백만은 불가)", example = "급식")
-    @field:Size(min = 1, max = 30)
+    // 프로젝트 이름이나 신청자 이름의 부분 일치. %, _, !는 글자 그대로 찾는다.
+    // 검색창이 비었을 때 그대로 붙여 보내는 `keyword=`(빈 값)와 공백뿐인 값은 거르지 않는 것으로 본다.
+    @field:Parameter(description = "프로젝트 이름 또는 신청자 이름 부분 일치 검색 (최대 30자). 빈 값이나 공백만이면 거르지 않음", example = "급식")
+    @field:Size(max = 30)
     val keyword: String? = null,
 
     // page × size(최대 100)가 int를 넘으면 Spring Data가 offset을 만들지 못하고 500을 낸다.
