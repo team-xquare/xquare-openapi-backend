@@ -10,7 +10,10 @@ RUN --mount=type=cache,target=/root/.gradle \
 
 FROM eclipse-temurin:21-jre
 WORKDIR /app
-COPY --from=build /app/app.jar app.jar
+# root가 아닌 전용 사용자로 실행한다. 앱 파일은 읽기만 하면 되므로 소유자만 이 사용자로 둔다.
+RUN groupadd --system --gid 10001 app && useradd --system --uid 10001 --gid app --no-create-home --shell /usr/sbin/nologin app
+COPY --from=build --chown=app:app /app/app.jar app.jar
 ENV TZ=Asia/Seoul
+USER app
 EXPOSE 8080
 ENTRYPOINT ["java", "-jar", "app.jar"]
