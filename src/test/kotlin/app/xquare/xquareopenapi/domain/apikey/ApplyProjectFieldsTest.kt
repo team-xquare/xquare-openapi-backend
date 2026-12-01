@@ -336,7 +336,7 @@ class ApplyProjectFieldsTest @Autowired constructor(
             """{"fields":[null],"emailVerifiedToken":"$TOKEN"}""" to "요청 값이 올바르지 않습니다.",
             // 예전 형식(분야 이름만)은 사용 목적이 없어 받지 않는다.
             """{"fields":["CLUB"],"emailVerifiedToken":"$TOKEN"}""" to "요청 값이 올바르지 않습니다.",
-            """{"fields":[{"field":"TIMETABLE","purpose":"p"}],"emailVerifiedToken":"$TOKEN"}""" to "요청 값이 올바르지 않습니다.",
+            """{"fields":[{"field":"LIBRARY","purpose":"p"}],"emailVerifiedToken":"$TOKEN"}""" to "요청 값이 올바르지 않습니다.",
             """{"fields":[{"purpose":"p"}],"emailVerifiedToken":"$TOKEN"}""" to "요청 값이 올바르지 않습니다.",
             """{"fields":[{"field":"CLUB","purpose":" "}],"emailVerifiedToken":"$TOKEN"}""" to "purpose",
             """{"fields":[{"field":"CLUB","purpose":"${"가".repeat(201)}"}],"emailVerifiedToken":"$TOKEN"}""" to "purpose",
@@ -371,11 +371,48 @@ class ApplyProjectFieldsTest @Autowired constructor(
     }
 
     @Test
+    fun `시간표(TIMETABLE)만 신청해도 공개 단계라 토큰 없이 바로 승인되고 첫 신청이면 키를 발급한다`() {
+        val project = projectRepository.saveProject(userId)
+
+        val apiKey = apply(project.id!!, """["TIMETABLE"]""", token = null).andExpect {
+            status { isCreated() }
+            jsonPath("$.fields[0].field") { value("TIMETABLE") }
+            jsonPath("$.fields[0].level") { value("PUBLIC") }
+            jsonPath("$.fields[0].status") { value("APPROVED") }
+        }.json()["apiKey"].asString()
+
+        assertEquals(ApiKeySecret.hash(apiKey), projectRepository.findById(project.id!!).orElseThrow().keyHash)
+        val timetable = fieldRepository.findAll().single()
+        assertEquals(ApiKeyField.TIMETABLE, timetable.field)
+        assertEquals(ApplicationStatus.APPROVED, timetable.status)
+        assertEquals(timetable.appliedAt, timetable.decidedAt)
+        assertNull(timetable.decidedBy)
+    }
+
+    @Test
+    fun `급식과 시간표를 함께 신청해도 토큰 없이 둘 다 승인되고, 키가 이미 있으면 다시 주지 않는다`() {
+        val project = projectRepository.saveProject(userId)
+        apply(project.id!!, """["SCHEDULE"]""").andExpect { status { isCreated() } }
+        val keyHash = projectRepository.findById(project.id!!).orElseThrow().keyHash
+
+        apply(project.id!!, """["MEAL","TIMETABLE"]""", token = null).andExpect {
+            status { isCreated() }
+            jsonPath("$.apiKey") { value(nullValue()) }
+            jsonPath("$.fields[1].field") { value("MEAL") }
+            jsonPath("$.fields[1].status") { value("APPROVED") }
+            jsonPath("$.fields[2].field") { value("TIMETABLE") }
+            jsonPath("$.fields[2].status") { value("APPROVED") }
+        }
+        assertEquals(keyHash, projectRepository.findById(project.id!!).orElseThrow().keyHash)
+    }
+
+    @Test
     fun `공개 분야만 신청할 때 보낸 토큰은 쓰지도 지우지도 않는다`() {
         val project = projectRepository.saveProject(userId)
 
         apply(project.id!!, """["MEAL"]""", token = "unknown-token").andExpect { status { isCreated() } }
         apply(project.id!!, """["MEAL"]""", token = TOKEN).andExpect { status { isConflict() } }
+        apply(project.id!!, """["TIMETABLE"]""", token = TOKEN).andExpect { status { isCreated() } }
         assertEquals(EMAIL, emailVerifiedTokens.tokens[TOKEN])
     }
 
@@ -383,7 +420,7 @@ class ApplyProjectFieldsTest @Autowired constructor(
     fun `공개 분야와 교내 또는 제한 분야를 섞으면 토큰이 없을 때 EMAIL_NOT_VERIFIED이고 아무것도 남기지 않는다`() {
         val project = projectRepository.saveProject(userId)
 
-        listOf("""["MEAL","CLUB"]""", """["MEAL","STUDY_SUPERVISOR"]""", """["SCHEDULE"]""", """["STUDENT"]""").forEach { fields ->
+        listOf("""["MEAL","CLUB"]""", """["MEAL","STUDY_SUPERVISOR"]""", """["TIMETABLE","SCHEDULE"]""", """["MEAL","TIMETABLE","STUDENT"]""", """["SCHEDULE"]""", """["STUDENT"]""").forEach { fields ->
             apply(project.id!!, fields, token = null, serviceUrl = "https://example.com").andExpect {
                 status { isForbidden() }
                 jsonPath("$.code") { value("EMAIL_NOT_VERIFIED") }
@@ -439,7 +476,10 @@ class ApplyProjectFieldsTest @Autowired constructor(
     fun `잘못된 serviceUrl은 INVALID_INPUT이고 신청도 URL 변경도 남기지 않는다`() {
         val project = projectRepository.saveProject(userId)
 
-        listOf("ftp://example.com", "example.com", "https://a b.com", "", " ", "https://" + "a".repeat(248)).forEach { url ->
+        listOf(
+            "ftp://example.com", "example.com", "https://a b.com", "", " ", "https://" + "a".repeat(248),
+            "http://?", "https://xquare.app@evil.example.com/", "https://a.b/\u202Egpj.exe",
+        ).forEach { url ->
             apply(project.id!!, """["MEAL"]""", token = null, serviceUrl = url).andExpect {
                 status { isBadRequest() }
                 jsonPath("$.code") { value("INVALID_INPUT") }

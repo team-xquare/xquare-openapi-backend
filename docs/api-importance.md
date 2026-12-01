@@ -25,13 +25,13 @@ API 키 인증 자체(`ApiKeyAuthenticationFilter`, `X-API-Key` 검사·만료·
 | 등급 | 해당 필드 |
 |---|---|
 | 높음 | 학생·사용자 학번, 실명, 생년월일, 이메일 |
-| 보통 | 교직원 실명과 담당 정보, 계정 자격증명(비밀번호·토큰·API 키 원문). 자격증명은 개인정보는 아니지만 유출되면 계정·키를 빼앗깁니다. |
-| 낮음 | 내부 id, 프로젝트 이름·목적, 반려 사유, 공지 작성자 이름 |
+| 보통 | 교직원 실명과 담당 정보, 공지 작성자(관리자 계정) 실명, 계정 자격증명(비밀번호·토큰·API 키 원문). 자격증명은 개인정보는 아니지만 유출되면 계정·키를 빼앗깁니다. |
+| 낮음 | 내부 id, 프로젝트 이름·목적, 반려 사유 |
 | 없음 | 급식·시간표·일정 같은 학교 공개 정보, 운영 메타데이터, 응답 필드가 `message`뿐인 API |
 
 ### 접근 표기
 
-- 없음: 키·토큰 없이 호출(공개 `PUBLIC` 또는 인증 전 API)
+- 없음: API 키·JWT 없이 호출(공개 `PUBLIC` 또는 인증 전 API). API별 자격(이메일 인증 토큰 등)은 따로 필요할 수 있으며, 필요한 API는 이유 칸에 "이메일 인증 토큰 필요"로 적었습니다.
 - 키(교내)/키(제한): 해당 분야가 승인된 `X-API-Key`. 교내 `SCHOOL`은 자동 승인, 제한 `RESTRICTED`는 관리자 승인
 - JWT: 로그인 사용자(USER/ADMIN)
 - ADMIN: ADMIN JWT
@@ -44,10 +44,10 @@ API 키 인증 자체(`ApiKeyAuthenticationFilter`, `X-API-Key` 검사·만료·
 |---|---|---|---|---|
 | `POST /auth/email/otp` | 상 | 높음 | 없음 | 가입·비밀번호 재설정·프로젝트 신청이 모두 이메일 인증에서 시작함. 요청에 이메일 |
 | `POST /auth/email/otp/verify` | 상 | 높음 | 없음 | `emailVerifiedToken`을 발급하는 유일한 경로. 요청에 이메일 |
-| `POST /auth/signup` | 상 | 높음 | 없음 | 계정이 없으면 키 신청을 못 함. 학번·실명·이메일 저장 |
+| `POST /auth/signup` | 상 | 높음 | 없음 | 계정이 없으면 키 신청을 못 함. 학번·실명·이메일 저장. 이메일 인증 토큰 필요 |
 | `POST /auth/login` | 상 | 보통 | 없음 | 모든 JWT API의 입구. 비밀번호·토큰 |
 | `POST /auth/reissue` | 상 | 보통 | 없음 | 실패하면 로그인 세션이 끊김. 리프레시 토큰 |
-| `POST /auth/password/reset` | 중 | 보통 | 없음 | 계정 복구용, 사용 빈도 낮음. 새 비밀번호 |
+| `POST /auth/password/reset` | 중 | 보통 | 없음 | 계정 복구용, 사용 빈도 낮음. 새 비밀번호. 이메일 인증 토큰 필요 |
 | `GET /users/me` | 중 | 높음 | JWT | 프론트 화면에서 자주 호출. 학번·실명·이메일 응답 |
 
 ### 프로젝트·API 키
@@ -55,9 +55,9 @@ API 키 인증 자체(`ApiKeyAuthenticationFilter`, `X-API-Key` 검사·만료·
 | API | 핵심도 | 민감도 | 접근 | 이유 |
 |---|---|---|---|---|
 | `POST /projects` | 상 | 보통 | JWT | 키를 받는 첫 단계. 교내 분야가 있으면 키 원문 응답 |
-| `POST /projects/{projectId}/fields` | 상 | 보통 | JWT | 분야 추가 신청. 첫 승인 시 키 원문 응답 가능 |
-| `POST /projects/{projectId}/api-key/reissue` | 상 | 보통 | JWT | 제한 분야만 신청한 경우 키 원문을 받는 유일한 경로. 키 원문 응답 |
-| `POST /projects/{projectId}/api-key/renew` | 상 | 보통 | JWT | 키가 60일 뒤 만료되므로 갱신이 없으면 키가 끊김. 이메일 인증 토큰 |
+| `POST /projects/{projectId}/fields` | 상 | 보통 | JWT | 분야 추가 신청. 첫 승인 시 키 원문 응답 가능. 교내·제한 분야가 있으면 이메일 인증 토큰 필요 |
+| `POST /projects/{projectId}/api-key/reissue` | 상 | 보통 | JWT | 제한 분야만 신청한 경우 키 원문을 받는 유일한 경로. 키 원문 응답. 이메일 인증 토큰 필요 |
+| `POST /projects/{projectId}/api-key/renew` | 상 | 보통 | JWT | 키가 60일 뒤 만료되므로 갱신이 없으면 키가 끊김. 이메일 인증 토큰 필요 |
 | `GET /projects` | 중 | 낮음 | JWT | 내 프로젝트 목록. 키 원문 없음 |
 | `GET /projects/{projectId}` | 중 | 낮음 | JWT | 내 프로젝트 상세. 이름·목적·분야 상태 |
 | `DELETE /projects/{projectId}` | 하 | 없음 | JWT | 드물게 씀. `message`만 응답 |
@@ -141,8 +141,8 @@ API 키 인증 자체(`ApiKeyAuthenticationFilter`, `X-API-Key` 검사·만료·
 
 | API | 핵심도 | 민감도 | 접근 | 이유 |
 |---|---|---|---|---|
-| `GET /notices` | 중 | 낮음 | JWT | 로그인 사용자 공지 목록. 작성자 이름 |
-| `GET /notices/{noticeId}` | 중 | 낮음 | JWT | 공지 상세. 작성자 이름 |
+| `GET /notices` | 중 | 보통 | JWT | 로그인 사용자 공지 목록. 작성자 실명(`User.name`)이 로그인한 모든 사용자에게 보임 |
+| `GET /notices/{noticeId}` | 중 | 보통 | JWT | 공지 상세. 작성자 실명(`User.name`) |
 | `POST /notices` | 하 | 없음 | ADMIN | 관리자 작성 |
 | `PATCH /notices/{noticeId}` | 하 | 없음 | ADMIN | 관리자 수정 |
 | `DELETE /notices/{noticeId}` | 하 | 없음 | ADMIN | 관리자 삭제 |
@@ -161,3 +161,4 @@ API 키 인증 자체(`ApiKeyAuthenticationFilter`, `X-API-Key` 검사·만료·
 
 - 관리자 승인·반려는 제한 분야 키 발급에 꼭 필요하지만, 호출 빈도가 낮아 중으로 두었습니다. 상으로 올릴지 정해야 합니다.
 - `POST /auth/password/reset`을 상(계정 복구)으로 볼지 정해야 합니다.
+- 공지 조회는 작성자(관리자 계정) 실명이 응답에 들어가 보통으로 두었습니다. 관리자 계정을 학생도 쓴다면 학생 실명이 나가는 것이므로 높음으로 올려야 합니다.

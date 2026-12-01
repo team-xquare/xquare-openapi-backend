@@ -176,6 +176,8 @@ class AdminApiApplicationTest @Autowired constructor(
         assertEquals(listOf("급식_알리미"), names("식_알"))
         assertEquals(emptyList(), names("식x알"))
         assertEquals(listOf("시간표 봇 100%"), names("100%"))
+        // 한 글자도 거른다.
+        assertEquals(listOf("시간표 봇 100%"), names("봇"))
         assertEquals(emptyList(), names("1%0"))
         // 앞뒤 공백은 다듬어서 찾는다.
         assertEquals(listOf("급식_알리미"), names(" 급식 "))
@@ -199,7 +201,7 @@ class AdminApiApplicationTest @Autowired constructor(
     fun `목록 조건이 범위를 벗어나거나 없는 값이면 INVALID_INPUT`() {
         listOf(
             "page=-1", "size=0", "size=101", "page=21474837", "status=DONE",
-            "field=TIMETABLE", "level=OPEN", "type=SECOND", "keyword=${"가".repeat(31)}",
+            "field=LIBRARY", "level=OPEN", "type=SECOND", "keyword=${"가".repeat(31)}",
         ).forEach { query ->
             mockMvc.get("/admin/api-applications?$query") { bearer(adminToken) }.andExpect {
                 status { isBadRequest() }
@@ -207,13 +209,27 @@ class AdminApiApplicationTest @Autowired constructor(
             }
         }
         mockMvc.get("/admin/api-applications?page=21474836&size=100") { bearer(adminToken) }.andExpect { status { isOk() } }
-        // 공백뿐인 키워드는 거를 값이 없어 400이다. URL 템플릿은 %를 다시 인코딩하므로 param으로 보낸다.
-        mockMvc.get("/admin/api-applications") {
-            bearer(adminToken)
-            param("keyword", "  ")
-        }.andExpect {
-            status { isBadRequest() }
-            jsonPath("$.code") { value("INVALID_INPUT") }
+    }
+
+    @Test
+    fun `키워드가 빈 값이거나 공백뿐이면 거르지 않고 전체를 보여 준다`() {
+        val now = LocalDateTime.of(2026, 11, 24, 9, 0)
+        field(projectRepository.saveProject(userId, name = "급식 알리미").id!!, ApiKeyField.STUDENT, ApplicationStatus.PENDING, now)
+        field(projectRepository.saveProject(userId, name = "시간표 봇").id!!, ApiKeyField.TEACHER, ApplicationStatus.PENDING, now.plusMinutes(1))
+
+        // 검색창이 비었을 때 프런트가 그대로 붙여 보내는 경우. 공백은 URL 템플릿이 다시 인코딩하지 않도록 param으로 보낸다.
+        mockMvc.get("/admin/api-applications?keyword=") { bearer(adminToken) }.andExpect {
+            status { isOk() }
+            jsonPath("$.totalCount") { value(2) }
+        }
+        listOf("", "  ").forEach { keyword ->
+            mockMvc.get("/admin/api-applications") {
+                bearer(adminToken)
+                param("keyword", keyword)
+            }.andExpect {
+                status { isOk() }
+                jsonPath("$.totalCount") { value(2) }
+            }
         }
     }
 

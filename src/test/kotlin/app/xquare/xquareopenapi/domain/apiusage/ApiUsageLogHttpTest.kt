@@ -225,7 +225,7 @@ class ApiUsageLogHttpTest @Autowired constructor(
         assertCode(send("GET", "$LIST?api=meals"), 401, "INVALID_TOKEN")
         assertCode(send("GET", "$LIST?api=meals", user), 403, "FORBIDDEN")
         assertEquals(403, send("HEAD", "$LIST?api=meals", user).statusCode())
-        for (query in listOf("size=101", "page=1001", "method=unknown", "status=99", "from=2026-11-15T00:00:00Z",
+        for (query in listOf("size=101", "page=1001", "method=unknown", "status=99", "from=2026-11-15T00:00:00Z", "to=2026-11-15T00:00:00Z",
             "from=2026-11-15T00:00:00Z&to=2026-11-14T00:00:00Z",
             "from=2026-01-01T00:00:00Z&to=2026-03-01T00:00:00Z")) {
             assertCode(send("GET", "$LIST?$query", admin), 400, "INVALID_INPUT")
@@ -312,7 +312,7 @@ class ApiUsageLogHttpTest @Autowired constructor(
     }
 
     @Test
-    fun `기존 분야만 선택할 수 있고 급식은 MEAL 분야로, 미분류는 필터 생략 시 남는다`() {
+    fun `기존 분야만 선택할 수 있고 급식은 MEAL, 시간표는 TIMETABLE 분야로, 미분류는 필터 생략 시 남는다`() {
         val admin = jwtProvider.generateAccessToken(1L, Role.ADMIN)
         val user = jwtProvider.generateAccessToken(2L, Role.USER)
         jdbc.update("delete from api_usage_logs")
@@ -323,8 +323,9 @@ class ApiUsageLogHttpTest @Autowired constructor(
             "SCHEDULE" to listOf("/schedules", "/schedules/{scheduleId}"),
             "STUDY_SUPERVISOR" to listOf("/study-supervisors", "/study-supervisors/day", "/study-supervisors/{studySupervisorId}"),
             "MEAL" to listOf("/meals", "/meals/{mealId}"),
+            "TIMETABLE" to listOf("/timetables"),
         )
-        val unclassified = listOf("/notices", "/timetables", "UNMAPPED")
+        val unclassified = listOf("/notices", "UNMAPPED")
         val allRoutes = classified.values.flatten() + unclassified
         allRoutes.forEach { seedRoute(it) }
         fun routes(filter: String) = json(send("GET", "$LIST?$SEED_PERIOD$filter", admin))
@@ -333,9 +334,10 @@ class ApiUsageLogHttpTest @Autowired constructor(
         for ((field, expected) in classified) assertEquals(expected.reversed(), routes("&field=$field"), field)
         assertEquals(listOf("/meals/{mealId}", "/meals"), routes("&api=meals"))
         assertEquals(listOf("/meals/{mealId}", "/meals"), routes("&field=MEAL"))
+        assertEquals(listOf("/timetables"), routes("&field=TIMETABLE"))
         assertCode(send("GET", "$LIST?field=STUDENT"), 401, "INVALID_TOKEN")
         assertCode(send("GET", "$LIST?field=STUDENT", user), 403, "FORBIDDEN")
-        for (invalid in listOf("TIMETABLE", "UNMAPPED", "", "student", "%20", "%20STUDENT")) {
+        for (invalid in listOf("timetable", "UNMAPPED", "", "student", "%20", "%20STUDENT")) {
             assertCode(send("GET", "$LIST?field=$invalid", admin), 400, "INVALID_INPUT")
         }
     }
@@ -450,7 +452,7 @@ class ApiUsageLogHttpTest @Autowired constructor(
         val field = generated.path("paths").path(LIST).path("get").path("parameters").single { it.path("name").asString() == "field" }
         assertEquals("query", field.path("in").asString())
         assertFalse(field.path("required").asBoolean(false))
-        assertEquals(setOf("STUDENT", "TEACHER", "CLUB", "SCHEDULE", "STUDY_SUPERVISOR", "MEAL"), field.path("schema").path("enum").values().map { it.asString() }.toSet())
+        assertEquals(setOf("STUDENT", "TEACHER", "CLUB", "SCHEDULE", "STUDY_SUPERVISOR", "MEAL", "TIMETABLE"), field.path("schema").path("enum").values().map { it.asString() }.toSet())
         for (name in listOf("Student", "Teacher", "Club")) {
             val schema = generated.path("components").path("schemas").path("PageResponse${name}Response")
             assertFalse(schema.isMissingNode, "$name 목록의 기존 페이지 스키마가 있어야 합니다")

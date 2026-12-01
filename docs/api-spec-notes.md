@@ -78,13 +78,14 @@
 ### 정한 것 (11/20 선생님 피드백, 명세 #57)
 - API 키는 **프로젝트마다 하나**. 사용자는 프로젝트를 여러 개 만들 수 있다(최대 5개, 넘으면 `409 PROJECT_LIMIT_EXCEEDED`)
 - 접근 단계: 공개(`PUBLIC`, 조회는 키 없이도 열림, 분야 신청은 즉시 승인) · 교내(`SCHOOL`, 신청 즉시 자동 승인) · 제한(`RESTRICTED`, 관리자 승인 후). 단계는 분야에 붙은 코드 상수(`ApiKeyField.level`)
-  - 공개: 급식 `MEAL`(`/meals`, `/meals/{mealId}`), 시간표(`/timetables`, 분야 없음)
+  - 공개: 급식 `MEAL`(`/meals`, `/meals/{mealId}`), 시간표 `TIMETABLE`(`/timetables`, OPN-129). 조회는 키 없이도 열려 있어 `SecurityConfig`의 키 체인에 넣지 않는다. 신청해 두면 프로젝트가 쓰는 분야로 기록되는 용도다. 기록되는 것은 신청 행이고 호출이 아니다: 공개 조회는 키 체인 밖이라 `X-API-Key`를 붙여 불러도 키 필터가 돌지 않아 사용 기록에 프로젝트·키 접두사가 남지 않는다(급식과 같은 기존 설계)
+  - 시간표 분야 추가는 `api_project_fields.field` enum을 바꾸므로 `docs/schema/migrations/2026-12-01-timetable-field.sql`을 앱 배포 전에 스테이징·운영에 먼저 적용한다. `ddl-auto: validate`는 enum 값 목록을 비교하지 않아 빠뜨려도 앱은 기동하고 TIMETABLE 신청만 500이 되므로, 기동 성공으로 적용 여부를 판단하지 않는다. 롤백은 이전 앱으로 되돌리기 직전에 TIMETABLE 행을 백업 후 지운다(스크립트 주석 참고). 사용 기록의 분야 필터에서 `TIMETABLE`은 `/timetables` 템플릿이다
   - 교내: 일정 `SCHEDULE`, 동아리 `CLUB`, 자습 감독 `STUDY_SUPERVISOR` (디자인의 "중간")
   - 제한: 교직원 `TEACHER`, 학생 `STUDENT`
   - 동아리·자습 감독 단계는 11/30 성준이 Figma 디자인을 11/25 명세보다 우선하기로 해 바꿨다(OPN-158). 이전에는 동아리 제한, 자습 감독 교내였다
   - 12/1 남우현 결정으로 자습 감독은 다시 교내다(이메일 인증 후 즉시 승인). 동아리는 교내 그대로
-- 분야 신청(`POST /projects/{id}/fields`)의 이메일 인증(OPN-158, 디자인 우선): 요청의 분야가 **모두 공개**(`MEAL`)면 `emailVerifiedToken` 없이 통과하고, 교내·제한 분야가 하나라도 있으면 필수다. 토큰이 필요한데 없으면 새 오류 코드를 만들지 않고 기존 `403 EMAIL_NOT_VERIFIED`를 쓴다(토큰이 틀렸을 때와 같은 코드라 클라이언트가 이미 처리한다). 공개 분야만 신청할 때 보낸 토큰은 쓰지도 지우지도 않는다. 보냈는데 공백뿐이면 `400 INVALID_INPUT`
-- 같은 요청의 선택 필드 `serviceUrl`(OPN-158): 있으면 프로젝트의 서비스 URL을 바꾸고 없으면 기존 값을 둔다(지우려면 `PATCH /projects/{id}`). 형식·길이 검증은 `ProjectServiceUrl.kt`의 상수 하나를 프로젝트 생성·수정과 공유한다. 신청이 실패하면(이미 신청한 분야 등) 같은 트랜잭션이라 URL도 바뀌지 않는다
+- 분야 신청(`POST /projects/{id}/fields`)의 이메일 인증(OPN-158, 디자인 우선): 요청의 분야가 **모두 공개**(`MEAL`·`TIMETABLE`)면 `emailVerifiedToken` 없이 통과하고, 교내·제한 분야가 하나라도 있으면 필수다. 토큰이 필요한데 없으면 새 오류 코드를 만들지 않고 기존 `403 EMAIL_NOT_VERIFIED`를 쓴다(토큰이 틀렸을 때와 같은 코드라 클라이언트가 이미 처리한다). 공개 분야만 신청할 때 보낸 토큰은 쓰지도 지우지도 않는다. 보냈는데 공백뿐이면 `400 INVALID_INPUT`
+- 같은 요청의 선택 필드 `serviceUrl`(OPN-158): 있으면 프로젝트의 서비스 URL을 바꾸고 없으면 기존 값을 둔다(지우려면 `PATCH /projects/{id}`). 형식·길이 검증은 `ProjectServiceUrl.kt`의 `@ServiceUrl`과 길이 상수를 프로젝트 생성·수정과 공유한다. 출력 가능한 ASCII만 받고 `java.net.URI`로 읽어 스킴 http·https, 호스트 필수, 사용자 정보 금지를 확인한다(#69 보안 리뷰: `https://xquare.app@다른-호스트`나 방향 전환 문자로 관리자가 보는 주소를 속이는 것을 막음). 신청이 실패하면(이미 신청한 분야 등) 같은 트랜잭션이라 URL도 바뀌지 않는다
 - 공개 분야 신청도 사용 목적(`purpose`)은 필수로 둔다(OPN-158): 디자인의 공개 신청서에 "사용 내용" 칸이 있고, `api_project_fields.purpose`가 not null이며 관리자 신청 목록·내 프로젝트가 항상 목적을 보여 주기 때문이다
 - 반려된 동아리 신청을 다시 신청하면 새 규칙(동아리는 교내)대로 바로 승인된다(OPN-158). 반려 사유·처리 기록은 지워지고 처리 시각은 재신청 시각이다
 - 이미 있는 신청 행의 상태는 단계 변경으로 바꾸지 않는다(OPN-158). 승인된 자습 감독은 그대로 승인, 대기 중인 동아리는 그대로 대기이고 관리자가 처리한다. 단계는 코드 상수라 DB 마이그레이션은 없다. 12/1 결정 뒤 대기 중인 자습 감독 신청도 그대로 대기라 관리자가 승인하거나 `update api_project_fields set status='APPROVED', decided_at=now() where field='STUDY_SUPERVISOR' and status='PENDING'`로 처리한다
@@ -106,7 +107,7 @@
 - `DELETE /projects/{projectId}`: 프로젝트·분야·키를 모두 지운다(하드 삭제). 이메일 인증은 요구하지 않는다(예전 키 삭제와 같음). 성공하면 `200 {"message":"삭제되었습니다."}`. 같은 프로젝트를 동시에 지우면 하나만 200이고 나머지는 404
 - 남의 프로젝트(목록 제외 모든 프로젝트 API)는 `404 PROJECT_NOT_FOUND`
 - 관리자(OPN-71 대체): `GET /admin/api-applications?status=&field=&level=&type=&keyword=&page=&size=`(PageResponse, 신청 시각 역순·같으면 id 역순, page 0~21474836·size 1~100), `GET /admin/api-applications/{applicationId}`, `POST .../approve`, `POST .../reject`(`{ "reason" }` 1~200자, 공백만이면 400). `applicationId`는 `api_project_fields.id`. ADMIN 액세스 토큰으로 열고 USER는 `403 FORBIDDEN`. 옛 `/api-key-applications`는 1단계에서 테이블과 함께 지웠다
-  - 목록 항목에 신청자 이름(`applicantName`, 사용자 행이 없으면 null)과 구분(`applicationType`)을 준다(11/27 태스크). 분야·단계 필터는 분야 목록 하나로 합쳐서 `in`으로 거르고, 서로 맞지 않으면 쿼리 없이 빈 페이지. `keyword`는 프로젝트 이름 또는 신청자 이름 부분 일치(`escapeLike`, 앞뒤 공백 제거, 공백뿐이면 400, 1~30자). 신청자는 FK가 없어 `left join`이다
+  - 목록 항목에 신청자 이름(`applicantName`, 사용자 행이 없으면 null)과 구분(`applicationType`)을 준다(11/27 태스크). 분야·단계 필터는 분야 목록 하나로 합쳐서 `in`으로 거르고, 서로 맞지 않으면 쿼리 없이 빈 페이지. `keyword`는 프로젝트 이름 또는 신청자 이름 부분 일치(`escapeLike`, 앞뒤 공백 제거, 빈 값이나 공백뿐이면 거르지 않음, 최대 30자). 신청자는 FK가 없어 `left join`이다
   - 상세: 신청 내용(구분 `applicationType`·사용 목적 `purpose`)·처리 기록(`decidedAt`, `decidedBy`, `rejectReason`) + 프로젝트(이름·키 발급 여부·분야 전체) + 신청자(`applicant`, 사용자 행이 없으면 null). 승인·반려 응답도 처리 뒤의 상세를 준다
   - `PENDING`이 아닌 신청을 승인·반려하면 `409 APPLICATION_ALREADY_DECIDED`, 없는 신청은 `404 APPLICATION_NOT_FOUND`
   - 키는 첫 분야 신청 때 발급되므로 승인은 상태만 바꾼다. 그 규칙 전에 만든 키 없는 프로젝트만 승인 때 키를 발급하고 해시만 저장한다(원문은 재발급 API로 받음)

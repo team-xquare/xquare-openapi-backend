@@ -33,10 +33,9 @@ class GetApiApplicationsUseCase(
         // 분야와 단계 필터를 분야 목록 하나로 합친다. 둘이 맞지 않으면(예: STUDENT + SCHOOL) 고를 분야가 없어 빈 페이지다.
         val allowed = ApiKeyField.entries.filter { (request.field == null || it == request.field) && (request.level == null || it.level == request.level) }
         if (allowed.isEmpty()) return PageResponse(emptyList(), request.page, request.size, 0, 0)
-        val keywordPattern = request.keyword?.let {
-            if (it.isBlank()) throw XquareException(ErrorCode.INVALID_INPUT)
-            "%${it.trim().escapeLike()}%"
-        }
+        // 빈 값이나 공백뿐인 키워드는 거르지 않는다.
+        val keyword = request.keyword.orEmpty().trim()
+        val keywordPattern = if (keyword.isEmpty()) null else "%${keyword.escapeLike()}%"
         val fields = fieldRepository.search(request.status, request.type, allowed, keywordPattern, pageable)
         // 페이지가 비면 붙일 프로젝트가 없으므로 프로젝트를 읽지 않는다.
         if (fields.content.isEmpty()) {

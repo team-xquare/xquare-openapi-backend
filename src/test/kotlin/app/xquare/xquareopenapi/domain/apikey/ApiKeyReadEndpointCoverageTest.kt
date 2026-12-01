@@ -34,6 +34,15 @@ class ApiKeyReadEndpointCoverageTest @Autowired constructor(
         assertEquals(emptyList(), uncovered, "API_KEY_READ_PATHS나 NOT_API_KEY_READ_PATHS 중 한 곳에 넣어야 합니다")
     }
 
+    @Test
+    fun `공개 분야는 급식과 시간표이고 키 체인(API_KEY_READ_PATHS)의 어떤 경로에도 쓰이지 않는다`() {
+        val publicFields = ApiKeyField.entries.filter { it.level == AccessLevel.PUBLIC }
+
+        assertEquals(setOf(ApiKeyField.MEAL, ApiKeyField.TIMETABLE), publicFields.toSet())
+        assertEquals(emptyList(), SecurityConfig.API_KEY_READ_PATHS.filterValues { it in publicFields }.keys.toList())
+        // 실제로 키·토큰 없이 열리는지는 MealTest·TimetableTest가 HTTP로 확인한다.
+    }
+
     companion object {
         // API 키가 아닌 방식으로 여는 GET. 새 조회 API를 여기에 넣을 때는 키 없이 열어도 되는지 먼저 확인한다.
         private val NOT_API_KEY_READ_PATHS = setOf(

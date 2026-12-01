@@ -864,8 +864,8 @@ paths:
       tags:
       - API 키
       summary: 분야 신청
-      description: '내 프로젝트에 분야를 신청한다. 분야마다 사용 목적(`purpose`)을 받고, 선택으로 서비스 URL(`serviceUrl`)을 함께 받아 프로젝트의 값을 바꾼다. 공개(`PUBLIC`, 급식)·교내(`SCHOOL`, 일정·동아리·자습 감독)
-        분야는 바로 승인, 제한(`RESTRICTED`, 학생·교직원) 분야는 관리자 승인 대기다. 요청의 분야가 모두 공개면 이메일 인증 없이 신청할 수 있고(`emailVerifiedToken` 생략),
+      description: '내 프로젝트에 분야를 신청한다. 분야마다 사용 목적(`purpose`)을 받고, 선택으로 서비스 URL(`serviceUrl`)을 함께 받아 프로젝트의 값을 바꾼다. 공개(`PUBLIC`, 급식·시간표)·교내(`SCHOOL`, 일정·동아리·자습 감독)
+        분야는 바로 승인, 제한(`RESTRICTED`, 학생·교직원) 분야는 관리자 승인 대기다. 요청의 분야가 모두 공개(`MEAL`·`TIMETABLE`)면 이메일 인증 없이 신청할 수 있고(`emailVerifiedToken` 생략),
         교내·제한 분야가 하나라도 있으면 토큰이 필요하다. 프로젝트에 키가 아직 없으면 단계와 상관없이 이 요청에서 키를 발급해 원문을 `apiKey`에 담고(이 응답에서만 볼 수 있음, 60일 만료), 이미 있으면 null이다.
         승인 전(대기·반려) 분야의 조회 API는 키가 있어도 403 `API_KEY_FIELD_FORBIDDEN`이다. 프로젝트의 첫 신청 요청에 들어 있던 분야는 `FIRST`, 그 뒤 요청의 분야는 `ADDITIONAL`로
         구분해 저장한다(관리자 신청 목록에서 쓴다). 반려(`REJECTED`)된 분야는 다시 신청할 수 있고, 그러면 처음 신청할 때와 같은 상태로 돌아가며 반려 사유가 지워지고 사용 목적은 새 값으로
@@ -915,7 +915,7 @@ paths:
                   status: PENDING
                   purpose: 학생 인증에 쓰려고 합니다.
         '400':
-          description: '`INVALID_INPUT`: 분야 목록이 비었거나 없는 분야, 같은 분야를 두 번 넣음, 사용 목적 누락·공백·200자 초과, 이메일 인증 토큰 공백, serviceUrl이 http(s) 주소가 아니거나 255자 초과, projectId가 숫자가 아님'
+          description: '`INVALID_INPUT`: 분야 목록이 비었거나 없는 분야, 같은 분야를 두 번 넣음, 사용 목적 누락·공백·200자 초과, 이메일 인증 토큰 공백, serviceUrl이 호스트가 있는 http(s) 주소가 아니거나 사용자 정보·ASCII 밖 문자 포함, 255자 초과, projectId가 숫자가 아님'
           content:
             application/json:
               schema:
@@ -3732,10 +3732,9 @@ paths:
       - name: keyword
         in: query
         required: false
-        description: 프로젝트 이름 또는 신청자 이름의 부분 일치(앞뒤 공백 제거). %, _, !는 글자 그대로 비교한다. 공백만이면 400
+        description: 프로젝트 이름 또는 신청자 이름의 부분 일치(앞뒤 공백 제거). %, _, !는 글자 그대로 비교한다. 빈 값이나 공백만이면 거르지 않는다
         schema:
           type: string
-          minLength: 1
           maxLength: 30
         example: 급식
       - name: page
@@ -3762,7 +3761,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ApiApplicationPageResponse'
         '400':
-          description: '`INVALID_INPUT`: page·size 범위 밖, 없는 status·field·level·type, keyword가 공백뿐이거나 30자 초과'
+          description: '`INVALID_INPUT`: page·size 범위 밖, 없는 status·field·level·type, keyword가 30자 초과'
           content:
             application/json:
               schema:
@@ -4055,10 +4054,10 @@ paths:
       - name: field
         in: query
         required: false
-        description: '저장된 MVC 템플릿으로 정하는 기존 분야. 다른 필터와 AND로 적용합니다. MEAL은 공개 급식 조회 경로이고, 시간표와 UNMAPPED 등 미분류는 분야를 지정하면 제외합니다. 빈 값 또는 목록에 없는 값은 400입니다.'
+        description: '저장된 MVC 템플릿으로 정하는 기존 분야. 다른 필터와 AND로 적용합니다. MEAL은 공개 급식 조회 경로, TIMETABLE은 공개 시간표 조회 경로이고, UNMAPPED 등 미분류는 분야를 지정하면 제외합니다. 빈 값 또는 목록에 없는 값은 400입니다.'
         schema:
           type: string
-          enum: [STUDENT, TEACHER, CLUB, SCHEDULE, STUDY_SUPERVISOR, MEAL]
+          enum: [STUDENT, TEACHER, CLUB, SCHEDULE, STUDY_SUPERVISOR, MEAL, TIMETABLE]
       - name: level
         in: query
         required: false
@@ -4196,8 +4195,8 @@ components:
   schemas:
     ApiKeyField:
       type: string
-      description: '분야. STUDENT(학생, 제한), TEACHER(교직원, 제한), STUDY_SUPERVISOR(자습 감독, 교내), CLUB(동아리, 교내), SCHEDULE(일정, 교내), MEAL(급식, 공개).
-        급식 조회 API는 키 없이도 열려 있고, MEAL은 프로젝트에서 쓰는 분야로 신청하는 용도다(신청 즉시 승인). 시간표는 분야가 없다'
+      description: '분야. STUDENT(학생, 제한), TEACHER(교직원, 제한), STUDY_SUPERVISOR(자습 감독, 교내), CLUB(동아리, 교내), SCHEDULE(일정, 교내), MEAL(급식, 공개), TIMETABLE(시간표, 공개).
+        급식·시간표 조회 API는 키 없이도 열려 있고, MEAL·TIMETABLE은 신청해 두면 프로젝트에서 쓰는 분야로 기록되는 용도다(이메일 인증 없이 신청 즉시 승인)'
       enum:
       - STUDENT
       - TEACHER
@@ -4205,6 +4204,7 @@ components:
       - SCHEDULE
       - STUDY_SUPERVISOR
       - MEAL
+      - TIMETABLE
       example: STUDENT
     AccessLevel:
       type: string
@@ -4245,8 +4245,8 @@ components:
           - string
           - 'null'
           maxLength: 255
-          pattern: ^https?://\S+$
-          description: 서비스 주소(http/https). 선택 입력이고, 수정 때 빼거나 null로 보내면 지운다
+          pattern: ^https?://[!-~]+$
+          description: 서비스 주소(http/https). 선택 입력이고, 수정 때 빼거나 null로 보내면 지운다. 출력 가능한 ASCII만 받고(한글 도메인은 퓨니코드), 호스트가 있어야 하며 사용자 정보(`user@host`)는 넣을 수 없다
           example: https://meal.example.com
     ProjectFieldsApplyRequest:
       type: object
@@ -4267,8 +4267,8 @@ components:
         serviceUrl:
           type: string
           maxLength: 255
-          pattern: ^https?://\S+$
-          description: 서비스 주소(http/https). 선택 입력이다. 있으면 프로젝트의 서비스 URL을 이 값으로 바꾸고, 없으면 기존 값을 그대로 둔다(지우려면 `PATCH /projects/{projectId}`). 형식 검증은 프로젝트 생성·수정과 같다
+          pattern: ^https?://[!-~]+$
+          description: 서비스 주소(http/https). 선택 입력이다. 있으면 프로젝트의 서비스 URL을 이 값으로 바꾸고, 없으면 기존 값을 그대로 둔다(지우려면 `PATCH /projects/{projectId}`). 형식 검증(출력 가능한 ASCII, 호스트 필수, 사용자 정보 금지)은 프로젝트 생성·수정과 같다
           example: https://meal.example.com
     ProjectFieldApplication:
       type: object
