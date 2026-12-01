@@ -7,22 +7,32 @@ import app.xquare.xquareopenapi.domain.user.Role
 import app.xquare.xquareopenapi.global.jwt.JwtProvider
 import org.hamcrest.Matchers.containsString
 import org.junit.jupiter.api.Test
+import org.mockito.Mockito.times
+import org.mockito.Mockito.verify
 import org.mockito.Mockito.verifyNoInteractions
 import org.mockito.Mockito.`when`
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
+import org.springframework.boot.test.context.TestConfiguration
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
+import org.springframework.context.annotation.Bean
+import org.springframework.context.annotation.Import
+import org.springframework.context.annotation.Primary
 import org.springframework.test.context.TestPropertySource
 import org.springframework.test.context.bean.override.mockito.MockitoBean
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.head
+import java.time.Clock
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 
 // 시간표 캐시는 컨텍스트에 남으므로 테스트마다 다른 학급·주를 쓴다.
 @SpringBootTest
 @AutoConfigureMockMvc
 @TestPropertySource(properties = ["neis.api-key=test-key"])
+@Import(TimetableTest.FixedClockConfig::class)
 class TimetableTest @Autowired constructor(
     private val mockMvc: MockMvc,
     jwtProvider: JwtProvider,
@@ -108,6 +118,53 @@ class TimetableTest @Autowired constructor(
         verifyNoInteractions(neisTimetableClient)
     }
 
+    // 쿼리 값의 +는 URL에서 공백이 되므로 param()으로 넣는다. 시계는 2026-12-01(서울)로 고정이라 허용 범위는 2025-12-01~2027-12-01이다.
+    @Test
+    fun `date가 오늘 앞뒤 1년 밖이면 나이스를 부르지 않고 400 INVALID_INPUT이고 502가 아니다`() {
+        listOf("2025-11-30", "2027-12-02", "1500-01-01", "9999-12-31").forEach { date ->
+            mockMvc.get("/timetables") {
+                param("grade", "1")
+                param("classNum", "1")
+                param("date", date)
+            }.andExpect {
+                status { isBadRequest() }
+                jsonPath("$.code") { value("INVALID_INPUT") }
+                jsonPath("$.message") { value("요청 값이 올바르지 않습니다.") }
+            }
+        }
+        listOf("0999-12-31", "+10000-01-01", "+" + "9".repeat(9) + "-12-31").forEach { date ->
+            mockMvc.get("/timetables") {
+                param("grade", "1")
+                param("classNum", "1")
+                param("date", date)
+            }.andExpect {
+                status { isBadRequest() }
+                jsonPath("$.code") { value("INVALID_INPUT") }
+                jsonPath("$.message") { value(containsString("date: 1000-01-01부터 9999-12-31까지의 날짜여야 합니다.")) }
+            }
+        }
+        verifyNoInteractions(neisTimetableClient)
+    }
+
+    @Test
+    fun `date가 허용 범위의 경계면 조회된다`() {
+        listOf("2025-12-01", "2027-12-01").forEach { date ->
+            mockMvc.get("/timetables?grade=3&classNum=3&date=$date").andExpect { status { isOk() } }
+        }
+    }
+
+    @Test
+    fun `같은 학급과 주를 두 번 부르면 나이스는 한 번만 부른다`() {
+        val monday = LocalDate.of(2026, 12, 14)
+        `when`(neisTimetableClient.fetch(2, 7, monday, monday.plusDays(6))).thenReturn(listOf(NeisTimetable(monday, 1, "국어")))
+
+        listOf("2026-12-14", "2026-12-16", "2026-12-20").forEach { date ->
+            mockMvc.get("/timetables?grade=2&classNum=7&date=$date").andExpect { status { isOk() } }
+        }
+
+        verify(neisTimetableClient, times(1)).fetch(2, 7, monday, monday.plusDays(6))
+    }
+
     @Test
     fun `공개 API라 키나 토큰이 없어도, 토큰이 유효하지 않아도 조회된다`() {
         mockMvc.get("/timetables?grade=2&classNum=5&date=2026-12-07").andExpect {
@@ -122,5 +179,13 @@ class TimetableTest @Autowired constructor(
     @Test
     fun `GET에 자동으로 붙는 HEAD도 키나 토큰 없이 401 없이 응답한다`() {
         mockMvc.head("/timetables?grade=2&classNum=5&date=2026-12-07").andExpect { status { isOk() } }
+    }
+
+    // 허용 범위가 오늘 기준이라, 고정한 날짜의 기대값이 실제 날짜가 지나도 깨지지 않게 시계를 고정한다.
+    @TestConfiguration
+    class FixedClockConfig {
+        @Bean
+        @Primary
+        fun fixedClock(): Clock = Clock.fixed(Instant.parse("2026-12-01T03:00:00Z"), ZoneId.of("Asia/Seoul"))
     }
 }
