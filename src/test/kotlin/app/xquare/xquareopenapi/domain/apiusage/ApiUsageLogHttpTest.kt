@@ -670,7 +670,7 @@ class ApiUsageLogHttpTest @Autowired constructor(
     fun `저장된 단계가 알 수 없는 값이면 목록과 상세는 단계를 null로 돌려준다`() {
         val admin = jwtProvider.generateAccessToken(1L, Role.ADMIN)
         jdbc.update("delete from api_usage_logs")
-        seedDetail("/notices", projectId = null, userId = null, errorCode = null, level = "FUTURE_LEVEL")
+        seedDetail("/notices", projectId = null, userId = null, errorCode = null, level = "NEWLEVEL")
         seedDetail("/students", projectId = null, userId = null, errorCode = null, level = "SCHOOL", at = "2026-11-14 00:00:00")
         val ids = jdbc.queryForList("select id from api_usage_logs order by id", Long::class.java).map { it!! }
 
