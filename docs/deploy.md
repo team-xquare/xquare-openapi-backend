@@ -6,7 +6,7 @@
 |---|---|---|
 | 서버 | LXC `XQUARE-openapi-server-stag` (10.0.1.20) | LXC `XQUARE-openapi-server` (10.0.1.19) |
 | 워크플로 | `.github/workflows/deploy-stag.yml` | `.github/workflows/deploy-prod.yml` |
-| 트리거 | `develop` push, 수동 실행 | `main` push, 수동 실행 |
+| 트리거 | `develop` push, 수동 실행 | `main` push, 수동 실행(`main`을 골랐을 때만 돈다) |
 | runner (이름 / 라벨) | `xquare-openapi-stag` / `stag` | `xquare-openapi-prod` / `prod` |
 
 두 서버 모두 배포 폴더는 `/srv/xquare-openapi-backend`이고, 앱은 호스트 8080 포트로 열린다. 외부 도메인에서 이 포트로 보내는 프록시는 이 레포 밖에서 관리한다.
@@ -19,6 +19,16 @@
 4. `localhost:8080/`이 401을 돌려줄 때까지 기다린다(인증이 필요한 경로라 401이면 앱이 요청을 받고 있는 것이다).
 5. 남은 이미지 정리(`docker image prune -f`).
 
+운영(`deploy-prod.yml`)은 여기에 두 가지가 더 있다.
+
+- `github.ref`가 `refs/heads/main`일 때만 돈다. 수동 실행에서 다른 브랜치를 고르면 두 잡 모두 건너뛴다.
+- 3번 전에 지금 떠 있는 컨테이너의 이미지를 `xquare-openapi-backend-app:prev`로 태그해 둔다. 컨테이너를 바꾼 뒤 4번이 실패하면 `:prev`를 `:latest`로 다시 태그하고 `docker compose up -d --no-build --force-recreate app`으로 되돌린 뒤 다시 401을 기다린다. 이미지 정리는 성공했을 때만 한다.
+
+### 운영 배포가 실패했을 때
+
+- 워크플로가 되돌리기까지 실패했거나 직접 되돌려야 하면, 운영 서버의 배포 폴더에서 `docker tag xquare-openapi-backend-app:prev xquare-openapi-backend-app:latest && docker compose up -d --no-build --force-recreate app`을 실행한다.
+- `:prev`는 배포 직전에 떠 있던 컨테이너의 이미지다. 직전 배포가 실패해 컨테이너가 재시작을 반복하던 상태였다면 `:prev`도 그 이미지이므로, 이때는 정상 커밋을 다시 배포한다.
+
 ## 서버를 새로 준비할 때
 
 워크플로는 이미 준비된 서버에 배포만 한다. 새 서버는 root로 아래를 한 번 해 둔다.
@@ -29,7 +39,8 @@
 4. 같은 폴더에 `.env`를 만든다. 소유자 `runner`, 권한 600. 키는 아래 "환경변수" 참고.
 5. `docker compose up -d --wait mysql redis` 후 스키마를 만든다(아래 "스키마").
 6. `docker compose build app && docker compose up -d app`.
-7. GitHub Actions runner를 `runner` 사용자로 `~/actions-runner`에 설치하고 `./config.sh --labels <stag|prod> --name <이름>`으로 등록한 뒤, root로 `./svc.sh install runner && ./svc.sh start`해서 systemd 서비스로 돌린다. 등록 토큰은 `gh api -X POST repos/team-xquare/xquare-openapi-backend/actions/runners/registration-token --jq .token`(레포 admin 권한 필요).
+7. 레포 설정에서 Actions의 fork PR 승인 정책을 "모든 외부 기여자 승인 필요"로 둔다. API 값은 `all_external_contributors`이고 `gh api repos/team-xquare/xquare-openapi-backend/actions/permissions/fork-pr-contributor-approval`로 확인한다. `pull_request` 워크플로는 PR 쪽 파일로 돌기 때문에, fork에서 `runs-on: [self-hosted, prod]`인 워크플로를 넣어 PR을 열면 이 레포 워크플로에 `pull_request` 트리거가 없어도 운영 runner가 그 잡을 받는다. runner를 등록하기 전에 이 설정을 먼저 확인한다.
+8. GitHub Actions runner를 `runner` 사용자로 `~/actions-runner`에 설치하고 `./config.sh --labels <stag|prod> --name <이름>`으로 등록한 뒤, root로 `./svc.sh install runner && ./svc.sh start`해서 systemd 서비스로 돌린다. 등록 토큰은 `gh api -X POST repos/team-xquare/xquare-openapi-backend/actions/runners/registration-token --jq .token`(레포 admin 권한 필요).
 
 compose의 모든 서비스가 `restart: unless-stopped`라 서버가 재부팅돼도 다시 뜬다.
 
@@ -50,4 +61,4 @@ compose의 모든 서비스가 `restart: unless-stopped`라 서버가 재부팅�
 `ddl-auto: validate`라 앱이 뜨기 전에 테이블이 있어야 한다. 마이그레이션 도구는 없다.
 
 - 운영은 스테이징 DB에서 `mysqldump --no-data`로 뽑은 스키마를 그대로 넣어 만들었다. 새 서버도 같은 방법이 가장 확실하다.
-- 엔티티를 바꾸는 PR은 운영·스테이징 DB에 직접 DDL을 실행해야 한다. 배포만 하면 validate에서 막혀 앱이 뜨지 않는다. `docs/schema/*.sql`에 테이블별 DDL이 일부 있다.
+- 엔티티를 바꾸는 PR은 운영·스테이징 DB에 직접 DDL을 실행해야 한다. 배포만 하면 validate에서 막혀 앱이 뜨지 않는다. 순서는 **DDL 먼저, 그다음 `main` 병합**이다. 변경용 DDL은 `docs/schema/migrations/`에, 테이블별 전체 DDL은 `docs/schema/*.sql`에 있다.

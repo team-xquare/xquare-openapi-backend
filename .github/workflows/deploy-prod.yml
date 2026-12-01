@@ -15,6 +15,8 @@ concurrency:
 
 jobs:
   test:
+    # 수동 실행에서 다른 브랜치를 고르면 리뷰·병합 전 코드가 운영에 올라가므로 main에서만 돈다.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -27,7 +29,9 @@ jobs:
 
   deploy:
     needs: test
-    # 운영 VM 안의 self-hosted runner. push와 수동 실행에서만 돈다.
+    # test가 건너뛰어지면 deploy도 건너뛰지만, 조건이 바뀌어도 운영 배포는 main으로만 하도록 여기에도 둔다.
+    if: github.ref == 'refs/heads/main'
+    # 운영 VM 안의 self-hosted runner. main push와 main 수동 실행에서만 돈다(pull_request 트리거 없음).
     runs-on: [self-hosted, prod]
     env:
       DEPLOY_DIR: /srv/xquare-openapi-backend
@@ -38,11 +42,28 @@ jobs:
           git fetch --prune origin
           git checkout --force --detach "$GITHUB_SHA"
 
-      - name: Build and restart app
+      - name: Keep running image for rollback
+        id: prev
         working-directory: ${{ env.DEPLOY_DIR }}
         run: |
-          docker compose build app
-          docker compose up -d app
+          # 지금 떠 있는 컨테이너의 이미지를 :prev로 태그해 둔다. 태그가 있으면 prune에도 지워지지 않는다.
+          image=$(docker compose config --images app)
+          container=$(docker compose ps -q app)
+          if [ -n "$container" ]; then
+            docker tag "$(docker inspect --format '{{.Image}}' "$container")" "$image:prev"
+            echo "image=$image" >> "$GITHUB_OUTPUT"
+          else
+            echo "no running app container, rollback disabled"
+          fi
+
+      - name: Build app
+        working-directory: ${{ env.DEPLOY_DIR }}
+        run: docker compose build app
+
+      - name: Restart app
+        id: up
+        working-directory: ${{ env.DEPLOY_DIR }}
+        run: docker compose up -d app
 
       - name: Wait for app
         working-directory: ${{ env.DEPLOY_DIR }}
@@ -56,6 +77,23 @@ jobs:
           docker compose logs --tail 100 app
           exit 1
 
+      # 컨테이너를 바꾼 뒤 실패했을 때만 이전 이미지로 되돌린다. 빌드에서 실패하면 기존 컨테이너가 그대로라 할 일이 없다.
+      - name: Roll back to previous image
+        if: failure() && steps.up.outcome != 'skipped' && steps.prev.outputs.image != ''
+        working-directory: ${{ env.DEPLOY_DIR }}
+        env:
+          IMAGE: ${{ steps.prev.outputs.image }}
+        run: |
+          docker tag "$IMAGE:prev" "$IMAGE:latest"
+          docker compose up -d --no-build --force-recreate app
+          for _ in $(seq 1 60); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' localhost:8080/ || true)
+            if [ "$code" = "401" ]; then echo "rolled back, app is up"; exit 0; fi
+            sleep 2
+          done
+          docker compose logs --tail 100 app
+          exit 1
+
+      # 성공했을 때만 정리한다. 실패한 배포의 이미지는 원인 확인용으로 남긴다.
       - name: Remove dangling images
-        if: always()
         run: docker image prune -f
