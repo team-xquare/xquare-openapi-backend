@@ -88,7 +88,8 @@ insert into api_project_fields (project_id, field, purpose, application_type, st
     (@p1, 'SCHEDULE', '급식과 함께 학사 일정도 알려 주려고 합니다.', 'FIRST', 'APPROVED', null, @now - interval 10 day, @now - interval 10 day, null),
     (@p2, 'STUDENT', '동아리 지원서에서 학번으로 학생을 확인하려고 합니다.', 'FIRST', 'PENDING', null, @now - interval 3 day, null, null),
     (@p2, 'TEACHER', '지원서를 확인할 담당 선생님을 보여 주려고 합니다.', 'ADDITIONAL', 'REJECTED', '선생님 실명이 필요한 이유를 구체적으로 적어 주세요.', @now - interval 2 day, @now - interval 1 day, @admin),
-    (@p3, 'STUDY_SUPERVISOR', '오늘의 자습 감독 선생님을 위젯에 보여 줍니다.', 'FIRST', 'APPROVED', null, @now - interval 7 day, @now - interval 6 day, @admin),
+    (@p3, 'STUDY_SUPERVISOR', '오늘의 자습 감독 선생님을 위젯에 보여 줍니다.', 'FIRST', 'APPROVED', null, @now - interval 7 day, @now - interval 7 day, null),
+    (@p3, 'CLUB', '동아리 부원 명단을 위젯에 보여 줍니다.', 'ADDITIONAL', 'APPROVED', null, @now - interval 6 day, @now - interval 5 day, @admin),
     (@p3, 'TEACHER', '감독 선생님의 담당 과목을 함께 보여 줍니다.', 'ADDITIONAL', 'APPROVED', null, @now - interval 6 day, @now - interval 5 day, @admin),
     (@p3, 'STUDENT', '자습 출석을 학번으로 확인하려고 합니다.', 'ADDITIONAL', 'PENDING', null, @now - interval 4 hour, null, null),
     (@p5, 'SCHEDULE', '학사 일정 알림', 'FIRST', 'APPROVED', null, @now - interval 70 day, @now - interval 70 day, null);
@@ -104,7 +105,7 @@ insert into api_usage_logs (occurred_at, http_method, route, http_status, durati
     (@utc - interval 40 minute, 'GET', '/schedules/{scheduleId}', 404, 9, @p1, @u1, 'xq_lVPO', 'SCHEDULE_NOT_FOUND', 'SCHOOL'),
     (@utc - interval 35 minute, 'GET', 'UNMAPPED', 403, 6, @p2, @u1, 'xq_gsHI', 'API_KEY_FIELD_FORBIDDEN', 'RESTRICTED'),
     (@utc - interval 30 minute, 'GET', 'UNMAPPED', 403, 5, @p2, @u1, 'xq_gsHI', 'API_KEY_FIELD_FORBIDDEN', 'RESTRICTED'),
-    (@utc - interval 25 minute, 'GET', '/study-supervisors/day', 200, 21, @p3, @u2, 'xq_Npb8', null, 'RESTRICTED'),
+    (@utc - interval 25 minute, 'GET', '/study-supervisors/day', 200, 21, @p3, @u2, 'xq_Npb8', null, 'SCHOOL'),
     (@utc - interval 20 minute, 'GET', '/teachers', 200, 34, @p3, @u2, 'xq_Npb8', null, 'RESTRICTED'),
     (@utc - interval 15 minute, 'GET', '/teachers/{teacherId}', 200, 15, @p3, @u2, 'xq_Npb8', null, 'RESTRICTED'),
     (@utc - interval 10 minute, 'GET', 'UNMAPPED', 401, 4, @p5, @u4, 'xq_v0CL', 'API_KEY_EXPIRED', 'SCHOOL'),

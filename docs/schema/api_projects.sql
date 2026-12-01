@@ -3,7 +3,7 @@
 --   issued_at은 키 발급·재발급 시각, expires_at은 만료 시각이다(모두 Asia/Seoul, null이면 아직 발급 전 또는 만료 없음).
 -- - api_project_fields는 프로젝트의 분야별 사용 목적·신청 구분(FIRST/ADDITIONAL)·승인 상태다. 관리자 API의 applicationId가 이 테이블의 id다.
 -- - 기존 DB는 migrations/2026-11-28-project-structure.sql, migrations/2026-11-28-project-service-url.sql,
---   migrations/2026-12-01-timetable-field.sql 순서로 바꾼다.
+--   migrations/2026-12-01-timetable-field.sql, migrations/2026-12-01-club-restricted.sql(스키마 변경 없음, 데이터만, 앱 배포 뒤) 순서로 바꾼다.
 --   decided_by는 처리한 관리자의 userId이고 자동 승인이면 null이다. 프로젝트를 지울 때 앱이 함께 지운다.
 -- - unique 제약 이름(uk_api_projects_user_id_name, uk_api_project_fields_project_id_field)은
 --   앱이 동시 요청 충돌을 409로 바꾸는 데 쓰는 계약이라 바꾸지 않는다.
