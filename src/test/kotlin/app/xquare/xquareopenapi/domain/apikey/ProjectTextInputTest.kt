@@ -100,7 +100,7 @@ class ProjectTextInputTest @Autowired constructor(
     fun `유니코드 공백만 있는 이름은 만들 때와 바꿀 때 400이고 줄 구분자와 폭 없는 문자도 거절한다`() {
         val project = projectRepository.saveProject(userId, name = "원래 이름")
 
-        listOf("\u00A0", "\u3000\u2007", "\u202F", "r1\u2028줄", "r1\u2029줄", "r1\u200B", "\uFEFFr1", "r1\u200D").forEach { name ->
+        listOf("\u00A0", "\u3000\u2007", "\u202F", "\u3164", "\u115F\u1160", "\uFFA0", "\u2800", "r1\u2028줄", "r1\u2029줄", "r1\u200B", "\uFEFFr1", "r1\u200D").forEach { name ->
             val body = jsonMapper.writeValueAsString(mapOf("name" to name))
             mockMvc.post("/projects") { bearer(); json(body) }.andExpect {
                 status { isBadRequest() }
@@ -117,7 +117,7 @@ class ProjectTextInputTest @Autowired constructor(
     fun `유니코드 공백만 있는 사용 목적과 U+2028 U+2029가 든 사용 목적은 400이다`() {
         val project = projectRepository.saveProject(userId)
 
-        listOf("\u00A0", "\u2007\u3000", "줄\u2028바꿈", "문단\u2029구분").forEach { purpose ->
+        listOf("\u00A0", "\u2007\u3000", "\u3164", "\u2800", "\u200B\u200D", "줄\u2028바꿈", "문단\u2029구분").forEach { purpose ->
             apply(project.id!!, purpose).andExpect {
                 status { isBadRequest() }
                 jsonPath("$.code") { value("INVALID_INPUT") }
@@ -174,7 +174,7 @@ class ProjectTextInputTest @Autowired constructor(
         val project = projectRepository.saveProject(userId)
         val application = fieldRepository.saveField(project.id!!, ApiKeyField.TEACHER, ApplicationStatus.PENDING)
 
-        listOf("\u00A0", "\u2007\u3000", "사유\u2028줄", "사유\u2029문단").forEach { reason ->
+        listOf("\u00A0", "\u2007\u3000", "\u3164", "\u2800", "\u200B\u200D", "사유\u2028줄", "사유\u2029문단").forEach { reason ->
             reject(application.id!!, reason).andExpect {
                 status { isBadRequest() }
                 jsonPath("$.code") { value("INVALID_INPUT") }

@@ -48,9 +48,12 @@ class SafeTextValidator : ConstraintValidator<SafeText, CharSequence> {
     }
 }
 
-// 공백만 있는 값을 거절한다. 유니코드 공백(NBSP U+00A0, U+2007 등)도 공백으로 본다.
-// Hibernate의 @NotBlank는 Character.isWhitespace만 써서 NBSP를 공백으로 보지 않으므로, trim()이 비워 버릴 값이 통과해 빈 값으로 저장됐다.
-// Kotlin의 trim()·isBlank()와 같은 기준(Character.isWhitespace 또는 isSpaceChar)이다. null은 @NotNull이 따로 본다.
+// 보이는 글자가 하나도 없는 값을 거절한다. 다음은 모두 "빈 글자"로 본다.
+// - 유니코드 공백(NBSP U+00A0, U+2007 등). Hibernate의 @NotBlank는 Character.isWhitespace만 써서 NBSP를 공백으로 보지 않으므로,
+//   trim()이 비워 버릴 값이 통과해 빈 값으로 저장됐다. Kotlin의 trim()·isBlank()와 같은 기준(Character.isWhitespace 또는 isSpaceChar)이다.
+// - 서식 문자(Character.getType == FORMAT: 폭 없는 공백·결합 문자, 방향 표시 등)
+// - 화면에 아무것도 그리지 않는 채움 문자: 한글 채움 U+115F·U+1160·U+3164·U+FFA0, 점자 빈칸 U+2800
+// 이런 문자만 있는 이름·사용 목적·반려 사유는 관리자 화면에서 빈 칸으로 보이므로 거절한다. 다른 글자와 섞여 있으면 통과한다. null은 @NotNull이 따로 본다.
 @Target(AnnotationTarget.FIELD)
 @Retention(AnnotationRetention.RUNTIME)
 @Constraint(validatedBy = [NotBlankTextValidator::class])
@@ -62,7 +65,17 @@ annotation class NotBlankText(
 
 class NotBlankTextValidator : ConstraintValidator<NotBlankText, CharSequence> {
     override fun isValid(value: CharSequence?, context: ConstraintValidatorContext?): Boolean =
-        value == null || value.any { !(Character.isWhitespace(it) || Character.isSpaceChar(it)) }
+        value == null || value.codePoints().anyMatch { !isInvisible(it) }
+
+    private fun isInvisible(codePoint: Int): Boolean =
+        Character.isWhitespace(codePoint) ||
+            Character.isSpaceChar(codePoint) ||
+            Character.getType(codePoint) == Character.FORMAT.toInt() ||
+            codePoint in FILLERS
+
+    companion object {
+        private val FILLERS = setOf(0x115F, 0x1160, 0x3164, 0xFFA0, 0x2800)
+    }
 }
 
 // 길이를 UTF-16 코드 단위(String.length)가 아니라 코드 포인트(글자) 수로 센다. @Size는 이모지를 2로 세어 DB 컬럼(utf8mb4 varchar)이 담는 글자 수보다 일찍 거절한다.
