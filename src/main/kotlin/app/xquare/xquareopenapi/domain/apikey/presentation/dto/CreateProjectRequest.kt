@@ -1,7 +1,6 @@
 package app.xquare.xquareopenapi.domain.apikey.presentation.dto
 
 import jakarta.validation.constraints.NotBlank
-import jakarta.validation.constraints.Pattern
 import jakarta.validation.constraints.Size
 
 // 프로젝트는 이름(과 선택 입력인 서비스 URL)만으로 만든다. 분야·사용 목적·이메일 인증은 분야 신청(POST /projects/{id}/fields)에서 받는다.
@@ -12,8 +11,8 @@ data class CreateProjectRequest(
     @field:Size(max = 30)
     val name: String,
 
-    // http·https 주소. 없으면 null
+    // http·https 주소. 없으면 null. 규칙은 ProjectServiceUrl.kt의 @ServiceUrl
     @field:Size(max = SERVICE_URL_MAX_LENGTH)
-    @field:Pattern(regexp = SERVICE_URL_PATTERN)
+    @field:ServiceUrl
     val serviceUrl: String? = null,
 )

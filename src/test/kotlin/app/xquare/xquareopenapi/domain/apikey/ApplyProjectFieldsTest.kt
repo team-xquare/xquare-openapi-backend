@@ -442,7 +442,10 @@ class ApplyProjectFieldsTest @Autowired constructor(
     fun `잘못된 serviceUrl은 INVALID_INPUT이고 신청도 URL 변경도 남기지 않는다`() {
         val project = projectRepository.saveProject(userId)
 
-        listOf("ftp://example.com", "example.com", "https://a b.com", "", " ", "https://" + "a".repeat(248)).forEach { url ->
+        listOf(
+            "ftp://example.com", "example.com", "https://a b.com", "", " ", "https://" + "a".repeat(248),
+            "http://?", "https://xquare.app@evil.example.com/", "https://a.b/\u202Egpj.exe",
+        ).forEach { url ->
             apply(project.id!!, """["MEAL"]""", token = null, serviceUrl = url).andExpect {
                 status { isBadRequest() }
                 jsonPath("$.code") { value("INVALID_INPUT") }
