@@ -17,12 +17,12 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: 21
-      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
       - run: ./gradlew test
 
   deploy:
@@ -49,12 +49,18 @@ jobs:
         run: |
           # 인증이 필요한 경로라 401이 오면 앱이 요청을 받고 있는 것이다.
           for _ in $(seq 1 60); do
-            code=$(curl -s -o /dev/null -w '%{http_code}' localhost:8080/ || true)
+            # compose.yml의 APP_BIND_ADDR로 포트를 특정 주소에만 열면 localhost로는 닿지 않으므로 실제 바인딩 주소를 물어 본다.
+            addr=$(docker compose port app 8080 2>/dev/null | head -n 1 || true)
+            code=$(curl -s -o /dev/null -w '%{http_code}' "${addr:-localhost:8080}/" || true)
             if [ "$code" = "401" ]; then echo "app is up"; exit 0; fi
             sleep 2
           done
           # 공개 저장소라 Actions 로그는 누구나 본다. 앱 로그(요청의 이메일 등)가 남지 않도록 여기서는 출력하지 않는다.
-          echo "::error::app did not start. check 'docker compose logs app' on the stag server"
+          # 요청·환경변수가 섞이지 않는 값만 출력한다. docker inspect는 .env 값이 들어 있으므로 --format으로 필드를 고정한다.
+          echo "last http code: $code"
+          docker compose ps -a app || true
+          docker inspect --format 'state={{.State.Status}} exit={{.State.ExitCode}} restarts={{.RestartCount}} oom={{.State.OOMKilled}}' "$(docker compose ps -aq app)" || true
+          echo "::error::app did not start. check 'docker compose logs app' in /srv/xquare-openapi-backend on the stag server"
           exit 1
 
       - name: Remove dangling images

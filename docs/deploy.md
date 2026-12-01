@@ -15,33 +15,50 @@
 
 ## 앞단 프록시와 포트 (서버에서 확인할 것)
 
-이 설정은 레포 밖(Nginx Proxy Manager 등)과 서버에 달려 있어 코드로 바꾸지 않았다. 운영과 스테이징 서버에서 아래를 확인하고 필요하면 적용한다.
+프록시(Nginx Proxy Manager 등)는 레포 밖에 있어 코드로 정하지 않고, 서버에서 아래를 확인하고 적용한다. 적용한 뒤에는 반드시 마지막의 확인 절차를 한다.
 
-- 앱은 `compose.yml`의 `8080:8080` 때문에 호스트의 모든 인터페이스에 열린다. 프록시 외에 같은 내부망의 다른 호스트가 `:8080`에 직접 붙을 수 있으면 아래 중 하나로 막는다.
-  - 호스트 방화벽(ufw 등)에서 8080을 프록시 IP로만 허용한다.
-  - compose의 `ports`를 프록시가 붙는 주소로만 바인딩한다(예: `"<서버 내부 IP>:8080:8080"`). 워크플로의 `localhost:8080` 헬스체크가 계속 되는지 함께 확인한다.
-- `application.yaml`의 `internal-proxies` 기본값은 사설 대역 전체라, 직접 붙은 내부망 호스트가 보낸 `X-Forwarded-For`가 그대로 클라이언트 IP가 된다. 그러면 OTP 발송의 IP별 상한(시간당 30회)이 무력해진다. `.env`에 프록시 IP만 넣어 좁힌다. 바꾼 뒤에는 `docker compose up -d app`으로 컨테이너를 다시 만든다.
+### 8080을 프록시만 쓰게 막기
 
-  ```
-  SERVER_TOMCAT_REMOTEIP_INTERNAL_PROXIES=<프록시 IP>/32
-  ```
+기본 `compose.yml`은 8080을 호스트의 모든 인터페이스에 연다. 프록시 외에 같은 내부망의 다른 호스트가 직접 붙을 수 있으면 아래 중 하나로 막는다.
 
-- 프록시가 클라이언트가 보낸 `X-Forwarded-For`를 덮어쓰는지(또는 실제 접속 IP를 맨 오른쪽에 붙이는지) 확인한다. 그렇지 않으면 인터넷에서도 같은 우회가 된다.
-- 확인 방법: 프록시 도메인으로 `curl -H 'X-Forwarded-For: 198.51.100.7' https://<도메인>/...`을 보내고 앱이 보는 요청 IP가 `198.51.100.7`이 아니라 실제 접속 IP인지 본다. 내부망의 다른 호스트에서 `curl <서버 IP>:8080/`이 연결되지 않아야 한다.
+- `ufw`는 쓰지 않는다. Docker는 `ports`로 연 포트를 iptables의 nat·FORWARD 체인에서 처리하므로 ufw 규칙(INPUT)이 걸러 내지 못한다. `ufw status`에는 막힌 것으로 보여도 실제로는 열려 있다.
+- 방법 A, 바인딩 주소 지정: 서버의 `.env`에 `APP_BIND_ADDR=<서버 내부 IP>`(예: 운영 `10.0.1.19`)를 넣고 `docker compose up -d app`으로 컨테이너를 다시 만든다. `compose.yml`은 `"${APP_BIND_ADDR:-0.0.0.0}:8080:8080"`이라 값이 없으면 기존처럼 모든 인터페이스에 열린다. `.env`는 추적되지 않아 배포의 `git checkout --force`에 지워지지 않고, 서버마다 값을 따로 둘 수 있다. 워크플로의 헬스체크는 `docker compose port app 8080`이 알려 주는 실제 주소로 보내므로 이 값을 써도 배포가 실패하지 않는다. 같은 호스트의 프록시가 `localhost:8080`으로 붙는 구성이면 이 방법은 쓰지 않는다.
+- 방법 B, `DOCKER-USER` 체인: 프록시가 다른 호스트일 때 프록시 외 출발지를 버린다. `iptables -I DOCKER-USER -p tcp -m conntrack --ctorigdstport 8080 ! -s <프록시 IP> -j DROP`. 재부팅 뒤에도 남도록 `iptables-persistent` 등으로 저장한다. 서버가 LXC라 Docker의 iptables 구성이 다를 수 있어 호스트(Proxmox) 방화벽에서 막아도 된다.
+
+### X-Forwarded-For 신뢰 범위 좁히기
+
+`application.yaml`의 `internal-proxies` 기본값은 사설 대역 전체라, 직접 붙은 내부망 호스트가 보낸 `X-Forwarded-For`가 그대로 클라이언트 IP가 된다. 그러면 OTP 발송의 IP별 상한(시간당 30회)이 무력해진다. `.env`에 프록시 주소만 넣어 좁히고 `docker compose up -d app`으로 컨테이너를 다시 만든다.
+
+```
+SERVER_TOMCAT_REMOTEIP_INTERNAL_PROXIES=<프록시 주소>/32
+```
+
+- 값은 앱 컨테이너가 보는 프록시의 출발지 주소여야 한다. 프록시가 다른 호스트면 보통 그 호스트의 내부 IP이지만, 프록시가 같은 서버에서 돌거나 중간에 주소 변환이 있으면 Docker 브리지 주소(172.x)가 보일 수 있다.
+- 잘못 넣으면 프록시가 신뢰 목록에서 빠져 `X-Forwarded-For`를 아무도 인정받지 못하고, 모든 사용자의 요청이 프록시 주소 하나로 세어진다. 시간당 30회를 전체 사용자가 나눠 쓰므로 한 시간에 31번째 OTP 발송부터 모두 429를 받는다. 시작할 때는 걸러지지 않으니 좁힌 직후 아래 확인을 한다.
+- 프록시가 클라이언트가 보낸 `X-Forwarded-For`를 덮어쓰는지(또는 실제 접속 IP를 맨 오른쪽에 붙이는지)도 확인한다. 그렇지 않으면 인터넷에서도 같은 우회가 된다.
+
+### 확인 절차
+
+앱은 요청 IP를 로그에 남기지 않는다. 대신 OTP 발송 IP 상한이 Redis에 `email_otp_ip_send_count:<IP>` 키로 쌓이므로 이 키로 앱이 센 IP를 본다(IPv6는 /64 접두사로 묶여 보인다).
+
+1. 프록시 도메인으로 OTP 발송을 한 번 요청하되 위조 헤더를 붙인다: `curl -H 'X-Forwarded-For: 198.51.100.7' -X POST https://<도메인>/auth/email/otp ...`. 요청 본문은 `docs/openapi.yaml`을 따른다. 스테이징에서, 실제 학교 메일이 아닌 테스트 주소로 한다.
+2. 서버의 배포 폴더에서 `docker compose exec redis redis-cli --scan --pattern 'email_otp_ip_send_count:*'`를 실행한다. 새로 생긴 키가 `198.51.100.7`이면 위조가 통하는 것이고, 실제 접속 IP면 정상이고, 프록시 주소(또는 172.x) 하나면 `INTERNAL_PROXIES`를 잘못 좁힌 것이다.
+3. 서로 다른 두 곳에서 요청해 서로 다른 키가 생기는지 본다.
+4. 8080을 막았다면 내부망의 다른 호스트에서 `curl <서버 IP>:8080/`이 연결되지 않아야 한다. 방법 A나 B를 적용한 뒤에도 이 확인을 건너뛰지 않는다.
 
 ## 배포 흐름
 
 1. `ubuntu-latest`에서 `./gradlew test`.
 2. 서버의 runner가 배포 폴더에서 `git fetch` 후 `$GITHUB_SHA`로 checkout.
 3. `docker compose build app && docker compose up -d app`. MySQL·Redis 컨테이너는 건드리지 않는다.
-4. `localhost:8080/`이 401을 돌려줄 때까지 기다린다(인증이 필요한 경로라 401이면 앱이 요청을 받고 있는 것이다).
+4. 앱 포트(`docker compose port app 8080`이 알려 주는 주소, 기본은 `localhost:8080`)가 401을 돌려줄 때까지 기다린다(인증이 필요한 경로라 401이면 앱이 요청을 받고 있는 것이다).
 5. 남은 이미지 정리(`docker image prune -f`).
 
-4번이 끝내 실패해도 앱 로그는 두 워크플로 모두 Actions 로그에 출력하지 않는다. 공개 저장소라 Actions 로그는 누구나 보고, 앱 로그에는 요청의 이메일 같은 값이 섞일 수 있다. 원인은 서버의 배포 폴더에서 `docker compose logs app`으로 본다.
+4번이 끝내 실패해도 앱 로그는 두 워크플로 모두 Actions 로그에 출력하지 않는다. 공개 저장소라 Actions 로그는 누구나 보고, 앱 로그에는 요청의 이메일 같은 값이 섞일 수 있다. 원인은 서버의 배포 폴더에서 `docker compose logs app`으로 본다. non-root 전환 직후 실패라면 로그에서 `Permission denied`나 `AccessDeniedException`을 먼저 찾는다. 스테이징은 로그 대신 마지막 HTTP 코드와 컨테이너 상태(종료 코드, 재시작 횟수, OOM 여부)만 Actions 로그에 남긴다.
 
 스테이징에는 운영 같은 자동 되돌리기가 없다. 실패하면 앱이 내려간 채 남고, 고친 커밋을 `develop`에 올리면 다시 배포된다. 스테이징은 QA용이라 이전 이미지를 유지하는 비용(`:prev` 태그, 배포 폴더 되돌리기)보다 단순함을 택했다. 필요해지면 `deploy-prod.yml`의 되돌리기 단계를 그대로 옮기면 된다.
 
-워크플로의 외부 액션(`actions/checkout`, `actions/setup-java`, `gradle/actions/setup-gradle`)은 태그가 아니라 커밋 SHA로 고정하고 옆에 버전을 주석으로 둔다. 버전을 올릴 때는 `gh api repos/<owner>/<repo>/git/ref/tags/<tag>`로 SHA를 찾고, `object.type`이 `tag`(annotated tag)이면 `gh api repos/<owner>/<repo>/git/tags/<sha>`로 한 번 더 따라가 커밋 SHA를 쓴다.
+워크플로의 외부 액션(`actions/checkout`, `actions/setup-java`, `gradle/actions/setup-gradle`)은 태그가 아니라 커밋 SHA로 고정하고 옆에 정확한 버전(예: `# v7.0.1`)을 주석으로 둔다. 레포에 Dependabot 설정은 아직 없어 올리기 전까지는 그대로이니 보안 수정이 나오면 직접 올린다. 버전을 올릴 때는 `gh api repos/<owner>/<repo>/git/ref/tags/<tag>`로 SHA를 찾고, `object.type`이 `tag`(annotated tag)이면 `gh api repos/<owner>/<repo>/git/tags/<sha>`로 한 번 더 따라가 커밋 SHA를 쓴다.
 
 운영(`deploy-prod.yml`)은 여기에 두 가지가 더 있다.
 
@@ -61,7 +78,7 @@
   docker compose up -d --no-build --force-recreate app
   ```
 
-- 실행을 취소해도 되돌리기 단계는 돈다(`cancelled()` 조건). 다만 취소를 한 번 더 눌러 강제로 끝내거나 되돌리기 도중 끊기면 앱이 내려간 채 남을 수 있으니, 취소한 뒤에는 `localhost:8080/`이 401을 주는지 확인하고 아니면 위 명령으로 직접 되돌린다. 실제 취소로 이 동작을 시험하지는 않았다.
+- 실행을 취소해도 되돌리기 단계는 돈다(`cancelled()` 조건). 다만 취소를 한 번 더 눌러 강제로 끝내거나 되돌리기 도중 끊기면 앱이 내려간 채 남을 수 있으니, 취소한 뒤에는 앱 포트가 401을 주는지 확인하고 아니면 위 명령으로 직접 되돌린다. 실제 취소로 이 동작을 시험하지는 않았다.
 - 컬럼을 지우거나 타입을 바꾸는 DDL을 먼저 실행한 배포라면 이전 이미지는 `ddl-auto: validate`에서 막혀 되돌리기도 실패한다. 이때는 DDL을 되돌리거나 고친 커밋을 다시 배포한다.
 - `:prev`는 배포 직전에 떠 있던 컨테이너의 이미지다. 직전 배포가 실패해 컨테이너가 재시작을 반복하던 상태였다면 `:prev`도 그 이미지이므로, 이때는 정상 커밋을 다시 배포한다.
 - 실패한 배포의 이미지는 원인 확인용으로 남고 다음 성공 배포 때 지워진다. 실패가 이어지면 이미지가 배포마다 쌓이고 MySQL과 같은 디스크를 쓰므로 `docker system df`로 용량을 확인하고, 원인을 본 뒤 `docker image prune -f`로 지운다.
