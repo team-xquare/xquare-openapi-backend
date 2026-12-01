@@ -434,16 +434,30 @@ class ApplyProjectFieldsTest @Autowired constructor(
     }
 
     @Test
-    fun `동아리는 교내 단계라 신청하면 바로 승인되고 키로 동아리 조회가 열린다`() {
+    fun `동아리는 제한 단계라 신청하면 대기이고 승인 전에는 동아리 조회가 403, 관리자 승인 뒤에는 200이다`() {
         val project = projectRepository.saveProject(userId)
 
         val apiKey = apply(project.id!!, """["CLUB"]""").andExpect {
             status { isCreated() }
-            jsonPath("$.fields[0].level") { value("SCHOOL") }
-            jsonPath("$.fields[0].status") { value("APPROVED") }
+            jsonPath("$.fields[0].level") { value("RESTRICTED") }
+            jsonPath("$.fields[0].status") { value("PENDING") }
         }.json()["apiKey"].asString()
 
+        val pending = fieldRepository.findAll().single()
+        assertNull(pending.decidedAt)
+        assertNull(pending.decidedBy)
+        listOf("/clubs", "/clubs/1").forEach { path ->
+            mockMvc.get(path) { header("X-API-Key", apiKey) }.andExpect {
+                status { isForbidden() }
+                jsonPath("$.code") { value("API_KEY_FIELD_FORBIDDEN") }
+            }
+        }
+
+        pending.approve(adminId = 1L, now = LocalDateTime.now(SEOUL))
+        fieldRepository.save(pending)
+
         mockMvc.get("/clubs") { header("X-API-Key", apiKey) }.andExpect { status { isOk() } }
+        mockMvc.get("/clubs/999") { header("X-API-Key", apiKey) }.andExpect { jsonPath("$.code") { value("CLUB_NOT_FOUND") } }
     }
 
     @Test
@@ -509,7 +523,7 @@ class ApplyProjectFieldsTest @Autowired constructor(
     }
 
     @Test
-    fun `반려된 동아리를 다시 신청하면 교내 단계라 바로 승인되고 반려 기록을 지운다`() {
+    fun `반려된 동아리를 다시 신청하면 제한 단계라 대기로 돌아가고 반려 기록을 지운다`() {
         val project = projectRepository.saveProject(userId)
         val rejected = fieldRepository.saveField(project.id!!, ApiKeyField.CLUB, ApplicationStatus.REJECTED)
         ReflectionTestUtils.setField(rejected, "rejectReason", "목적이 불분명합니다.")
@@ -519,14 +533,14 @@ class ApplyProjectFieldsTest @Autowired constructor(
 
         apply(project.id!!, """["CLUB"]""").andExpect {
             status { isCreated() }
-            jsonPath("$.fields[0].status") { value("APPROVED") }
+            jsonPath("$.fields[0].status") { value("PENDING") }
         }
 
         val resubmitted = fieldRepository.findAll().single()
-        assertEquals(ApplicationStatus.APPROVED, resubmitted.status)
+        assertEquals(ApplicationStatus.PENDING, resubmitted.status)
         assertNull(resubmitted.rejectReason)
         assertNull(resubmitted.decidedBy)
-        assertEquals(resubmitted.appliedAt, resubmitted.decidedAt)
+        assertNull(resubmitted.decidedAt)
         assertTrue(resubmitted.appliedAt >= before, "${resubmitted.appliedAt}")
     }
 
