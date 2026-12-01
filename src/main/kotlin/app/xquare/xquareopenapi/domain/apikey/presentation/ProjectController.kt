@@ -81,7 +81,7 @@ class ProjectController(
     @Operation(
         operationId = "applyProjectFields",
         summary = "프로젝트 분야 신청",
-        description = "이메일 인증 후 내 프로젝트에 분야를 신청합니다. 분야마다 사용 목적을 받습니다. 공개(PUBLIC)·교내(SCHOOL) 분야는 즉시 승인되고 제한(RESTRICTED) 분야는 관리자 승인을 기다립니다. 프로젝트에 키가 없으면 단계와 상관없이 이번 요청에서 키를 발급해 apiKey에 원문을 반환하고(60일 만료), 이미 있으면 null입니다. 승인 전 분야의 조회 API는 403 API_KEY_FIELD_FORBIDDEN입니다. 반려된(REJECTED) 분야는 재신청할 수 있으며 대기·승인된 분야는 409, 같은 분야를 두 번 넣으면 400입니다. 권한: USER.",
+        description = "내 프로젝트에 분야를 신청합니다. 분야마다 사용 목적을 받고, 선택으로 프로젝트의 서비스 URL(serviceUrl)을 함께 받습니다(있으면 프로젝트의 값을 바꾸고 없으면 기존 값을 둡니다. 검증은 프로젝트 생성·수정과 같습니다). 요청의 분야가 모두 공개(PUBLIC)면 이메일 인증 없이 신청할 수 있고(emailVerifiedToken 생략), 교내(SCHOOL)·제한(RESTRICTED) 분야가 하나라도 있으면 emailVerifiedToken이 필요합니다(없으면 403 EMAIL_NOT_VERIFIED). 공개·교내(일정·동아리) 분야는 즉시 승인되고 제한(학생·교직원·자습 감독) 분야는 관리자 승인을 기다립니다. 프로젝트에 키가 없으면 단계와 상관없이 이번 요청에서 키를 발급해 apiKey에 원문을 반환하고(60일 만료), 이미 있으면 null입니다. 승인 전 분야의 조회 API는 403 API_KEY_FIELD_FORBIDDEN입니다. 반려된(REJECTED) 분야는 재신청할 수 있으며 대기·승인된 분야는 409, 같은 분야를 두 번 넣으면 400입니다. 권한: USER.",
         extensions = [Extension(properties = [ExtensionProperty(name = "required-role", value = "USER")])],
     )
     @ApiResponse(responseCode = "201", description = "신청됨")
