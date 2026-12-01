@@ -121,7 +121,8 @@ class ApiUsageLogHttpTest @Autowired constructor(
                 }
                 assertEquals(0, jdbc.queryForObject("select count(*) from api_usage_logs", Int::class.java))
                 // 큐 용량 8의 1/4인 2건이 인증 없는 호출의 몫이다. 처리 중인 1건과 대기 1건만 남고 나머지 8건은 버려진다.
-                assertSignal(events, "API_USAGE_LOG_ANONYMOUS_LIMIT dropped=8")
+                // 신호는 1초마다 모아 내보내므로 여러 줄로 나뉠 수 있다. 합이 8건이면 된다.
+                assertEquals(8, sumDropped(events, "API_USAGE_LOG_ANONYMOUS_LIMIT dropped="))
                 release.countDown()
                 val rows = awaitRows(2)
                 assertTrue(rows.all { it["http_status"] == 401 && it["route"] == "UNMAPPED" })
@@ -825,6 +826,18 @@ class ApiUsageLogHttpTest @Autowired constructor(
             logger.detachAppender(appender)
             appender.stop()
         }
+    }
+
+    private fun sumDropped(events: LinkedBlockingQueue<ILoggingEvent>, prefix: String): Int {
+        var total = 0
+        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+        while (total < 8 && System.nanoTime() < deadline) {
+            val event = events.poll(1, TimeUnit.SECONDS) ?: continue
+            assertTrue(event.formattedMessage.startsWith(prefix), event.formattedMessage)
+            assertEquals(null, event.throwableProxy)
+            total += event.formattedMessage.removePrefix(prefix).toInt()
+        }
+        return total
     }
 
     private fun assertSignal(events: LinkedBlockingQueue<ILoggingEvent>, message: String) {
