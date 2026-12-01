@@ -2,19 +2,34 @@
 -- 먼저 docs/schema/migrations/의 2026-11-28-*.sql을 모두 적용해야 한다(빈 프로젝트·분야별 목적·구분·서비스 URL·사용 기록 확장).
 -- 다시 실행해도 된다: 앞부분에서 qa_로 시작하는 계정과 그 계정의 프로젝트·신청·사용 기록을 지우고 새로 넣는다.
 --
--- 계정 (비밀번호는 모두 Qa-test1234!)
+-- 계정 (비밀번호 원문은 저장소에 두지 않는다. 팀 채널로 전달받는다. DB에는 BCrypt 해시만 있고 계정마다 비밀번호가 다르다)
 --   qa_admin  ADMIN  관리자 화면(신청 승인·반려, 사용 기록)
 --   qa_user1  USER   프로젝트 2개: 키 발급·공개/교내 승인, 제한 대기·반려
 --   qa_user2  USER   관리자가 승인한 제한 분야가 있는 프로젝트
 --   qa_user3  USER   분야를 아직 신청하지 않은 빈 프로젝트(키 없음)
 --   qa_user4  USER   만료된 키
 --
--- API 키 원문 (X-API-Key 헤더에 넣는다. DB에는 SHA-256 해시만 있다)
---   급식 알리미   xq_qa_meal_alimi_key_0000000000000000000000001   MEAL·SCHEDULE 승인
---   학생 인증 봇  xq_qa_student_bot_key_000000000000000000000002   STUDENT 대기, CLUB 반려 → 학생·동아리 조회는 403
---   시간표 위젯   xq_qa_timetable_widget_key_00000000000000003     STUDY_SUPERVISOR·TEACHER 승인
---   만료 테스트   xq_qa_expired_key_00000000000000000000000004     SCHEDULE 승인이지만 만료 → 401 API_KEY_EXPIRED
+-- API 키 (원문은 저장소에 두지 않는다. 팀 채널로 전달받아 X-API-Key 헤더에 넣는다. DB에는 SHA-256 해시만 있다)
+--   급식 알리미   MEAL·SCHEDULE 승인
+--   학생 인증 봇  STUDENT 대기, CLUB 반려 → 학생·동아리 조회는 403
+--   시간표 위젯   STUDY_SUPERVISOR·TEACHER 승인
+--   만료 테스트   SCHEDULE 승인이지만 만료 → 401 API_KEY_EXPIRED
 --
+-- 비밀번호나 키를 바꾸려면 새 BCrypt 해시·SHA-256 해시로 이 파일의 값을 바꾸고, 이미 넣은 서버에는 다시 실행한다.
+--
+-- 이미 넣은 DB: 2026-12-01 이전 버전의 이 파일을 넣은 DB는 계정 비밀번호와 키가 공개 히스토리에 있다. 이 파일을 다시 실행해 값을 바꾼다.
+--   다시 실행하기 전에 qa_admin의 id를 적어 두고(select id from users where username = 'qa_admin'),
+--   qa 계정 소유가 아닌 프로젝트에 대한 처리 내역이 있는지 본다(다시 실행하면 qa_admin의 id가 바뀐다).
+--     select f.* from api_project_fields f join api_projects p on p.id = f.project_id
+--      where f.decided_by = (select id from users where username = 'qa_admin')
+--        and p.user_id not in (select id from users where username like 'qa!_%' escape '!');
+--   값을 바꾼 뒤 1시간(액세스 토큰 만료 PT1H)은 이전 ADMIN 액세스 토큰이 통할 수 있다.
+--   실행 뒤 새 해시가 들어갔는지 확인한다(해시 앞 12자가 이 파일의 값과 같아야 한다).
+--     select username, left(password, 12) from users where username like 'qa!_%' escape '!';
+--
+-- 실행 조건: 이 파일 전체는 #72의 docs/schema/migrations/2026-11-28-api-usage-logs-detail.sql이 적용된 DB에서만 끝까지 실행된다.
+--   그 마이그레이션이 없는 develop 스키마에서는 api_usage_logs의 user_id 등이 없어 첫 delete에서 멈추고 비밀번호가 바뀌지 않는다.
+--   그런 DB에는 파일 맨 끝의 주석 처리된 update 블록만 골라 실행한다.
 -- 시각: api_projects·api_project_fields는 한국 시간, api_usage_logs.occurred_at은 UTC로 저장한다(앱과 같음).
 
 set names utf8mb4;
@@ -28,11 +43,11 @@ delete from users where username like 'qa!_%' escape '!';
 
 -- 2) 계정
 insert into users (username, password, student_number, name, email, role) values
-    ('qa_admin', '$2a$10$aJhUCpaUS1mJJriP5jX.0.L/jAqeoi.tAK4b9nwCWr2z6rDJQMore', 1101, 'QA관리자', 'qa.admin@dsm.hs.kr', 'ADMIN'),
-    ('qa_user1', '$2a$10$aJhUCpaUS1mJJriP5jX.0.L/jAqeoi.tAK4b9nwCWr2z6rDJQMore', 2101, 'QA학생일', 'qa.user1@dsm.hs.kr', 'USER'),
-    ('qa_user2', '$2a$10$aJhUCpaUS1mJJriP5jX.0.L/jAqeoi.tAK4b9nwCWr2z6rDJQMore', 2202, 'QA학생이', 'qa.user2@dsm.hs.kr', 'USER'),
-    ('qa_user3', '$2a$10$aJhUCpaUS1mJJriP5jX.0.L/jAqeoi.tAK4b9nwCWr2z6rDJQMore', 3103, 'QA학생삼', 'qa.user3@dsm.hs.kr', 'USER'),
-    ('qa_user4', '$2a$10$aJhUCpaUS1mJJriP5jX.0.L/jAqeoi.tAK4b9nwCWr2z6rDJQMore', 1304, 'QA학생사', 'qa.user4@dsm.hs.kr', 'USER');
+    ('qa_admin', '$2a$10$o3GIoKyyaCzz0.QHGrGviO5F6vMXgu9a6UIbr4iLcjxN8c1IHW0Sq', 1101, 'QA관리자', 'qa.admin@dsm.hs.kr', 'ADMIN'),
+    ('qa_user1', '$2a$10$TBEC9qd9XsS9xyy39sVaIuzGYPfdc7ym5az0uRwOB6w3nQU4oJ3li', 2101, 'QA학생일', 'qa.user1@dsm.hs.kr', 'USER'),
+    ('qa_user2', '$2a$10$E7JuRJbfVdUWAOwyaBy6I.IXIhhPsk3HPp7mZfE.1ZUBqBKp.IDS.', 2202, 'QA학생이', 'qa.user2@dsm.hs.kr', 'USER'),
+    ('qa_user3', '$2a$10$7cNBpSvcYsAUBkummO/mXe828J7X3hG5nh2T2zyAd8jyWepYPqee2', 3103, 'QA학생삼', 'qa.user3@dsm.hs.kr', 'USER'),
+    ('qa_user4', '$2a$10$ofwDvtrHItUjcrvcFfK95uJtnwz/Gzh3mBouNZJfjXfDaIw9NZyAm', 1304, 'QA학생사', 'qa.user4@dsm.hs.kr', 'USER');
 set @admin = (select id from users where username = 'qa_admin');
 set @u1 = (select id from users where username = 'qa_user1');
 set @u2 = (select id from users where username = 'qa_user2');
@@ -41,22 +56,22 @@ set @u4 = (select id from users where username = 'qa_user4');
 
 -- 3) 프로젝트
 insert into api_projects (user_id, name, service_url, key_hash, issued_at, expires_at, created_at) values
-    (@u1, '급식 알리미', 'https://meal-alimi.example.com', '83ee34d41b677c0d7dbbeff57c21e84bdce5c20429fee16f429ed51de97e1cdc',
+    (@u1, '급식 알리미', 'https://meal-alimi.example.com', 'ad0c3cb4113290580efa57126030c75c1d19fbac8a52cededc8a659864468ba0',
         @now - interval 10 day, @now + interval 50 day, @now - interval 10 day);
 set @p1 = last_insert_id();
 insert into api_projects (user_id, name, service_url, key_hash, issued_at, expires_at, created_at) values
-    (@u1, '학생 인증 봇', null, '61325d19b4c3790dd8324515288937903ab3806d9230c9e49373c511e97bb6aa',
+    (@u1, '학생 인증 봇', null, '4e064abb73ff2ac42455b8f4b6ccb8a3a29ba10f7ed33921959bf4a96d3d7052',
         @now - interval 3 day, @now + interval 57 day, @now - interval 3 day);
 set @p2 = last_insert_id();
 insert into api_projects (user_id, name, service_url, key_hash, issued_at, expires_at, created_at) values
-    (@u2, '시간표 위젯', 'https://widget.example.com', '037d67a252a2397ba95d193932c1c6368922b7b153ef3cd7ef6ea7a6f105890f',
+    (@u2, '시간표 위젯', 'https://widget.example.com', '42f18030ceec18dc9fb7d380209c2eaa9fdbad59dc1a7a6b11f478196ba957ac',
         @now - interval 7 day, @now + interval 53 day, @now - interval 7 day);
 set @p3 = last_insert_id();
 insert into api_projects (user_id, name, service_url, key_hash, issued_at, expires_at, created_at) values
     (@u3, '준비 중 프로젝트', null, null, null, null, @now - interval 1 day);
 set @p4 = last_insert_id();
 insert into api_projects (user_id, name, service_url, key_hash, issued_at, expires_at, created_at) values
-    (@u4, '만료 테스트', null, '5df1c3778e7891173ed00215828d3ea6146b70d015f1de28fb196bf1ca494be9',
+    (@u4, '만료 테스트', null, '3e8babfea13fb67b0787472f3ed754f7fa119f6924151239abc1536b6b89ba29',
         @now - interval 70 day, @now - interval 10 day, @now - interval 70 day);
 set @p5 = last_insert_id();
 
@@ -74,15 +89,27 @@ insert into api_project_fields (project_id, field, purpose, application_type, st
 -- 5) 사용 기록 (관리자 사용 기록 화면: 성공·401·403·만료·공개 호출, 단계 필터)
 set @utc = utc_timestamp(6);
 insert into api_usage_logs (occurred_at, http_method, route, http_status, duration_ms, project_id, user_id, key_prefix, error_code, access_level) values
-    (@utc - interval 50 minute, 'GET', '/meals', 200, 12, @p1, @u1, 'xq_qa_meal_', null, 'PUBLIC'),
-    (@utc - interval 45 minute, 'GET', '/schedules', 200, 18, @p1, @u1, 'xq_qa_meal_', null, 'SCHOOL'),
-    (@utc - interval 40 minute, 'GET', '/schedules/{scheduleId}', 404, 9, @p1, @u1, 'xq_qa_meal_', 'SCHEDULE_NOT_FOUND', 'SCHOOL'),
-    (@utc - interval 35 minute, 'GET', '/students', 403, 6, @p2, @u1, 'xq_qa_stude', 'API_KEY_FIELD_FORBIDDEN', 'RESTRICTED'),
-    (@utc - interval 30 minute, 'GET', '/clubs', 403, 5, @p2, @u1, 'xq_qa_stude', 'API_KEY_FIELD_FORBIDDEN', 'RESTRICTED'),
-    (@utc - interval 25 minute, 'GET', '/study-supervisors/day', 200, 21, @p3, @u2, 'xq_qa_timet', null, 'SCHOOL'),
-    (@utc - interval 20 minute, 'GET', '/teachers', 200, 34, @p3, @u2, 'xq_qa_timet', null, 'RESTRICTED'),
-    (@utc - interval 15 minute, 'GET', '/teachers/{teacherId}', 200, 15, @p3, @u2, 'xq_qa_timet', null, 'RESTRICTED'),
-    (@utc - interval 10 minute, 'GET', '/schedules', 401, 4, @p5, @u4, 'xq_qa_expir', 'API_KEY_EXPIRED', 'SCHOOL'),
+    (@utc - interval 50 minute, 'GET', '/meals', 200, 12, @p1, @u1, 'xq_lVPO', null, 'PUBLIC'),
+    (@utc - interval 45 minute, 'GET', '/schedules', 200, 18, @p1, @u1, 'xq_lVPO', null, 'SCHOOL'),
+    (@utc - interval 40 minute, 'GET', '/schedules/{scheduleId}', 404, 9, @p1, @u1, 'xq_lVPO', 'SCHEDULE_NOT_FOUND', 'SCHOOL'),
+    (@utc - interval 35 minute, 'GET', '/students', 403, 6, @p2, @u1, 'xq_gsHI', 'API_KEY_FIELD_FORBIDDEN', 'RESTRICTED'),
+    (@utc - interval 30 minute, 'GET', '/clubs', 403, 5, @p2, @u1, 'xq_gsHI', 'API_KEY_FIELD_FORBIDDEN', 'RESTRICTED'),
+    (@utc - interval 25 minute, 'GET', '/study-supervisors/day', 200, 21, @p3, @u2, 'xq_Npb8', null, 'SCHOOL'),
+    (@utc - interval 20 minute, 'GET', '/teachers', 200, 34, @p3, @u2, 'xq_Npb8', null, 'RESTRICTED'),
+    (@utc - interval 15 minute, 'GET', '/teachers/{teacherId}', 200, 15, @p3, @u2, 'xq_Npb8', null, 'RESTRICTED'),
+    (@utc - interval 10 minute, 'GET', '/schedules', 401, 4, @p5, @u4, 'xq_v0CL', 'API_KEY_EXPIRED', 'SCHOOL'),
     (@utc - interval 8 minute, 'POST', '/projects/{projectId}/fields', 201, 40, null, @u3, null, null, null),
     (@utc - interval 5 minute, 'POST', '/admin/api-applications/{applicationId}/approve', 200, 27, null, @admin, null, null, null),
     (@utc - interval 2 minute, 'GET', '/timetables', 200, 210, null, @u1, null, null, 'PUBLIC');
+
+-- 대체 절차: #72 마이그레이션이 없는 DB에서 값만 바꿀 때 아래 주석을 풀어 실행한다(위 본문의 값과 같다).
+-- update users set password = '$2a$10$o3GIoKyyaCzz0.QHGrGviO5F6vMXgu9a6UIbr4iLcjxN8c1IHW0Sq' where username = 'qa_admin';
+-- update users set password = '$2a$10$TBEC9qd9XsS9xyy39sVaIuzGYPfdc7ym5az0uRwOB6w3nQU4oJ3li' where username = 'qa_user1';
+-- update users set password = '$2a$10$E7JuRJbfVdUWAOwyaBy6I.IXIhhPsk3HPp7mZfE.1ZUBqBKp.IDS.' where username = 'qa_user2';
+-- update users set password = '$2a$10$7cNBpSvcYsAUBkummO/mXe828J7X3hG5nh2T2zyAd8jyWepYPqee2' where username = 'qa_user3';
+-- update users set password = '$2a$10$ofwDvtrHItUjcrvcFfK95uJtnwz/Gzh3mBouNZJfjXfDaIw9NZyAm' where username = 'qa_user4';
+-- update api_projects set key_hash = 'ad0c3cb4113290580efa57126030c75c1d19fbac8a52cededc8a659864468ba0' where name = '급식 알리미' and user_id = (select id from users where username = 'qa_user1');
+-- update api_projects set key_hash = '4e064abb73ff2ac42455b8f4b6ccb8a3a29ba10f7ed33921959bf4a96d3d7052' where name = '학생 인증 봇' and user_id = (select id from users where username = 'qa_user1');
+-- update api_projects set key_hash = '42f18030ceec18dc9fb7d380209c2eaa9fdbad59dc1a7a6b11f478196ba957ac' where name = '시간표 위젯' and user_id = (select id from users where username = 'qa_user2');
+-- update api_projects set key_hash = '3e8babfea13fb67b0787472f3ed754f7fa119f6924151239abc1536b6b89ba29' where name = '만료 테스트' and user_id = (select id from users where username = 'qa_user4');
+-- 실행 뒤: select username, left(password, 12) from users where username like 'qa!_%' escape '!';
