@@ -67,6 +67,11 @@ class ApiProject(
         this.serviceUrl = serviceUrl
     }
 
+    // 분야 신청에서 받은 서비스 URL로 바꾼다. 이름은 그대로다.
+    fun changeServiceUrl(serviceUrl: String) {
+        this.serviceUrl = serviceUrl
+    }
+
     // 새 키를 만들어 해시만 남기고 원문을 돌려준다. 이미 키가 있으면 해시가 바뀌어 이전 키로는 더 이상 찾을 수 없다.
     fun issueKey(now: LocalDateTime): String {
         val rawKey = ApiKeySecret.generate()

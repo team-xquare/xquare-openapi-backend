@@ -94,15 +94,15 @@ class ApiProjectRepositoryMySqlTest @Autowired constructor(
         val rawKey = project.issueKey(NOW)
         projectRepository.saveAndFlush(project)
         val other = projectRepository.saveAndFlush(project(3L, "다른 프로젝트"))
-        fieldRepository.saveAndFlush(ApiProjectField(project.id!!, ApiKeyField.STUDY_SUPERVISOR, "테스트 목적", ApplicationType.FIRST, NOW))
+        fieldRepository.saveAndFlush(ApiProjectField(project.id!!, ApiKeyField.CLUB, "테스트 목적", ApplicationType.FIRST, NOW))
         fieldRepository.saveAndFlush(ApiProjectField(project.id!!, ApiKeyField.STUDENT, "테스트 목적", ApplicationType.FIRST, NOW))
         fieldRepository.saveAndFlush(ApiProjectField(other.id!!, ApiKeyField.SCHEDULE, "테스트 목적", ApplicationType.FIRST, NOW))
 
         assertEquals(project.id, projectRepository.findByKeyHash(ApiKeySecret.hash(rawKey))?.id)
-        assertEquals(listOf(ApiKeyField.STUDY_SUPERVISOR), fieldRepository.findFieldsByProjectIdAndStatus(project.id!!, ApplicationStatus.APPROVED))
+        assertEquals(listOf(ApiKeyField.CLUB), fieldRepository.findFieldsByProjectIdAndStatus(project.id!!, ApplicationStatus.APPROVED))
         assertEquals(listOf(ApiKeyField.STUDENT), fieldRepository.findFieldsByProjectIdAndStatus(project.id!!, ApplicationStatus.PENDING))
         assertEquals(
-            listOf(ApiKeyField.STUDY_SUPERVISOR, ApiKeyField.STUDENT),
+            listOf(ApiKeyField.CLUB, ApiKeyField.STUDENT),
             fieldRepository.findAllByProjectIdOrderByIdAsc(project.id!!).map { it.field },
         )
     }
@@ -133,21 +133,21 @@ class ApiProjectRepositoryMySqlTest @Autowired constructor(
         val orphan = projectRepository.saveAndFlush(project(999L, "급식x알리미"))
         fieldRepository.saveAndFlush(ApiProjectField(project.id!!, ApiKeyField.SCHEDULE, "테스트 목적", ApplicationType.FIRST, NOW))
         fieldRepository.saveAndFlush(ApiProjectField(project.id!!, ApiKeyField.STUDENT, "테스트 목적", ApplicationType.ADDITIONAL, NOW))
-        fieldRepository.saveAndFlush(ApiProjectField(orphan.id!!, ApiKeyField.CLUB, "테스트 목적", ApplicationType.FIRST, NOW))
+        fieldRepository.saveAndFlush(ApiProjectField(orphan.id!!, ApiKeyField.STUDY_SUPERVISOR, "테스트 목적", ApplicationType.FIRST, NOW))
         val all = ApiKeyField.entries
         val page = PageRequest.of(0, 10)
         fun search(status: ApplicationStatus? = null, type: ApplicationType? = null, fields: List<ApiKeyField> = all, keyword: String? = null) =
             fieldRepository.search(status, type, fields, keyword?.let { "%${it.escapeLike()}%" }, page).content.map { it.field }.toSet()
 
-        assertEquals(setOf(ApiKeyField.SCHEDULE, ApiKeyField.STUDENT, ApiKeyField.CLUB), search())
-        assertEquals(setOf(ApiKeyField.STUDENT, ApiKeyField.CLUB), search(status = ApplicationStatus.PENDING))
+        assertEquals(setOf(ApiKeyField.SCHEDULE, ApiKeyField.STUDENT, ApiKeyField.STUDY_SUPERVISOR), search())
+        assertEquals(setOf(ApiKeyField.STUDENT, ApiKeyField.STUDY_SUPERVISOR), search(status = ApplicationStatus.PENDING))
         assertEquals(setOf(ApiKeyField.STUDENT), search(type = ApplicationType.ADDITIONAL))
         assertEquals(setOf(ApiKeyField.SCHEDULE), search(fields = listOf(ApiKeyField.SCHEDULE, ApiKeyField.MEAL)))
         // 밑줄은 와일드카드가 아니라 글자 그대로 찾는다.
         assertEquals(setOf(ApiKeyField.SCHEDULE, ApiKeyField.STUDENT), search(keyword = "급식_"))
         // 신청자 이름(김준서)으로도 찾는다.
         assertEquals(setOf(ApiKeyField.SCHEDULE, ApiKeyField.STUDENT), search(keyword = "준서"))
-        assertEquals(setOf(ApiKeyField.CLUB), search(keyword = "x알리"))
+        assertEquals(setOf(ApiKeyField.STUDY_SUPERVISOR), search(keyword = "x알리"))
         assertEquals(emptySet(), search(keyword = "없는 이름"))
     }
 

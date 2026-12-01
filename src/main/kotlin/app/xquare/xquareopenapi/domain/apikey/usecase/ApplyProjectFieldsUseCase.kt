@@ -1,5 +1,6 @@
 package app.xquare.xquareopenapi.domain.apikey.usecase
 
+import app.xquare.xquareopenapi.domain.apikey.AccessLevel
 import app.xquare.xquareopenapi.domain.apikey.ApiProjectField
 import app.xquare.xquareopenapi.domain.apikey.ApiProjectFieldRepository
 import app.xquare.xquareopenapi.domain.apikey.ApplicationStatus
@@ -29,9 +30,15 @@ class ApplyProjectFieldsUseCase(
     @Transactional
     fun execute(userId: Long, projectId: Long, request: ApplyProjectFieldsRequest): ProjectApplyResponse {
         val project = projectFinder.lock(userId, projectId)
-        apiKeyEmailVerification.verify(userId, request.emailVerifiedToken)
+        // 요청의 분야가 모두 공개 단계면 이메일 인증 없이 신청할 수 있다(Figma 공개 신청). 교내·제한 분야가 하나라도 있으면 토큰이 필수다.
+        if (request.fields.any { it.field.level != AccessLevel.PUBLIC }) {
+            val token = request.emailVerifiedToken ?: throw XquareException(ErrorCode.EMAIL_NOT_VERIFIED)
+            apiKeyEmailVerification.verify(userId, token)
+        }
         // 같은 분야가 두 번 들어오면 어느 사용 목적으로 저장할지 정할 수 없다.
         if (request.fields.distinctBy { it.field }.size != request.fields.size) throw XquareException(ErrorCode.INVALID_INPUT)
+        // 서비스 URL이 있으면 바꾸고 없으면 기존 값을 둔다. 신청이 실패하면 같은 트랜잭션이라 함께 되돌아간다.
+        request.serviceUrl?.let { project.changeServiceUrl(it) }
         val now = LocalDateTime.now(clock)
         val applied = fieldRepository.findAllByProjectIdOrderByIdAsc(projectId).associateBy { it.field }
         // 프로젝트에 신청 기록이 하나도 없을 때 들어온 요청의 분야가 첫 신청이다.

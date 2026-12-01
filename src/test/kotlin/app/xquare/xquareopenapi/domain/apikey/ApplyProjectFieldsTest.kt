@@ -358,6 +358,155 @@ class ApplyProjectFieldsTest @Autowired constructor(
     }
 
     @Test
+    fun `공개 분야만 신청하면 이메일 인증 토큰 없이 바로 승인되고 키를 발급한다`() {
+        val project = projectRepository.saveProject(userId)
+
+        val apiKey = apply(project.id!!, """["MEAL"]""", token = null).andExpect {
+            status { isCreated() }
+            jsonPath("$.fields[0].status") { value("APPROVED") }
+        }.json()["apiKey"].asString()
+
+        assertEquals(ApiKeySecret.hash(apiKey), projectRepository.findById(project.id!!).orElseThrow().keyHash)
+        assertEquals(ApplicationStatus.APPROVED, fieldRepository.findAll().single().status)
+    }
+
+    @Test
+    fun `공개 분야만 신청할 때 보낸 토큰은 쓰지도 지우지도 않는다`() {
+        val project = projectRepository.saveProject(userId)
+
+        apply(project.id!!, """["MEAL"]""", token = "unknown-token").andExpect { status { isCreated() } }
+        apply(project.id!!, """["MEAL"]""", token = TOKEN).andExpect { status { isConflict() } }
+        assertEquals(EMAIL, emailVerifiedTokens.tokens[TOKEN])
+    }
+
+    @Test
+    fun `공개 분야와 교내 또는 제한 분야를 섞으면 토큰이 없을 때 EMAIL_NOT_VERIFIED이고 아무것도 남기지 않는다`() {
+        val project = projectRepository.saveProject(userId)
+
+        listOf("""["MEAL","CLUB"]""", """["MEAL","STUDY_SUPERVISOR"]""", """["SCHEDULE"]""", """["STUDENT"]""").forEach { fields ->
+            apply(project.id!!, fields, token = null, serviceUrl = "https://example.com").andExpect {
+                status { isForbidden() }
+                jsonPath("$.code") { value("EMAIL_NOT_VERIFIED") }
+            }
+        }
+        assertEquals(0, fieldRepository.count())
+        val saved = projectRepository.findById(project.id!!).orElseThrow()
+        assertNull(saved.keyHash)
+        assertNull(saved.serviceUrl)
+        assertEquals(EMAIL, emailVerifiedTokens.tokens[TOKEN])
+    }
+
+    @Test
+    fun `동아리는 교내 단계라 신청하면 바로 승인되고 키로 동아리 조회가 열린다`() {
+        val project = projectRepository.saveProject(userId)
+
+        val apiKey = apply(project.id!!, """["CLUB"]""").andExpect {
+            status { isCreated() }
+            jsonPath("$.fields[0].level") { value("SCHOOL") }
+            jsonPath("$.fields[0].status") { value("APPROVED") }
+        }.json()["apiKey"].asString()
+
+        mockMvc.get("/clubs") { header("X-API-Key", apiKey) }.andExpect { status { isOk() } }
+    }
+
+    @Test
+    fun `자습 감독은 제한 단계라 신청하면 승인 대기이고 승인 전에는 조회가 403이다`() {
+        val project = projectRepository.saveProject(userId)
+
+        val apiKey = apply(project.id!!, """["STUDY_SUPERVISOR"]""").andExpect {
+            status { isCreated() }
+            jsonPath("$.fields[0].level") { value("RESTRICTED") }
+            jsonPath("$.fields[0].status") { value("PENDING") }
+        }.json()["apiKey"].asString()
+
+        mockMvc.get("/study-supervisors") { header("X-API-Key", apiKey) }.andExpect {
+            status { isForbidden() }
+            jsonPath("$.code") { value("API_KEY_FIELD_FORBIDDEN") }
+        }
+    }
+
+    @Test
+    fun `serviceUrl을 보내면 프로젝트의 서비스 URL을 바꾸고, 빼면 기존 값을 그대로 둔다`() {
+        val project = projectRepository.saveProject(userId)
+        ReflectionTestUtils.setField(project, "serviceUrl", "https://old.example.com")
+        projectRepository.save(project)
+
+        apply(project.id!!, """["MEAL"]""", token = null, serviceUrl = "https://new.example.com/app").andExpect { status { isCreated() } }
+        assertEquals("https://new.example.com/app", projectRepository.findById(project.id!!).orElseThrow().serviceUrl)
+
+        apply(project.id!!, """["TEACHER"]""").andExpect { status { isCreated() } }
+        assertEquals("https://new.example.com/app", projectRepository.findById(project.id!!).orElseThrow().serviceUrl)
+    }
+
+    @Test
+    fun `잘못된 serviceUrl은 INVALID_INPUT이고 신청도 URL 변경도 남기지 않는다`() {
+        val project = projectRepository.saveProject(userId)
+
+        listOf("ftp://example.com", "example.com", "https://a b.com", "", " ", "https://" + "a".repeat(248)).forEach { url ->
+            apply(project.id!!, """["MEAL"]""", token = null, serviceUrl = url).andExpect {
+                status { isBadRequest() }
+                jsonPath("$.code") { value("INVALID_INPUT") }
+                jsonPath("$.message") { value(containsString("serviceUrl")) }
+            }
+        }
+        assertEquals(0, fieldRepository.count())
+        assertNull(projectRepository.findById(project.id!!).orElseThrow().serviceUrl)
+    }
+
+    @Test
+    fun `serviceUrl은 255자까지 받는다`() {
+        val project = projectRepository.saveProject(userId)
+        val url = "https://" + "a".repeat(247)
+
+        apply(project.id!!, """["MEAL"]""", token = null, serviceUrl = url).andExpect { status { isCreated() } }
+        assertEquals(url, projectRepository.findById(project.id!!).orElseThrow().serviceUrl)
+    }
+
+    @Test
+    fun `이미 신청한 분야라 실패하면 serviceUrl도 바뀌지 않는다`() {
+        val project = projectRepository.saveProject(userId)
+        fieldRepository.saveField(project.id!!, ApiKeyField.MEAL, ApplicationStatus.APPROVED)
+
+        apply(project.id!!, """["MEAL"]""", token = null, serviceUrl = "https://new.example.com").andExpect { status { isConflict() } }
+        assertNull(projectRepository.findById(project.id!!).orElseThrow().serviceUrl)
+    }
+
+    @Test
+    fun `반려된 동아리를 다시 신청하면 교내 단계라 바로 승인되고 반려 기록을 지운다`() {
+        val project = projectRepository.saveProject(userId)
+        val rejected = fieldRepository.saveField(project.id!!, ApiKeyField.CLUB, ApplicationStatus.REJECTED)
+        ReflectionTestUtils.setField(rejected, "rejectReason", "목적이 불분명합니다.")
+        ReflectionTestUtils.setField(rejected, "decidedBy", 1L)
+        fieldRepository.save(rejected)
+        val before = LocalDateTime.now(SEOUL)
+
+        apply(project.id!!, """["CLUB"]""").andExpect {
+            status { isCreated() }
+            jsonPath("$.fields[0].status") { value("APPROVED") }
+        }
+
+        val resubmitted = fieldRepository.findAll().single()
+        assertEquals(ApplicationStatus.APPROVED, resubmitted.status)
+        assertNull(resubmitted.rejectReason)
+        assertNull(resubmitted.decidedBy)
+        assertEquals(resubmitted.appliedAt, resubmitted.decidedAt)
+        assertTrue(resubmitted.appliedAt >= before, "${resubmitted.appliedAt}")
+    }
+
+    @Test
+    fun `이미 있는 신청 행은 상태를 바꾸지 않는다`() {
+        val project = projectRepository.saveProject(userId)
+        fieldRepository.saveField(project.id!!, ApiKeyField.STUDY_SUPERVISOR, ApplicationStatus.APPROVED)
+        fieldRepository.saveField(project.id!!, ApiKeyField.CLUB, ApplicationStatus.PENDING)
+
+        apply(project.id!!, """["MEAL"]""", token = null).andExpect { status { isCreated() } }
+
+        val statuses = fieldRepository.findAll().associate { it.field to it.status }
+        assertEquals(ApplicationStatus.APPROVED, statuses[ApiKeyField.STUDY_SUPERVISOR])
+        assertEquals(ApplicationStatus.PENDING, statuses[ApiKeyField.CLUB])
+    }
+
+    @Test
     fun `액세스 토큰이 없으면 INVALID_TOKEN`() {
         val project = projectRepository.saveProject(userId)
 
@@ -370,15 +519,17 @@ class ApplyProjectFieldsTest @Autowired constructor(
         }
     }
 
-    // fields는 ["CLUB","STUDENT"]처럼 분야 이름만 적고, 사용 목적은 모두 PURPOSE로 채운다.
-    private fun apply(projectId: Long, fields: String, token: String = TOKEN) =
-        applyRaw(projectId, fieldsJson(*Regex("\\w+").findAll(fields).map { it.value }.toList().toTypedArray()), token)
+    // fields는 ["CLUB","STUDENT"]처럼 분야 이름만 적고, 사용 목적은 모두 PURPOSE로 채운다. token이 null이면 필드를 빼고 보낸다.
+    private fun apply(projectId: Long, fields: String, token: String? = TOKEN, serviceUrl: String? = null) =
+        applyRaw(projectId, fieldsJson(*Regex("\\w+").findAll(fields).map { it.value }.toList().toTypedArray()), token, serviceUrl)
 
-    private fun applyRaw(projectId: Long, fieldsJson: String, token: String = TOKEN) =
+    private fun applyRaw(projectId: Long, fieldsJson: String, token: String? = TOKEN, serviceUrl: String? = null) =
         mockMvc.post("/projects/$projectId/fields") {
             header("Authorization", "Bearer $userToken")
             contentType = MediaType.APPLICATION_JSON
-            content = """{"fields":$fieldsJson,"emailVerifiedToken":"$token"}"""
+            val tokenPart = token?.let { ""","emailVerifiedToken":"$it"""" } ?: ""
+            val urlPart = serviceUrl?.let { ""","serviceUrl":"$it"""" } ?: ""
+            content = """{"fields":$fieldsJson$tokenPart$urlPart}"""
         }
 
     private fun fieldsJson(vararg fields: String) =

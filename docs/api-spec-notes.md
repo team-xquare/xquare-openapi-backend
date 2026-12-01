@@ -79,8 +79,14 @@
 - API 키는 **프로젝트마다 하나**. 사용자는 프로젝트를 여러 개 만들 수 있다(최대 5개, 넘으면 `409 PROJECT_LIMIT_EXCEEDED`)
 - 접근 단계: 공개(`PUBLIC`, 조회는 키 없이도 열림, 분야 신청은 즉시 승인) · 교내(`SCHOOL`, 신청 즉시 자동 승인) · 제한(`RESTRICTED`, 관리자 승인 후). 단계는 분야에 붙은 코드 상수(`ApiKeyField.level`)
   - 공개: 급식 `MEAL`(`/meals`, `/meals/{mealId}`), 시간표(`/timetables`, 분야 없음)
-  - 교내: 일정 `SCHEDULE`, 동아리 `CLUB`, 자습 감독 `STUDY_SUPERVISOR`
-  - 제한: 교직원 `TEACHER`, 학생 `STUDENT`
+  - 교내: 일정 `SCHEDULE`, 동아리 `CLUB` (디자인의 "중간")
+  - 제한: 교직원 `TEACHER`, 학생 `STUDENT`, 자습 감독 `STUDY_SUPERVISOR`
+  - 동아리·자습 감독 단계는 11/30 성준이 Figma 디자인을 11/25 명세보다 우선하기로 해 바꿨다(OPN-158). 이전에는 동아리 제한, 자습 감독 교내였다
+- 분야 신청(`POST /projects/{id}/fields`)의 이메일 인증(OPN-158, 디자인 우선): 요청의 분야가 **모두 공개**(`MEAL`)면 `emailVerifiedToken` 없이 통과하고, 교내·제한 분야가 하나라도 있으면 필수다. 토큰이 필요한데 없으면 새 오류 코드를 만들지 않고 기존 `403 EMAIL_NOT_VERIFIED`를 쓴다(토큰이 틀렸을 때와 같은 코드라 클라이언트가 이미 처리한다). 공개 분야만 신청할 때 보낸 토큰은 쓰지도 지우지도 않는다. 보냈는데 공백뿐이면 `400 INVALID_INPUT`
+- 같은 요청의 선택 필드 `serviceUrl`(OPN-158): 있으면 프로젝트의 서비스 URL을 바꾸고 없으면 기존 값을 둔다(지우려면 `PATCH /projects/{id}`). 형식·길이 검증은 `ProjectServiceUrl.kt`의 상수 하나를 프로젝트 생성·수정과 공유한다. 신청이 실패하면(이미 신청한 분야 등) 같은 트랜잭션이라 URL도 바뀌지 않는다
+- 공개 분야 신청도 사용 목적(`purpose`)은 필수로 둔다(OPN-158): 디자인의 공개 신청서에 "사용 내용" 칸이 있고, `api_project_fields.purpose`가 not null이며 관리자 신청 목록·내 프로젝트가 항상 목적을 보여 주기 때문이다
+- 반려된 동아리 신청을 다시 신청하면 새 규칙(동아리는 교내)대로 바로 승인된다(OPN-158). 반려 사유·처리 기록은 지워지고 처리 시각은 재신청 시각이다
+- 이미 있는 신청 행의 상태는 단계 변경으로 바꾸지 않는다(OPN-158). 승인된 자습 감독은 그대로 승인, 대기 중인 동아리는 그대로 대기이고 관리자가 처리한다. 단계는 코드 상수라 DB 마이그레이션은 없다
 - 키는 프로젝트의 **첫 분야 신청** 때 단계와 상관없이 발급하고 그 응답에 원문을 준다(11/27 태스크: "첫 분야 신청 때 키 발급, 제한 분야도 바로 발급, 승인 전 호출은 403"). 승인 전(대기·반려) 분야의 조회는 `403 API_KEY_FIELD_FORBIDDEN`
 - 프로젝트는 이름만으로 만든다(11/27 태스크: "빈 프로젝트 만들기"). 분야·사용 목적·이메일 인증은 분야 신청에서 받는다
 - 사용 목적은 분야마다 저장한다(`api_project_fields.purpose`). 예전에는 프로젝트당 1개(`api_projects.purpose`)였다
@@ -341,3 +347,14 @@
 - 삭제는 실제로 지운다(하드 삭제).
 - 작성자 사용자를 지우면 공지는 남고 `author`가 null이 된다(`notices.author_id` 외래 키 `ON DELETE SET NULL`). 사용자 삭제 API는 아직 없지만 DB에서 지우는 경우를 위해서다. 그래서 응답의 `author`는 nullable이다.
 - `NOTICE_NOT_FOUND` 메시지는 조회·수정·삭제 모두 `이미 삭제되었거나 존재하지 않는 공지입니다.` 하나다(명세는 수정만 `존재하지 않는 공지 id`).
+
+### 구현하면서 정한 것 (API 사용 기록 상세)
+- 기록 행에 `project_id`, `user_id`, `key_prefix`, `error_code`, `access_level`을 더했다. 모두 nullable이고 FK는 걸지 않는다. 프로젝트·사용자를 지워도 기록은 남고, 상세의 이름만 null이 된다.
+- `user_id`: API 키 호출이면 프로젝트 주인(신청자), JWT 호출이면 토큰의 사용자. 공개 조회에 유효한 토큰을 같이 보내면 그 사용자도 남는다. 토큰만 보낸 키 조회는 키 체인에 JWT 필터가 없어 남지 않는다.
+- `project_id`·`key_prefix`는 키로 프로젝트를 찾았을 때만 남긴다. 만료된 키(`401 API_KEY_EXPIRED`)와 분야 미승인(`403 API_KEY_FIELD_FORBIDDEN`)은 남기고, 맞지 않는 키(`401 INVALID_API_KEY`)는 임의 입력이라 앞부분도 남기지 않는다. `key_prefix`는 원문의 앞 11글자(`xq_` + 8글자)다.
+- `error_code`: 응답 본문의 `code`. MVC가 쓰는 `ErrorResponse`는 `ApiUsageErrorCodeAdvice`(ResponseBodyAdvice)가, Security 필터의 401·403은 `SecurityErrorResponder`가 요청 속성으로 남긴다. `code`가 없는 Spring 기본 오류 응답(미매핑 404, 415 등)은 null이다.
+- `access_level`: 요청 경로로 정한다(저장 템플릿이 아님). GET·HEAD이고 `/meals`, `/meals/*`, `/timetables`면 `PUBLIC`, `SecurityConfig.API_KEY_READ_PATHS`에 맞으면 그 분야의 단계(`SCHOOL`/`RESTRICTED`), 그 밖(등록·수정·삭제, 공지 등)은 null. 인증에서 막혀 템플릿이 `UNMAPPED`인 키 조회도 단계로 찾을 수 있다. 단계 값은 `AccessLevel`이 아니라 기록 전용 `UsageAccessLevel`(PUBLIC/SCHOOL/RESTRICTED)이고 DB에는 이름 문자열로 둔다. `AccessLevel`에 `PUBLIC`이 생겨도 이름으로 옮기므로 그대로 동작한다.
+- 목록 필터 `level`, `projectId`, `userId`, `errorCode`를 더했다. `level`·`errorCode`는 정의된 이름이 아니면(대소문자·공백 포함) `400 INVALID_INPUT`. 단계·프로젝트·사용자·오류 코드가 없는 행은 해당 필터를 지정하면 빠진다.
+- 상세 `GET /admin/api-usage-logs/{logId}`: ADMIN 전용(USER `403 FORBIDDEN`), 없으면 `404 API_USAGE_LOG_NOT_FOUND`. 목록 필드에 `projectName`(api_projects.name), `applicantName`(users.name), `applicantUsername`(users.username)을 더한다. 이름은 조회 시점의 값이다. 상세 조회도 관리자 조회라 사용 기록에 남지 않는다.
+- 인덱스는 프로젝트별 조회용 `(project_id, occurred_at)` 하나만 더했다. 단계는 값이 3개뿐이라 인덱스 효과가 적고, 사용자·오류 코드 필터는 기간 인덱스로 충분하다고 봤다.
+- 기존 DB는 `docs/schema/migrations/2026-11-28-api-usage-logs-detail.sql`을 배포 전에 적용해야 한다(`ddl-auto=validate`).
