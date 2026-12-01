@@ -3731,10 +3731,9 @@ paths:
       - name: keyword
         in: query
         required: false
-        description: 프로젝트 이름 또는 신청자 이름의 부분 일치(앞뒤 공백 제거). %, _, !는 글자 그대로 비교한다. 공백만이면 400
+        description: 프로젝트 이름 또는 신청자 이름의 부분 일치(앞뒤 공백 제거). %, _, !는 글자 그대로 비교한다. 빈 값이나 공백만이면 거르지 않는다
         schema:
           type: string
-          minLength: 1
           maxLength: 30
         example: 급식
       - name: page
@@ -3761,7 +3760,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ApiApplicationPageResponse'
         '400':
-          description: '`INVALID_INPUT`: page·size 범위 밖, 없는 status·field·level·type, keyword가 공백뿐이거나 30자 초과'
+          description: '`INVALID_INPUT`: page·size 범위 밖, 없는 status·field·level·type, keyword가 30자 초과'
           content:
             application/json:
               schema:
