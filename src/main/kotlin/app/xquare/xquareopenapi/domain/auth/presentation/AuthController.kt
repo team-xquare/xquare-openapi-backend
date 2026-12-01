@@ -10,7 +10,7 @@ import app.xquare.xquareopenapi.domain.auth.usecase.SignupUseCase
 import app.xquare.xquareopenapi.domain.auth.presentation.dto.EmailOtpSendRequest
 import app.xquare.xquareopenapi.domain.auth.presentation.dto.EmailOtpVerifyRequest
 import app.xquare.xquareopenapi.domain.auth.presentation.dto.EmailVerifiedTokenResponse
-import app.xquare.xquareopenapi.domain.auth.presentation.dto.MessageResponse
+import app.xquare.xquareopenapi.global.dto.MessageResponse
 import app.xquare.xquareopenapi.domain.auth.usecase.SendEmailOtpUseCase
 import app.xquare.xquareopenapi.domain.auth.usecase.VerifyEmailOtpUseCase
 import app.xquare.xquareopenapi.domain.auth.presentation.dto.PasswordResetRequest

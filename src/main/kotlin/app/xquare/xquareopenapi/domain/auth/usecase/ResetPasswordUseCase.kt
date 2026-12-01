@@ -1,6 +1,6 @@
 package app.xquare.xquareopenapi.domain.auth.usecase
 
-import app.xquare.xquareopenapi.domain.auth.presentation.dto.MessageResponse
+import app.xquare.xquareopenapi.global.dto.MessageResponse
 import app.xquare.xquareopenapi.domain.auth.presentation.dto.PasswordResetRequest
 import app.xquare.xquareopenapi.domain.auth.repository.EmailVerifiedTokenRepository
 import app.xquare.xquareopenapi.domain.auth.repository.RefreshTokenRepository
