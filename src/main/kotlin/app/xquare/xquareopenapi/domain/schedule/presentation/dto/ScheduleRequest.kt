@@ -1,5 +1,6 @@
 package app.xquare.xquareopenapi.domain.schedule.presentation.dto
 
+import app.xquare.xquareopenapi.global.validation.DbDateRange
 import io.swagger.v3.oas.annotations.media.Schema
 import jakarta.validation.constraints.NotBlank
 import jakarta.validation.constraints.Size
@@ -8,7 +9,8 @@ import java.time.LocalDate
 // 등록과 수정이 같이 쓴다. 수정도 모든 필드를 받아 통째로 바꾸므로 content를 생략하거나 null로 보내면 지운다.
 @Schema(requiredProperties = ["date", "title"])
 data class ScheduleRequest(
-    @field:Schema(description = "일정 날짜", example = "2026-09-05")
+    @field:DbDateRange
+    @field:Schema(description = "일정 날짜(1000-01-01~9999-12-31)", example = "2026-09-05")
     val date: LocalDate,
 
     @field:NotBlank
