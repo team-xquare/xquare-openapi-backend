@@ -43,6 +43,23 @@ class ApiProjectRepositoryMySqlTest @Autowired constructor(
     }
 
     @Test
+    fun `MySQL 정렬 규칙에서 대소문자만 다른 이름도 같은 이름이지만 자기 자신은 빼고 찾는다`() {
+        val mine = projectRepository.saveAndFlush(project(2L, "meal app"))
+
+        // 기본 정렬 규칙(utf8mb4_0900_ai_ci)은 대소문자를 가리지 않아 자기 행도 같은 이름으로 찾는다.
+        assertTrue(projectRepository.existsByUserIdAndName(2L, "Meal App"))
+        assertFalse(projectRepository.existsByUserIdAndNameAndIdNot(2L, "Meal App", mine.id!!))
+
+        // 같은 행의 대소문자 변경은 이름 제약에 걸리지 않는다.
+        mine.update("Meal App", null)
+        projectRepository.saveAndFlush(mine)
+
+        val other = projectRepository.saveAndFlush(project(2L, "다른 프로젝트"))
+        assertTrue(projectRepository.existsByUserIdAndNameAndIdNot(2L, "MEAL APP", other.id!!))
+        assertFalse(projectRepository.existsByUserIdAndNameAndIdNot(3L, "MEAL APP", other.id!!))
+    }
+
+    @Test
     fun `키가 없는 프로젝트는 여러 개여도 키 제약에 걸리지 않는다`() {
         projectRepository.saveAndFlush(project(2L, "하나"))
         projectRepository.saveAndFlush(project(2L, "둘"))

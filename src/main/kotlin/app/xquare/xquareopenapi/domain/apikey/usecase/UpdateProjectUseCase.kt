@@ -25,8 +25,9 @@ class UpdateProjectUseCase(
         val project = projectFinder.lock(userId, projectId)
         // 공백뿐인 이름은 DTO의 @NotBlank가 먼저 400으로 막으므로 다듬은 값은 비지 않는다.
         val name = request.name.trim()
-        // 이름을 그대로 두는 수정은 자기 자신과 겹치는 것이라 막지 않는다.
-        if (name != project.name && projectRepository.existsByUserIdAndName(userId, name)) {
+        // 자기 자신은 빼고 찾는다. 이름 비교를 Kotlin 문자열 비교가 아니라 DB 정렬 규칙 하나로만 판단하려는 것이다.
+        // (MySQL 기본 정렬 규칙은 대소문자를 가리지 않아, 자기 행을 같은 이름으로 찾으면 대소문자만 바꾸는 수정이 409가 된다.)
+        if (projectRepository.existsByUserIdAndNameAndIdNot(userId, name, projectId)) {
             throw XquareException(ErrorCode.PROJECT_NAME_DUPLICATED)
         }
         project.update(name, request.serviceUrl)
