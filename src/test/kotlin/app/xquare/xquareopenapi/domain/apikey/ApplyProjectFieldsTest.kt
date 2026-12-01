@@ -472,6 +472,28 @@ class ApplyProjectFieldsTest @Autowired constructor(
     }
 
     @Test
+    fun `반려된 동아리를 다시 신청하면 교내 단계라 바로 승인되고 반려 기록을 지운다`() {
+        val project = projectRepository.saveProject(userId)
+        val rejected = fieldRepository.saveField(project.id!!, ApiKeyField.CLUB, ApplicationStatus.REJECTED)
+        ReflectionTestUtils.setField(rejected, "rejectReason", "목적이 불분명합니다.")
+        ReflectionTestUtils.setField(rejected, "decidedBy", 1L)
+        fieldRepository.save(rejected)
+        val before = LocalDateTime.now(SEOUL)
+
+        apply(project.id!!, """["CLUB"]""").andExpect {
+            status { isCreated() }
+            jsonPath("$.fields[0].status") { value("APPROVED") }
+        }
+
+        val resubmitted = fieldRepository.findAll().single()
+        assertEquals(ApplicationStatus.APPROVED, resubmitted.status)
+        assertNull(resubmitted.rejectReason)
+        assertNull(resubmitted.decidedBy)
+        assertEquals(resubmitted.appliedAt, resubmitted.decidedAt)
+        assertTrue(resubmitted.appliedAt >= before, "${resubmitted.appliedAt}")
+    }
+
+    @Test
     fun `이미 있는 신청 행은 상태를 바꾸지 않는다`() {
         val project = projectRepository.saveProject(userId)
         fieldRepository.saveField(project.id!!, ApiKeyField.STUDY_SUPERVISOR, ApplicationStatus.APPROVED)
