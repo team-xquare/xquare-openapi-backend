@@ -121,6 +121,7 @@ class GetApiUsageLogsUseCase(
         ApiKeyField.CLUB -> listOf("/clubs", "/clubs/{clubId}")
         ApiKeyField.SCHEDULE -> listOf("/schedules", "/schedules/{scheduleId}")
         ApiKeyField.MEAL -> listOf("/meals", "/meals/{mealId}")
+        ApiKeyField.TIMETABLE -> listOf("/timetables")
         ApiKeyField.STUDY_SUPERVISOR -> listOf("/study-supervisors", "/study-supervisors/day", "/study-supervisors/{studySupervisorId}")
     }.map(String::toByteArray)
 

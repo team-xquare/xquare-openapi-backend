@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.RequestMethod
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping
 import org.springframework.web.util.pattern.PathPatternParser
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 // 조회 API를 SecurityConfig.API_KEY_READ_PATHS에 빠뜨리면 키 체인이 아니라 JWT 체인으로 조용히 열린다.
 // GET으로 받는 매핑을 전부 꺼내서, 키 체인 대상이 아니면서 아래 예외 목록에도 없는 경로가 생기면 실패한다.
@@ -32,6 +33,15 @@ class ApiKeyReadEndpointCoverageTest @Autowired constructor(
             .sorted()
 
         assertEquals(emptyList(), uncovered, "API_KEY_READ_PATHS나 NOT_API_KEY_READ_PATHS 중 한 곳에 넣어야 합니다")
+    }
+
+    @Test
+    fun `공개 분야(급식·시간표)는 키 체인에 넣지 않아 키 없이 열린다`() {
+        val publicFields = ApiKeyField.entries.filter { it.level == AccessLevel.PUBLIC }
+
+        assertEquals(setOf(ApiKeyField.MEAL, ApiKeyField.TIMETABLE), publicFields.toSet())
+        assertEquals(emptyList(), SecurityConfig.API_KEY_READ_PATHS.filterValues { it in publicFields }.keys.toList())
+        assertTrue(setOf("/meals", "/meals/{mealId}", "/timetables").all { it in NOT_API_KEY_READ_PATHS })
     }
 
     companion object {

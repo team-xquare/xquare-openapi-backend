@@ -199,7 +199,7 @@ class AdminApiApplicationTest @Autowired constructor(
     fun `목록 조건이 범위를 벗어나거나 없는 값이면 INVALID_INPUT`() {
         listOf(
             "page=-1", "size=0", "size=101", "page=21474837", "status=DONE",
-            "field=TIMETABLE", "level=OPEN", "type=SECOND", "keyword=${"가".repeat(31)}",
+            "field=LIBRARY", "level=OPEN", "type=SECOND", "keyword=${"가".repeat(31)}",
         ).forEach { query ->
             mockMvc.get("/admin/api-applications?$query") { bearer(adminToken) }.andExpect {
                 status { isBadRequest() }
