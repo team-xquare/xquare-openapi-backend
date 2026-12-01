@@ -55,7 +55,7 @@ API 키 인증 자체(`ApiKeyAuthenticationFilter`, `X-API-Key` 검사·만료·
 | API | 핵심도 | 민감도 | 접근 | 이유 |
 |---|---|---|---|---|
 | `POST /projects` | 상 | 보통 | JWT | 키를 받는 첫 단계. 교내 분야가 있으면 키 원문 응답 |
-| `POST /projects/{projectId}/fields` | 상 | 보통 | JWT | 분야 추가 신청. 첫 승인 시 키 원문 응답 가능. 이메일 인증 토큰 필요 |
+| `POST /projects/{projectId}/fields` | 상 | 보통 | JWT | 분야 추가 신청. 첫 승인 시 키 원문 응답 가능. 교내·제한 분야가 있으면 이메일 인증 토큰 필요 |
 | `POST /projects/{projectId}/api-key/reissue` | 상 | 보통 | JWT | 제한 분야만 신청한 경우 키 원문을 받는 유일한 경로. 키 원문 응답. 이메일 인증 토큰 필요 |
 | `POST /projects/{projectId}/api-key/renew` | 상 | 보통 | JWT | 키가 60일 뒤 만료되므로 갱신이 없으면 키가 끊김. 이메일 인증 토큰 필요 |
 | `GET /projects` | 중 | 낮음 | JWT | 내 프로젝트 목록. 키 원문 없음 |
