@@ -1,8 +1,8 @@
-# API 키 프로젝트 단위 구조 · 명세 (초안)
+# API 키 프로젝트 단위 구조 · 명세
 
-11/20 선생님 피드백 반영안입니다. **API 키는 프로젝트마다 하나**이고, **제한 분야는 관리자가 승인**합니다.
-프론트 연동용으로 먼저 공유하는 명세이고, 구현은 이 문서가 확정된 뒤 PR을 나눠 올립니다.
-결정 사항은 6절에 정리했습니다(11/25 확정). **11/27 백엔드 태스크로 바뀐 점과 11/30 디자인 우선 결정은 0절에 먼저 적었습니다.**
+**API 키는 프로젝트마다 하나**이고, **제한 분야는 관리자가 승인**합니다. 구현은 끝났고(12/1 기준), 1~7절은 지금 코드(develop)의 동작을 적습니다.
+0절은 결정이 바뀐 이력이고, 이력과 본문이 다르면 본문(1~7절)이 현재 동작입니다. 결정 이력은 6절에 있습니다.
+프론트가 쓰는 요청·응답의 정확한 필드는 `docs/openapi.yaml`이 기준이고, 이 문서는 구조와 규칙을 설명합니다.
 
 ## 0.0 12/01 시간표 분야 (OPN-129)
 
@@ -23,8 +23,8 @@
 
 ## 0.1 11/27 변경
 
-- 프로젝트는 **이름만**으로 만듭니다(`POST /projects` `{ "name" }`). 분야·사용 목적·이메일 인증은 `POST /projects/{id}/fields`에서 받습니다.
-- 키는 **첫 분야 신청 때** 단계와 상관없이 발급합니다(제한 분야만 신청해도 발급). 승인 전 분야를 호출하면 `403 API_KEY_FIELD_FORBIDDEN`입니다. 아래 4.1(승인 후 재발급으로 원문 수령)은 더 이상 쓰지 않습니다.
+- 프로젝트는 **이름(과 선택 입력인 서비스 URL)만**으로 만듭니다(`POST /projects` `{ "name", "serviceUrl" }`). 분야·사용 목적·이메일 인증은 `POST /projects/{id}/fields`에서 받습니다.
+- 키는 **첫 분야 신청 때** 단계와 상관없이 발급합니다(제한 분야만 신청해도 발급). 승인 전 분야를 호출하면 `403 API_KEY_FIELD_FORBIDDEN`입니다. 이 변경은 아래 1~7절 본문에 반영돼 있습니다.
 - 급식 `MEAL` 분야를 추가했습니다. 단계는 공개 `PUBLIC`이고 신청하면 바로 승인합니다. 급식 조회 API는 지금처럼 키 없이도 열려 있습니다.
 - 사용 목적은 **분야마다** 저장합니다(`api_project_fields.purpose`). `api_projects.purpose`는 지웠습니다.
 - 분야 신청 구분 `application_type`(`FIRST` 첫 신청 / `ADDITIONAL` 분야 추가)을 저장합니다.
@@ -35,9 +35,9 @@
 
 | 항목 | 현재 develop (#35~#48) | 바뀐 구조 |
 |---|---|---|
-| 키 단위 | 사용자당 키 1개 | **프로젝트당 키 1개**, 사용자는 프로젝트 여러 개 |
-| 승인 | 분야 신청 즉시 사용 | 교내 분야는 자동 승인, 제한 분야는 **관리자 승인 대기** |
-| 키 발급 시점 | 첫 신청 | 프로젝트의 **첫 승인** 시점 |
+| 키 단위 | 사용자당 키 1개(이전 구조) | **프로젝트당 키 1개**, 사용자는 프로젝트 여러 개 |
+| 승인 | 분야 신청 즉시 사용 | 공개·교내 분야는 자동 승인, 제한 분야는 **관리자 승인 대기** |
+| 키 발급 시점 | 첫 신청 | 프로젝트의 **첫 분야 신청** 시점(단계와 상관없이, 승인 전에도 발급) |
 | 만료 | 없음(`expiresAt` 항상 null) | **발급·갱신 후 60일** |
 | 갱신 | 없음 | 이메일 인증 후 만료일만 연장, **키 값 그대로** |
 | 재발급·삭제 | 사용자 단위 | 프로젝트 단위 |
@@ -47,23 +47,24 @@
 
 | 단계 | 의미 | 키 필요 | 승인 |
 |---|---|---|---|
-| 공개 `PUBLIC` | 누구나 | 없음 | - |
-| 교내 `SCHOOL` | 교내 정보, 개인정보 최소 | 필요 | 신청 즉시 자동 승인 |
+| 공개 `PUBLIC` | 누구나 | 없음(조회는 키 없이 열려 있음) | 신청하면 바로 승인, 이메일 인증 없이 신청 가능 |
+| 교내 `SCHOOL` | 교내 정보, 개인정보 최소 | 필요 | 이메일 인증 후 즉시 자동 승인 |
 | 제한 `RESTRICTED` | 개인정보 포함 | 필요 | 관리자 승인 후 |
 
-### 분야별 단계 (11/25 확정)
+### 분야별 단계 (12/1 기준, 코드의 `ApiKeyField`)
 
 | 분야 | 조회 API | 단계 |
 |---|---|---|
 | 급식 `MEAL` | `GET /meals`, `GET /meals/{mealId}` | 공개 |
-| 시간표 `TIMETABLE` | `GET /timetables` | 공개 (12/01 분야 추가) |
+| 시간표 `TIMETABLE` | `GET /timetables` | 공개 |
 | 일정 `SCHEDULE` | `GET /schedules/**` | 교내 |
-| 동아리 `CLUB` | `GET /clubs`, `GET /clubs/{clubId}` | 제한 (11/30 디자인 우선으로 제한 -> 교내, 12/1 디자인 기준으로 다시 제한) |
-| 자습 감독 `STUDY_SUPERVISOR` | `GET /study-supervisors`, `GET /study-supervisors/day` | 교내 (11/30 디자인 우선으로 교내 -> 제한, 12/1 결정으로 다시 교내) |
+| 자습 감독 `STUDY_SUPERVISOR` | `GET /study-supervisors`, `GET /study-supervisors/day` | 교내 |
+| 동아리 `CLUB` | `GET /clubs`, `GET /clubs/{clubId}` | 제한 |
 | 교직원 `TEACHER` | `GET /teachers`, `GET /teachers/{teacherId}` | 제한 |
 | 학생 `STUDENT` | `GET /students`, `GET /students/{studentId}` | 제한 |
 
-- 동아리 응답에는 부원·팀장 학번·실명과 담당 교사 실명이 포함됩니다. 11/25에는 이 때문에 제한으로 뒀고, 11/30에 디자인(동아리 = 중간)을 우선하기로 해 교내로 바꿨다가, 12/1 디자인 기준으로 다시 제한이 됐습니다(12/1 디자인 기준으로 동아리는 제한).
+- 동아리 응답에는 부원·팀장 학번·실명과 담당 교사 실명이 포함돼 제한 단계입니다. 단계가 바뀐 경위는 0절과 6절에 있습니다.
+- 공개 조회(급식·시간표, HEAD 포함)는 키·토큰 없이 열려 있습니다. 키 체인(`SecurityConfig.apiKeySecurityFilterChain`)은 교내·제한 분야의 GET·HEAD만 가져가고, 키가 맞아도 경로의 분야가 승인되지 않았으면 `403 API_KEY_FIELD_FORBIDDEN`, 키가 없거나 틀리면(JWT만 보내도) `401 INVALID_API_KEY`입니다.
 - 단계는 분야에 붙고 코드 상수로 둡니다(관리자 화면에서 바꾸지 않음).
 - 키 인증은 `X-API-Key` 헤더 그대로입니다. 승인된 분야만 통과합니다.
 - 공지·내 정보·키 관리 API는 지금처럼 JWT(로그인)로 엽니다.
@@ -81,13 +82,14 @@ users 1 ─── N api_projects 1 ─── N api_project_fields
 | id | bigint PK | |
 | user_id | bigint | 신청자 |
 | name | varchar(30) | 서비스(프로젝트) 이름. 같은 사용자 안에서 unique |
-| purpose | varchar(200) | 사용 목적 |
-| key_hash | varchar(64) null, unique | SHA-256. **첫 승인 전에는 null** |
+| service_url | varchar(255) null | 서비스 URL(http·https). 사용 목적은 분야마다 `api_project_fields.purpose`에 있다 |
+| key_hash | varchar(64) null, unique | SHA-256. **첫 분야 신청 전에는 null** |
 | issued_at | datetime(6) null | 키 발급·재발급 시각 |
-| expires_at | datetime(6) null | 만료 시각 = 발급/갱신 + 60일 |
+| expires_at | datetime(6) null | 만료 시각 = 발급·재발급·갱신 + 60일 |
 | created_at | datetime(6) | |
 
 - 프로젝트 이름·목적과 반려 사유는 앞뒤 공백을 제거해 저장하고, 이름 중복은 운영 MySQL 기본 정렬 규칙에 따라 대소문자를 구분하지 않고 판단합니다.
+- 이름·사용 목적·반려 사유는 보이는 글자가 하나도 없는 값(공백, 폭 없는 문자 같은 서식 문자, 한글 채움 U+115F·U+1160·U+3164·U+FFA0, 점자 빈칸 U+2800만 있는 값)을 `400 INVALID_INPUT`으로 거절합니다.
 
 **api_project_fields**: 프로젝트의 분야별 신청·승인 상태. 인덱스 `ix_api_project_fields_status_applied (status, applied_at, id)`(관리자 대기 목록 조회용)
 
@@ -95,33 +97,34 @@ users 1 ─── N api_projects 1 ─── N api_project_fields
 |---|---|---|
 | id | bigint PK | |
 | project_id | bigint | unique(project_id, field) |
-| field | enum | `SCHEDULE`, `CLUB`, `STUDY_SUPERVISOR`, `TEACHER`, `STUDENT` |
+| field | enum | `CLUB`, `MEAL`, `SCHEDULE`, `STUDENT`, `STUDY_SUPERVISOR`, `TEACHER`, `TIMETABLE` |
+| purpose | varchar(200) | 이 분야의 사용 목적 |
+| application_type | enum | `FIRST`(프로젝트의 첫 신청), `ADDITIONAL`(분야 추가) |
 | status | enum | `PENDING`, `APPROVED`, `REJECTED` |
 | reject_reason | varchar(200) null | 반려 사유 |
 | applied_at | datetime(6) | |
 | decided_at | datetime(6) null | 승인·반려 시각 |
 | decided_by | bigint null | 처리한 관리자 |
 
-- 교내 분야는 신청과 동시에 `APPROVED`, 제한 분야는 `PENDING`.
+- 공개·교내 분야는 신청과 동시에 `APPROVED`, 제한 분야는 `PENDING`.
 - 반려된 분야는 다시 신청하면 `PENDING`으로 돌아갑니다(확정).
-- 기존 `api_keys`, `api_key_applications`(develop, 데이터 없음)는 새 테이블로 교체합니다. 스테이징에도 기존 데이터가 없어서 이관은 필요 없습니다.
+- 기존 `api_keys`, `api_key_applications`는 이 구조로 교체됐습니다(이관할 데이터 없음). 전체 DDL은 `docs/schema/api_projects.sql`입니다.
 
 ## 4. 키 수명
 
 | 시점 | 동작 |
 |---|---|
-| 첫 승인 (자동 또는 관리자) | 키 발급. `issued_at = now`, `expires_at = now + 60일` |
-| 키 원문 전달 | 아래 4.1 |
+| 첫 분야 신청 | 키 발급(단계·승인과 상관없음). `issued_at = now`, `expires_at = now + 60일`. 원문은 이 신청 응답으로만 내려감(4.1) |
 | 갱신 `POST /projects/{id}/api-key/renew` | 이메일 인증 → `expires_at = now + 60일`, 키 값 그대로 |
 | 재발급 `POST /projects/{id}/api-key/reissue` | 이메일 인증 → 새 키, 기존 키 즉시 폐기, `expires_at = now + 60일` |
 | 만료 후 | 인증 실패 `401 API_KEY_EXPIRED`. 갱신하면 다시 사용 |
 | 삭제 `DELETE /projects/{id}` | 프로젝트·분야·키 모두 삭제 |
 
-### 4.1 키 원문 전달 (확정)
+### 4.1 키 원문 전달
 DB에는 해시만 두므로 원문은 한 번만 보여 줄 수 있습니다.
-- 교내 분야가 있는 첫 신청: 신청 응답에 원문을 바로 줍니다.
-- 제한 분야만 신청해 승인을 기다리는 경우, **승인 후 사용자가 `POST /projects/{id}/api-key/reissue`로 직접 받습니다**. 관리자 승인 응답에는 원문을 주지 않습니다.
-- 대안: 승인 시 키를 만들어 두고 "처음 한 번 보기" API를 둡니다. 원문을 서버가 잠시 보관해야 해서 비추천합니다.
+- 첫 분야 신청 응답(`POST /projects/{id}/fields`)의 `apiKey`에 원문이 옵니다. 단계와 상관없이 제한 분야만 신청해도 마찬가지이고, 이후 신청 응답의 `apiKey`는 null입니다.
+- 원문을 잃어버리면 `POST /projects/{id}/api-key/reissue`로 새 키를 받습니다(기존 키는 즉시 폐기). 관리자 승인 응답에는 원문을 주지 않습니다.
+- 승인 전 분야를 키로 부르면 `403 API_KEY_FIELD_FORBIDDEN`입니다.
 
 ## 5. API
 
@@ -131,8 +134,10 @@ DB에는 해시만 두므로 원문은 한 번만 보여 줄 수 있습니다.
 
 | 메서드 | 경로 | 설명 |
 |---|---|---|
-| POST | `/projects` | 프로젝트 만들기 + 분야 신청 (이메일 인증) |
-| POST | `/projects/{projectId}/fields` | 분야 신청 (교내·제한 분야가 있으면 이메일 인증, 공개 분야만이면 인증 없음. 선택 `serviceUrl`) |
+| POST | `/projects` | 프로젝트 만들기. 요청 `{ name, serviceUrl? }`, 이메일 인증 없음, 응답 `201` 프로젝트 상세(분야·키 없음) |
+| PATCH | `/projects/{projectId}` | 이름·서비스 URL 수정(같은 요청 DTO로 통째로 바꿈) |
+| POST | `/projects/{projectId}/fields` | 분야 신청 (교내·제한 분야가 있으면 이메일 인증, 공개 분야만이면 인증 없음. 선택 `serviceUrl`). 첫 신청이면 키 발급 |
+| DELETE | `/projects/{projectId}/fields/{field}` | 승인 대기 중인 분야 신청 취소 |
 | GET | `/projects` | 내 프로젝트 목록 (키 발급 여부·만료일·분야별 상태) |
 | GET | `/projects/{projectId}` | 내 프로젝트 상세 |
 | POST | `/projects/{projectId}/api-key/renew` | 키 갱신 (이메일 인증, 키 값 유지) |
@@ -143,9 +148,20 @@ DB에는 해시만 두므로 원문은 한 번만 보여 줄 수 있습니다.
 ```json
 {
   "name": "급식 알리미",
-  "purpose": "반 단톡방에 매일 급식을 올리려고 합니다.",
-  "fields": ["SCHEDULE", "STUDENT"],
-  "emailVerifiedToken": "3f1c2a9e-..."
+  "serviceUrl": "https://example.com"
+}
+```
+응답 `201`은 프로젝트 상세(`projectId`, `name`, `serviceUrl`, `createdAt`, `keyIssued: false`, `issuedAt`/`expiresAt`: null, `fields: []`)입니다.
+
+`POST /projects/{projectId}/fields` 요청
+```json
+{
+  "fields": [
+    { "field": "SCHEDULE", "purpose": "반 단톡방에 매일 일정을 올리려고 합니다." },
+    { "field": "STUDENT", "purpose": "학번으로 이름을 확인하려고 합니다." }
+  ],
+  "emailVerifiedToken": "3f1c2a9e-...",
+  "serviceUrl": "https://example.com"
 }
 ```
 응답 `201`
@@ -154,12 +170,13 @@ DB에는 해시만 두므로 원문은 한 번만 보여 줄 수 있습니다.
   "projectId": 1,
   "apiKey": "xq_...",
   "fields": [
-    { "field": "SCHEDULE", "level": "SCHOOL", "status": "APPROVED" },
-    { "field": "STUDENT", "level": "RESTRICTED", "status": "PENDING" }
+    { "field": "SCHEDULE", "level": "SCHOOL", "status": "APPROVED", "purpose": "반 단톡방에 매일 일정을 올리려고 합니다." },
+    { "field": "STUDENT", "level": "RESTRICTED", "status": "PENDING", "purpose": "학번으로 이름을 확인하려고 합니다." }
   ]
 }
 ```
 - `apiKey`는 이번 요청으로 키가 처음 발급됐을 때만 값이 있고, 아니면 null입니다.
+- 같은 분야를 한 요청에 두 번 넣으면 `400 INVALID_INPUT`, 이미 신청(대기·승인)한 분야는 `409 FIELD_ALREADY_APPLIED`, 반려된 분야는 다시 신청하면 대기로 돌아갑니다.
 
 `GET /projects` 응답 `200`
 ```json
@@ -167,12 +184,13 @@ DB에는 해시만 두므로 원문은 한 번만 보여 줄 수 있습니다.
   {
     "projectId": 1,
     "name": "급식 알리미",
+    "serviceUrl": "https://example.com",
     "keyIssued": true,
     "issuedAt": "2026-11-24T10:00:00+09:00",
     "expiresAt": "2027-01-23T10:00:00+09:00",
     "fields": [
-      { "field": "SCHEDULE", "level": "SCHOOL", "status": "APPROVED", "rejectReason": null },
-      { "field": "STUDENT", "level": "RESTRICTED", "status": "REJECTED", "rejectReason": "사용 목적에 학생 개인정보가 필요하지 않습니다." }
+      { "field": "SCHEDULE", "level": "SCHOOL", "status": "APPROVED", "purpose": "반 단톡방에 매일 일정을 올리려고 합니다.", "rejectReason": null },
+      { "field": "STUDENT", "level": "RESTRICTED", "status": "REJECTED", "purpose": "학번으로 이름을 확인하려고 합니다.", "rejectReason": "사용 목적에 학생 개인정보가 필요하지 않습니다." }
     ]
   }
 ]
@@ -185,7 +203,7 @@ DB에는 해시만 두므로 원문은 한 번만 보여 줄 수 있습니다.
 |---|---|---|
 | GET | `/admin/api-applications?status=PENDING&page=0&size=20` | 분야 신청 목록 (상태 필터) |
 | GET | `/admin/api-applications/{applicationId}` | 상세 (신청자, 프로젝트, 목적) |
-| POST | `/admin/api-applications/{applicationId}/approve` | 승인. 프로젝트 첫 승인이면 키 발급 |
+| POST | `/admin/api-applications/{applicationId}/approve` | 승인. 상태만 바꿉니다(키는 첫 분야 신청 때 이미 발급, 원문은 응답에 없음) |
 | POST | `/admin/api-applications/{applicationId}/reject` | 반려. 요청 `{ "reason": "..." }` (1~200자) |
 
 - 여기서 `applicationId`는 `api_project_fields.id`입니다.
@@ -207,18 +225,21 @@ DB에는 해시만 두므로 원문은 한 번만 보여 줄 수 있습니다.
 | `APPLICATION_NOT_FOUND` | 404 | 없는 신청 |
 | `APPLICATION_ALREADY_DECIDED` | 409 | 이미 처리된 신청 |
 
-## 6. 결정 사항(11/25 확정)
+## 6. 결정 이력
 
-1. 분야별 단계: 일정·자습 감독은 교내, 동아리·교직원·학생은 제한 (12/1 디자인 기준으로 동아리가 다시 제한. 11/25에는 일정·자습 감독 교내, 동아리·교직원·학생 제한이었고 11/30 디자인 우선으로 동아리 교내·자습 감독 제한이 됐다가 12/1 결정으로 자습 감독이 다시 교내)
-2. 제한 분야만 신청한 경우: 승인 후 `POST /projects/{id}/api-key/reissue`로 원문 수령(4.1)
+11/25 확정 이후 바뀐 것은 현재 값 기준으로 적습니다. 현재 동작은 2절·4절이 기준입니다.
+
+1. 분야별 단계: 급식·시간표는 공개, 일정·자습 감독은 교내, 동아리·교직원·학생은 제한. (11/25에는 일정·자습 감독 교내, 동아리·교직원·학생 제한이었고, 11/30 디자인 우선으로 동아리 교내·자습 감독 제한이 됐다가, 12/1에 동아리는 다시 제한, 자습 감독은 다시 교내가 됐습니다.)
+2. 제한 분야만 신청한 경우: 11/25에는 승인 후 재발급으로 원문을 받기로 했으나, 11/27부터 키를 첫 신청 때 발급해 신청 응답으로 원문을 줍니다(4.1).
 3. 반려된 분야 재신청: 허용
 4. 사용자당 프로젝트 개수: 최대 5개(초과 시 `409 PROJECT_LIMIT_EXCEEDED`)
 5. 만료 전 알림 메일: 이번 범위 밖
 
-## 7. 구현 순서 (PR 단위)
+## 7. 구현 순서 (PR 단위, 모두 develop에 반영됨)
 
 1. 프로젝트·분야 테이블 + 신청·자동 승인·키 발급 (기존 `/api-keys` 대체)
 2. 조회 API 키 인증: 단계별 검사, 동아리·자습 감독·일정 추가(#51 포함), 만료 검사, `GET /timetables`(HEAD 포함) 공개 전환, `/meals` HEAD 공개
 3. 내 프로젝트 목록·상세, 재발급·삭제
 4. 관리자 목록·상세·승인·반려
 5. 60일 만료·갱신 API
+6. 프로젝트 이름·서비스 URL 수정, 대기 신청 취소, 분야별 사용 목적(11/27)
