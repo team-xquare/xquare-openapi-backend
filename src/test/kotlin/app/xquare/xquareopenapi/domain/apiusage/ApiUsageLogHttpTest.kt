@@ -108,7 +108,7 @@ class ApiUsageLogHttpTest @Autowired constructor(
     }
 
     @Test
-    fun `기록이 대기하는 동안 HTTP 응답과 큐 포화 신호를 받는다`() {
+    fun `기록이 대기하는 동안 HTTP 응답을 받고 인증 없는 호출은 몫을 넘으면 버려져 신호를 받는다`() {
         jdbc.update("delete from api_usage_logs")
         withBlockedInsert { entered, release ->
             observeSignals { events ->
@@ -120,11 +120,12 @@ class ApiUsageLogHttpTest @Autowired constructor(
                         .get(3, TimeUnit.SECONDS), 401, "INVALID_TOKEN")
                 }
                 assertEquals(0, jdbc.queryForObject("select count(*) from api_usage_logs", Int::class.java))
-                assertSignal(events, "API_USAGE_LOG_QUEUE_FULL dropped=1")
+                // 큐 용량 8의 1/4인 2건이 인증 없는 호출의 몫이다. 처리 중인 1건과 대기 1건만 남고 나머지 8건은 버려진다.
+                assertSignal(events, "API_USAGE_LOG_ANONYMOUS_LIMIT dropped=8")
                 release.countDown()
-                val rows = awaitRows(9)
+                val rows = awaitRows(2)
                 assertTrue(rows.all { it["http_status"] == 401 && it["route"] == "UNMAPPED" })
-                assertEquals(9, rows.size)
+                assertEquals(2, rows.size)
             }
         }
     }
