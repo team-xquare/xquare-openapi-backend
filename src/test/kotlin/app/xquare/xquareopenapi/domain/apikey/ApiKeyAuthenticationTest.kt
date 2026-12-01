@@ -56,6 +56,21 @@ class ApiKeyAuthenticationTest @Autowired constructor(
     }
 
     @Test
+    fun `공개 분야(급식·시간표)만 승인된 키로는 키로 여는 조회 API를 하나도 열 수 없다`() {
+        saveApiKey(projectRepository, fieldRepository, 2L, KEY, ApiKeyField.MEAL, ApiKeyField.TIMETABLE)
+
+        listOf(
+            "/students", "/students/1", "/teachers", "/teachers/1", "/clubs", "/clubs/1",
+            "/study-supervisors", "/study-supervisors/day", "/schedules", "/schedules/1",
+        ).forEach { path ->
+            mockMvc.get(path) { header("X-API-Key", KEY) }.andExpect {
+                status { isForbidden() }
+                jsonPath("$.code") { value("API_KEY_FIELD_FORBIDDEN") }
+            }
+        }
+    }
+
+    @Test
     fun `승인 대기나 반려된 분야는 신청했어도 조회할 수 없다`() {
         val project = saveApiKey(projectRepository, fieldRepository, 2L, KEY, ApiKeyField.CLUB)
         fieldRepository.saveField(project.id!!, ApiKeyField.STUDENT, ApplicationStatus.PENDING)

@@ -4,11 +4,18 @@
 프론트 연동용으로 먼저 공유하는 명세이고, 구현은 이 문서가 확정된 뒤 PR을 나눠 올립니다.
 결정 사항은 6절에 정리했습니다(11/25 확정). **11/27 백엔드 태스크로 바뀐 점과 11/30 디자인 우선 결정은 0절에 먼저 적었습니다.**
 
+## 0.0 12/01 시간표 분야 (OPN-129)
+
+- 시간표 `TIMETABLE` 분야를 추가했습니다. 단계는 공개 `PUBLIC`이고, 급식 `MEAL`처럼 신청하면 바로 승인합니다. `GET /timetables`는 지금처럼 키 없이도 열려 있고, 신청해 두면 프로젝트가 쓰는 분야로 기록됩니다.
+- 요청의 분야가 모두 공개(`MEAL`·`TIMETABLE`)면 `emailVerifiedToken`을 생략할 수 있습니다. 첫 신청이면 키도 그대로 발급합니다.
+- 기존 DB 변경: `docs/schema/migrations/2026-12-01-timetable-field.sql`(앱 배포 전에 스테이징·운영에 먼저 적용). `ddl-auto: validate`는 enum 값 목록을 비교하지 않아, 빠뜨려도 앱은 정상 기동하고 TIMETABLE 신청만 500이 됩니다.
+- 공개 조회는 키 체인 밖이라 키를 붙여 불러도 사용 기록에 프로젝트가 남지 않습니다. "분야로 기록"은 신청 행이 남는다는 뜻입니다.
+
 ## 0. 11/30 디자인 우선 결정 (OPN-158)
 
 - 11/25 명세보다 Figma 활용신청 플로우(공개 / 중간 / 제한)를 우선합니다. 디자인의 "중간"이 코드의 교내 `SCHOOL`입니다.
 - 단계가 바뀐 분야: 동아리 `CLUB` 제한 -> 교내(이메일 인증 후 즉시 승인), 자습 감독 `STUDY_SUPERVISOR` 교내 -> 제한(이메일 인증 후 관리자 승인). 아래 단계 표와 6절의 11/25 확정 1번은 이 결정으로 바뀐 값입니다.
-- `POST /projects/{id}/fields`: 요청의 분야가 모두 공개(`MEAL`)면 `emailVerifiedToken` 없이 신청합니다. 교내·제한 분야가 하나라도 있으면 지금처럼 필수이고, 없으면 `403 EMAIL_NOT_VERIFIED`입니다.
+- `POST /projects/{id}/fields`: 요청의 분야가 모두 공개(`MEAL`, 12/01부터 `TIMETABLE` 포함)면 `emailVerifiedToken` 없이 신청합니다. 교내·제한 분야가 하나라도 있으면 지금처럼 필수이고, 없으면 `403 EMAIL_NOT_VERIFIED`입니다.
 - 같은 요청에 선택 필드 `serviceUrl`을 받아 프로젝트의 서비스 URL을 바꿉니다(없으면 기존 값 유지, 검증은 프로젝트 생성·수정과 같음).
 - 이미 있는 신청 행의 상태는 바꾸지 않습니다. 단계 변경에 DB 마이그레이션은 필요 없습니다(단계는 코드 상수).
 
@@ -46,8 +53,8 @@
 
 | 분야 | 조회 API | 단계 |
 |---|---|---|
-| 급식 | `GET /meals`, `GET /meals/{mealId}` | 공개 |
-| 시간표 | `GET /timetables` | 공개 |
+| 급식 `MEAL` | `GET /meals`, `GET /meals/{mealId}` | 공개 |
+| 시간표 `TIMETABLE` | `GET /timetables` | 공개 (12/01 분야 추가) |
 | 일정 `SCHEDULE` | `GET /schedules/**` | 교내 |
 | 동아리 `CLUB` | `GET /clubs`, `GET /clubs/{clubId}` | 교내 (11/30 디자인 우선: 제한 -> 교내) |
 | 자습 감독 `STUDY_SUPERVISOR` | `GET /study-supervisors`, `GET /study-supervisors/day` | 제한 (11/30 디자인 우선: 교내 -> 제한) |

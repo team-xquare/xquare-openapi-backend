@@ -132,7 +132,7 @@ class CancelProjectFieldTest @Autowired constructor(
     fun `없는 분야 이름이면 INVALID_INPUT`() {
         val project = projectRepository.saveProject(userId)
 
-        cancel(project.id!!, "TIMETABLE").andExpect {
+        cancel(project.id!!, "LIBRARY").andExpect {
             status { isBadRequest() }
             jsonPath("$.code") { value("INVALID_INPUT") }
         }
