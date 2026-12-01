@@ -2,10 +2,10 @@ package app.xquare.xquareopenapi.domain.apikey.presentation.dto
 
 import app.xquare.xquareopenapi.domain.apikey.ApiKeyField
 import app.xquare.xquareopenapi.global.validation.CodePointLength
+import app.xquare.xquareopenapi.global.validation.NotBlankText
 import app.xquare.xquareopenapi.global.validation.SafeText
 import io.swagger.v3.oas.annotations.media.Schema
 import jakarta.validation.Valid
-import jakarta.validation.constraints.NotBlank
 import jakarta.validation.constraints.NotEmpty
 import jakarta.validation.constraints.Pattern
 import jakarta.validation.constraints.Size
@@ -35,9 +35,10 @@ data class ApplyProjectFieldsRequest(
     data class FieldApplication(
         val field: ApiKeyField,
 
-        @field:NotBlank
+        @field:NotBlankText
         @field:CodePointLength(max = 200)
         @field:SafeText(allowLineBreaks = true)
+        @field:Schema(requiredMode = Schema.RequiredMode.REQUIRED, minLength = 1, maxLength = 200)
         val purpose: String,
     )
 }

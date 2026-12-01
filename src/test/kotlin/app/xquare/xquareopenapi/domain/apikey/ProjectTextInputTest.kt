@@ -96,7 +96,35 @@ class ProjectTextInputTest @Autowired constructor(
         create("가".repeat(30)).andExpect { status { isCreated() } }
     }
 
+    @Test
+    fun `유니코드 공백만 있는 이름은 만들 때와 바꿀 때 400이고 줄 구분자와 폭 없는 문자도 거절한다`() {
+        val project = projectRepository.saveProject(userId, name = "원래 이름")
+
+        listOf("\u00A0", "\u3000\u2007", "\u202F", "r1\u2028줄", "r1\u2029줄", "r1\u200B", "\uFEFFr1", "r1\u200D").forEach { name ->
+            val body = jsonMapper.writeValueAsString(mapOf("name" to name))
+            mockMvc.post("/projects") { bearer(); json(body) }.andExpect {
+                status { isBadRequest() }
+                jsonPath("$.code") { value("INVALID_INPUT") }
+            }
+            mockMvc.patch("/projects/${project.id}") { bearer(); json(body) }.andExpect { status { isBadRequest() } }
+        }
+        assertEquals(listOf("원래 이름"), projectRepository.findAll().map { it.name })
+    }
+
     // 사용 목적
+
+    @Test
+    fun `유니코드 공백만 있는 사용 목적과 U+2028 U+2029가 든 사용 목적은 400이다`() {
+        val project = projectRepository.saveProject(userId)
+
+        listOf("\u00A0", "\u2007\u3000", "줄\u2028바꿈", "문단\u2029구분").forEach { purpose ->
+            apply(project.id!!, purpose).andExpect {
+                status { isBadRequest() }
+                jsonPath("$.code") { value("INVALID_INPUT") }
+            }
+        }
+        assertEquals(0, fieldRepository.count())
+    }
 
     @Test
     fun `사용 목적에 방향 전환 문자나 제어 문자가 있으면 400이고 줄바꿈은 허용한다`() {
@@ -136,6 +164,20 @@ class ProjectTextInputTest @Autowired constructor(
                 status { isBadRequest() }
                 jsonPath("$.code") { value("INVALID_INPUT") }
                 jsonPath("$.message") { value(containsString("reason")) }
+            }
+        }
+        assertEquals(ApplicationStatus.PENDING, fieldRepository.findById(application.id!!).orElseThrow().status)
+    }
+
+    @Test
+    fun `유니코드 공백만 있는 반려 사유와 U+2028 U+2029가 든 반려 사유는 400이고 처리하지 않는다`() {
+        val project = projectRepository.saveProject(userId)
+        val application = fieldRepository.saveField(project.id!!, ApiKeyField.TEACHER, ApplicationStatus.PENDING)
+
+        listOf("\u00A0", "\u2007\u3000", "사유\u2028줄", "사유\u2029문단").forEach { reason ->
+            reject(application.id!!, reason).andExpect {
+                status { isBadRequest() }
+                jsonPath("$.code") { value("INVALID_INPUT") }
             }
         }
         assertEquals(ApplicationStatus.PENDING, fieldRepository.findById(application.id!!).orElseThrow().status)

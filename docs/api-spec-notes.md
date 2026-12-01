@@ -98,7 +98,7 @@
 
 ### 구현하면서 정한 것
 - 테이블: `api_projects`(프로젝트 = 키 1개, `key_hash`는 첫 분야 신청 전 null), `api_project_fields`(프로젝트의 분야별 사용 목적·구분·신청·승인 상태). 스키마는 `docs/schema/api_projects.sql`, 기존 DB 변경은 `docs/schema/migrations/2026-11-28-project-structure.sql`
-- 프로젝트 이름·사용 목적·반려 사유의 문자 규칙: 길이는 글자(코드 포인트) 수로 센다(이모지 하나가 1자, DB는 utf8mb4 `varchar`라 같은 기준). 제어 문자(U+0000~U+001F, U+007F~U+009F)와 방향 전환 문자(U+202A~U+202E, U+2066~U+2069, U+200E, U+200F, U+061C)는 `400 INVALID_INPUT`. 이름은 줄바꿈·탭도 거절하고, 사용 목적과 반려 사유는 여러 줄로 쓸 수 있어 줄바꿈(LF·CR)만 허용한다. 구현은 `@SafeText`·`@CodePointLength`.
+- 프로젝트 이름·사용 목적·반려 사유의 문자 규칙: 길이는 글자(코드 포인트) 수로 센다(이모지 하나가 1자, DB는 utf8mb4 `varchar`라 같은 기준). 제어 문자(U+0000~U+001F, U+007F~U+009F)와 방향 전환 문자(U+202A~U+202E, U+2066~U+2069, U+200E, U+200F, U+061C)는 `400 INVALID_INPUT`. 줄·문단 구분자(U+2028, U+2029)는 세 값 모두 거절한다. 유니코드 공백(NBSP U+00A0 등)만 있는 값도 `400`이다(`@NotBlankText`, Kotlin `trim()`과 같은 기준). 이름은 줄바꿈·탭과 폭 없는 문자(U+200B~U+200D, U+2060, U+FEFF)도 거절한다(ZWJ 이모지 결합 문자는 이름에서 못 쓴다). 사용 목적과 반려 사유는 여러 줄로 쓸 수 있어 줄바꿈(LF·CR)만 허용하고, 폭 없는 문자(이모지 결합 ZWJ 등)는 허용한다. 구현은 `@SafeText`·`@CodePointLength`·`@NotBlankText`, 문서의 길이 제한은 `@Schema(maxLength)`.
 - 쓰기 응답의 시각(`createdAt`·`issuedAt`·`expiresAt`·`decidedAt`)은 칼럼 정밀도(`datetime(6)`)에 맞춰 마이크로초로 잘라 저장하고 응답한다. 뒤에 조회한 값과 문자열까지 같다.
 - 수정·등록 API가 읽은 행을 동시에 지우면 행을 잠그고 읽는 쪽이 삭제 커밋을 기다렸다가 `404`로 응답한다(학생·교직원·일정 수정, 자습 감독 등록·수정의 배정 교직원). 예전에는 0행 UPDATE나 외래 키 위반으로 `500`이었다.
 - `POST /projects`: 이름 1~30자(같은 사용자 안에서 unique)와 선택 입력인 서비스 URL(`serviceUrl`, http/https, 255자, 공백 불가)만 받는다. 이메일 인증 없음. 응답 `201`은 프로젝트 상세(`fields: []`, `keyIssued: false`). 토큰의 사용자가 지워졌으면 `401 INVALID_TOKEN`

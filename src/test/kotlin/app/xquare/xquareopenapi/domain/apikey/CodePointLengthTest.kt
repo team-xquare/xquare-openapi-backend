@@ -46,9 +46,40 @@ class CodePointLengthTest {
     fun `방향 전환 문자 경계는 U+202A부터 U+202E, U+2066부터 U+2069까지이고 바로 옆 문자는 허용한다`() {
         val forbidden = ('\u202A'..'\u202E') + ('\u2066'..'\u2069') + listOf('\u200E', '\u200F', '\u061C')
         forbidden.forEach { assertEquals(setOf("name"), violations(CreateProjectRequest("a${it}b")), "U+%04X".format(it.code)) }
-        listOf('\u2029', '\u202F', '\u2065', '\u206A', '\u200D', '가', 'é').forEach {
+        listOf('\u202F', '\u2065', '\u206A', '\u200A', '\u2061', '가', 'é').forEach {
             assertTrue(violations(CreateProjectRequest("a${it}b")).isEmpty(), "U+%04X".format(it.code))
         }
+    }
+
+    @Test
+    fun `줄 구분자와 폭 없는 문자는 이름에서 거절한다`() {
+        listOf('\u2028', '\u2029', '\u200B', '\u200C', '\u200D', '\u2060', '\uFEFF').forEach {
+            assertEquals(setOf("name"), violations(CreateProjectRequest("a${it}b")), "U+%04X".format(it.code))
+        }
+    }
+
+    @Test
+    fun `사용 목적과 반려 사유는 U+2028과 U+2029를 거절하고 폭 없는 문자와 이모지 결합은 허용한다`() {
+        val purpose = { text: String -> ApplyProjectFieldsRequest.FieldApplication(ApiKeyField.MEAL, text) }
+
+        listOf('\u2028', '\u2029').forEach {
+            assertEquals(setOf("purpose"), violations(purpose("a${it}b")), "U+%04X".format(it.code))
+            assertEquals(setOf("reason"), violations(ApiApplicationRejectRequest("a${it}b")), "U+%04X".format(it.code))
+        }
+        val family = "\uD83D\uDC68\u200D\uD83D\uDC69\u200D\uD83D\uDC67"
+        assertEquals(emptySet(), violations(purpose(family)))
+        assertEquals(emptySet(), violations(ApiApplicationRejectRequest("사유 $family\u200B")))
+    }
+
+    @Test
+    fun `유니코드 공백만 있는 이름·사용 목적·반려 사유는 거절한다`() {
+        val blanks = listOf("\u00A0", "\u2007", "\u202F", "\u3000", " \u00A0\t ", "\u2003\u2003", "\u1680", "\u2009")
+        blanks.forEach {
+            assertEquals(setOf("name"), violations(CreateProjectRequest(it)), "name %04X".format(it[0].code))
+            assertEquals(setOf("purpose"), violations(ApplyProjectFieldsRequest.FieldApplication(ApiKeyField.MEAL, it)))
+            assertEquals(setOf("reason"), violations(ApiApplicationRejectRequest(it)))
+        }
+        assertEquals(emptySet(), violations(CreateProjectRequest("\u00A0가\u00A0")))
     }
 
     private fun violations(target: Any): Set<String> = validator.validate(target).map { it.propertyPath.toString() }.toSet()

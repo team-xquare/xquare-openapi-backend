@@ -16,7 +16,7 @@ import kotlin.reflect.KClass
 @Constraint(validatedBy = [SafeTextValidator::class])
 annotation class SafeText(
     val allowLineBreaks: Boolean = false,
-    val message: String = "제어 문자와 방향 전환 문자는 넣을 수 없습니다.",
+    val message: String = "넣을 수 없는 문자(제어·방향 전환·줄 구분·폭 없는 문자)가 있습니다.",
     val groups: Array<KClass<*>> = [],
     val payload: Array<KClass<out Payload>> = [],
 )
@@ -33,6 +33,10 @@ class SafeTextValidator : ConstraintValidator<SafeText, CharSequence> {
 
     private fun isForbidden(c: Char): Boolean {
         if (allowLineBreaks && (c == '\n' || c == '\r')) return false
+        // U+2028·U+2029는 유니코드 줄·문단 구분자다. 줄바꿈 정책(LF·CR만)을 우회하므로 어느 정책에서도 거절한다.
+        if (c == '\u2028' || c == '\u2029') return true
+        // 폭 없는 문자는 이름처럼 한 줄에 보이는 값에서만 거절한다. 여러 줄 설명에서는 이모지 결합(ZWJ) 등이 정상 입력이다.
+        if (!allowLineBreaks && c in INVISIBLE) return true
         return Character.isISOControl(c) || c in BIDI_RANGE_1 || c in BIDI_RANGE_2 || c in BIDI_MARKS
     }
 
@@ -40,7 +44,25 @@ class SafeTextValidator : ConstraintValidator<SafeText, CharSequence> {
         private val BIDI_RANGE_1 = '\u202A'..'\u202E'
         private val BIDI_RANGE_2 = '\u2066'..'\u2069'
         private val BIDI_MARKS = setOf('\u200E', '\u200F', '\u061C')
+        private val INVISIBLE = setOf('\u200B', '\u200C', '\u200D', '\u2060', '\uFEFF')
     }
+}
+
+// 공백만 있는 값을 거절한다. 유니코드 공백(NBSP U+00A0, U+2007 등)도 공백으로 본다.
+// Hibernate의 @NotBlank는 Character.isWhitespace만 써서 NBSP를 공백으로 보지 않으므로, trim()이 비워 버릴 값이 통과해 빈 값으로 저장됐다.
+// Kotlin의 trim()·isBlank()와 같은 기준(Character.isWhitespace 또는 isSpaceChar)이다. null은 @NotNull이 따로 본다.
+@Target(AnnotationTarget.FIELD)
+@Retention(AnnotationRetention.RUNTIME)
+@Constraint(validatedBy = [NotBlankTextValidator::class])
+annotation class NotBlankText(
+    val message: String = "공백만 있을 수 없습니다.",
+    val groups: Array<KClass<*>> = [],
+    val payload: Array<KClass<out Payload>> = [],
+)
+
+class NotBlankTextValidator : ConstraintValidator<NotBlankText, CharSequence> {
+    override fun isValid(value: CharSequence?, context: ConstraintValidatorContext?): Boolean =
+        value == null || value.any { !(Character.isWhitespace(it) || Character.isSpaceChar(it)) }
 }
 
 // 길이를 UTF-16 코드 단위(String.length)가 아니라 코드 포인트(글자) 수로 센다. @Size는 이모지를 2로 세어 DB 컬럼(utf8mb4 varchar)이 담는 글자 수보다 일찍 거절한다.
