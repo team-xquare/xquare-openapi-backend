@@ -74,7 +74,8 @@ class GetTimetableUseCase(
     companion object {
         private val log = LoggerFactory.getLogger(GetTimetableUseCase::class.java)
         private val CACHE_TTL = Duration.ofMinutes(10)
-        // 오늘 앞뒤로 받는 기간. 학년 3 x 반 9 x 주 106개 = 2,862개가 한 시점의 키 수 상한이라 10분 안에는 나이스를 그 이상 부르지 않는다.
+        // 오늘 앞뒤로 받는 기간. 학년 3 x 반 9 x 주 106개 = 2,862개가 한 시점의 키 수 상한이다.
+        // 나이스 호출 수는 순차 호출일 때만 키 수로 묶인다. 같은 키의 동시 요청과 나이스 실패 때의 재호출은 묶이지 않는다(키별 합치기는 후속).
         private val ALLOWED_PERIOD = Period.ofYears(1)
         private const val MAX_CACHE_SIZE = 4096
     }

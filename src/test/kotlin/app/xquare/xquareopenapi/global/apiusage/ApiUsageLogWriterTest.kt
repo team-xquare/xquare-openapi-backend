@@ -2,11 +2,15 @@ package app.xquare.xquareopenapi.global.apiusage
 
 import app.xquare.xquareopenapi.domain.apiusage.ApiUsageLog
 import app.xquare.xquareopenapi.domain.apiusage.usecase.RecordApiUsageUseCase
+import ch.qos.logback.classic.Logger
+import ch.qos.logback.classic.spi.ILoggingEvent
+import ch.qos.logback.core.read.ListAppender
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
 import org.mockito.ArgumentMatchers.any
 import org.mockito.Mockito.doAnswer
 import org.mockito.Mockito.mock
+import org.slf4j.LoggerFactory
 import java.time.LocalDateTime
 import java.util.Collections
 import java.util.concurrent.CountDownLatch
@@ -59,6 +63,9 @@ class ApiUsageLogWriterTest {
         awaitWritten(5)
         assertEquals(listOf(1L, 2L, 3L, 4L, 5L), written.toList())
 
+        // 신호: 큐가 차서 밀린 인증된 호출 3건(6~8)과 익명 1건(9)이 QUEUE_FULL로 세어지고, 몫 초과 신호는 나지 않는다.
+        assertEquals(listOf("API_USAGE_LOG_QUEUE_FULL dropped=4"), reportedSignals(writer))
+
         // 버려진 인증 없는 호출이 몫을 잡고 있지 않아야 한다: 큐가 비면 다시 기록된다.
         writer.submit(log(10, anonymous = true))
         awaitWritten(6)
@@ -92,6 +99,19 @@ class ApiUsageLogWriterTest {
 
         awaitWritten(4)
         assertEquals(listOf(1L, 2L, 4L, 5L), written.toList())
+    }
+
+    private fun reportedSignals(writer: ApiUsageLogWriter): List<String> {
+        val logger = LoggerFactory.getLogger(ApiUsageLogWriter::class.java) as Logger
+        val appender = ListAppender<ILoggingEvent>().apply { start() }
+        logger.addAppender(appender)
+        try {
+            writer.reportDrops()
+            return appender.list.map { it.formattedMessage }
+        } finally {
+            logger.detachAppender(appender)
+            appender.stop()
+        }
     }
 
     private fun blockedWriter(queueCapacity: Int): ApiUsageLogWriter {
