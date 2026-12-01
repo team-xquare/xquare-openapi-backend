@@ -22,8 +22,15 @@
 기본 `compose.yml`은 8080을 호스트의 모든 인터페이스에 연다. 프록시 외에 같은 내부망의 다른 호스트가 직접 붙을 수 있으면 아래 중 하나로 막는다.
 
 - `ufw`는 쓰지 않는다. Docker는 `ports`로 연 포트를 iptables의 nat·FORWARD 체인에서 처리하므로 ufw 규칙(INPUT)이 걸러 내지 못한다. `ufw status`에는 막힌 것으로 보여도 실제로는 열려 있다.
-- 방법 A, 바인딩 주소 지정: 서버의 `.env`에 `APP_BIND_ADDR=<서버 내부 IP>`(예: 운영 `10.0.1.19`)를 넣고 `docker compose up -d app`으로 컨테이너를 다시 만든다. `compose.yml`은 `"${APP_BIND_ADDR:-0.0.0.0}:8080:8080"`이라 값이 없으면 기존처럼 모든 인터페이스에 열린다. `.env`는 추적되지 않아 배포의 `git checkout --force`에 지워지지 않고, 서버마다 값을 따로 둘 수 있다. 워크플로의 헬스체크는 `docker compose port app 8080`이 알려 주는 실제 주소로 보내므로 이 값을 써도 배포가 실패하지 않는다. 같은 호스트의 프록시가 `localhost:8080`으로 붙는 구성이면 이 방법은 쓰지 않는다.
-- 방법 B, `DOCKER-USER` 체인: 프록시가 다른 호스트일 때 프록시 외 출발지를 버린다. `iptables -I DOCKER-USER -p tcp -m conntrack --ctorigdstport 8080 ! -s <프록시 IP> -j DROP`. 재부팅 뒤에도 남도록 `iptables-persistent` 등으로 저장한다. 서버가 LXC라 Docker의 iptables 구성이 다를 수 있어 호스트(Proxmox) 방화벽에서 막아도 된다.
+- 방법 A, 프록시가 같은 서버에서 돌 때: 서버의 `.env`에 `APP_BIND_ADDR=127.0.0.1`을 넣고 `docker compose up -d app`으로 컨테이너를 다시 만든다. 포트가 루프백에만 열려 다른 호스트는 직접 붙을 수 없다. 프록시는 `localhost:8080`으로 붙어야 한다. `compose.yml`은 `"${APP_BIND_ADDR:-0.0.0.0}:8080:8080"`이라 값이 없으면 IPv4의 모든 인터페이스에 열린다(예전 `8080:8080`은 IPv6에도 열렸다. 프록시가 IPv6로 붙는 서버가 있으면 이 점을 확인한다). `.env`는 추적되지 않아 배포의 `git checkout --force`에 지워지지 않고 서버마다 값을 따로 둘 수 있다. 워크플로의 헬스체크는 `docker compose port app 8080`이 알려 주는 실제 주소로 보내므로 이 값을 써도 배포가 실패하지 않는다. 이 변경이 들어가기 전 커밋으로 되돌리면(운영 되돌리기 포함) 옛 `compose.yml`이 `APP_BIND_ADDR`를 무시해 다시 모든 인터페이스에 열리고, 다음 정상 배포에서 원래대로 돌아온다.
+- 프록시가 다른 호스트이면 바인딩 주소로는 출발지를 거를 수 없다. `APP_BIND_ADDR`에 서버의 내부 IP를 넣어도 같은 내부망의 다른 호스트가 그 주소로 그대로 붙는다(서버에 외부용 인터페이스가 따로 있을 때 그쪽만 닫는 효과뿐이다). 이 경우는 방법 B나 호스트 방화벽을 쓴다.
+- 방법 B, `DOCKER-USER` 체인(프록시가 다른 호스트일 때): 프록시 외 출발지를 버린다.
+
+  ```sh
+  iptables -I DOCKER-USER -p tcp -m conntrack --ctorigdstport 8080 ! --ctorigsrc <프록시 IP> -j DROP
+  ```
+
+  출발지는 `-s`가 아니라 `--ctorigsrc`(연결의 원래 출발지)로 지정한다. `-s`를 쓰면 프록시 연결의 응답 패킷(출발지가 컨테이너 주소)까지 걸려 프록시의 모든 요청이 끊긴다. 규칙을 넣은 직후 프록시 도메인으로 요청이 되는지 먼저 확인하고, 안 되면 바로 같은 줄의 `-I`를 `-D`로 바꿔 실행해 되돌린다(`iptables -D DOCKER-USER -p tcp -m conntrack --ctorigdstport 8080 ! --ctorigsrc <프록시 IP> -j DROP`). 재부팅 뒤에도 남도록 `iptables-persistent` 등으로 저장한다. 서버가 LXC라 Docker의 iptables 구성이 다를 수 있어 호스트(Proxmox) 방화벽에서 막아도 된다.
 
 ### X-Forwarded-For 신뢰 범위 좁히기
 
@@ -44,7 +51,7 @@ SERVER_TOMCAT_REMOTEIP_INTERNAL_PROXIES=<프록시 주소>/32
 1. 프록시 도메인으로 OTP 발송을 한 번 요청하되 위조 헤더를 붙인다: `curl -H 'X-Forwarded-For: 198.51.100.7' -X POST https://<도메인>/auth/email/otp ...`. 요청 본문은 `docs/openapi.yaml`을 따른다. 스테이징에서, 실제 학교 메일이 아닌 테스트 주소로 한다.
 2. 서버의 배포 폴더에서 `docker compose exec redis redis-cli --scan --pattern 'email_otp_ip_send_count:*'`를 실행한다. 새로 생긴 키가 `198.51.100.7`이면 위조가 통하는 것이고, 실제 접속 IP면 정상이고, 프록시 주소(또는 172.x) 하나면 `INTERNAL_PROXIES`를 잘못 좁힌 것이다.
 3. 서로 다른 두 곳에서 요청해 서로 다른 키가 생기는지 본다.
-4. 8080을 막았다면 내부망의 다른 호스트에서 `curl <서버 IP>:8080/`이 연결되지 않아야 한다. 방법 A나 B를 적용한 뒤에도 이 확인을 건너뛰지 않는다.
+4. 프록시 도메인으로 요청이 계속 되는지 본 뒤, 8080을 막았다면 내부망의 다른 호스트에서 `curl <서버 IP>:8080/`이 연결되지 않아야 한다. 방법 A, B, 방화벽 어느 쪽이든 적용한 뒤에도 이 확인을 건너뛰지 않는다.
 
 ## 배포 흐름
 
