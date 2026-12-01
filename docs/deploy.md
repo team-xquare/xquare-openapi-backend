@@ -11,6 +11,24 @@
 
 두 서버 모두 배포 폴더는 `/srv/xquare-openapi-backend`이고, 앱은 호스트 8080 포트로 열린다. 외부 도메인에서 이 포트로 보내는 프록시는 이 레포 밖에서 관리한다.
 
+앱 컨테이너는 root가 아니라 전용 사용자(`app`, uid 10001)로 실행된다(`Dockerfile`). 앱이 파일을 쓰지 않으므로 jar 읽기 권한만 있으면 된다. 이미지를 바꾼 뒤 `docker compose exec app id`가 `uid=10001(app)`인지 확인한다.
+
+## 앞단 프록시와 포트 (서버에서 확인할 것)
+
+이 설정은 레포 밖(Nginx Proxy Manager 등)과 서버에 달려 있어 코드로 바꾸지 않았다. 운영과 스테이징 서버에서 아래를 확인하고 필요하면 적용한다.
+
+- 앱은 `compose.yml`의 `8080:8080` 때문에 호스트의 모든 인터페이스에 열린다. 프록시 외에 같은 내부망의 다른 호스트가 `:8080`에 직접 붙을 수 있으면 아래 중 하나로 막는다.
+  - 호스트 방화벽(ufw 등)에서 8080을 프록시 IP로만 허용한다.
+  - compose의 `ports`를 프록시가 붙는 주소로만 바인딩한다(예: `"<서버 내부 IP>:8080:8080"`). 워크플로의 `localhost:8080` 헬스체크가 계속 되는지 함께 확인한다.
+- `application.yaml`의 `internal-proxies` 기본값은 사설 대역 전체라, 직접 붙은 내부망 호스트가 보낸 `X-Forwarded-For`가 그대로 클라이언트 IP가 된다. 그러면 OTP 발송의 IP별 상한(시간당 30회)이 무력해진다. `.env`에 프록시 IP만 넣어 좁힌다. 바꾼 뒤에는 `docker compose up -d app`으로 컨테이너를 다시 만든다.
+
+  ```
+  SERVER_TOMCAT_REMOTEIP_INTERNAL_PROXIES=<프록시 IP>/32
+  ```
+
+- 프록시가 클라이언트가 보낸 `X-Forwarded-For`를 덮어쓰는지(또는 실제 접속 IP를 맨 오른쪽에 붙이는지) 확인한다. 그렇지 않으면 인터넷에서도 같은 우회가 된다.
+- 확인 방법: 프록시 도메인으로 `curl -H 'X-Forwarded-For: 198.51.100.7' https://<도메인>/...`을 보내고 앱이 보는 요청 IP가 `198.51.100.7`이 아니라 실제 접속 IP인지 본다. 내부망의 다른 호스트에서 `curl <서버 IP>:8080/`이 연결되지 않아야 한다.
+
 ## 배포 흐름
 
 1. `ubuntu-latest`에서 `./gradlew test`.
@@ -18,6 +36,12 @@
 3. `docker compose build app && docker compose up -d app`. MySQL·Redis 컨테이너는 건드리지 않는다.
 4. `localhost:8080/`이 401을 돌려줄 때까지 기다린다(인증이 필요한 경로라 401이면 앱이 요청을 받고 있는 것이다).
 5. 남은 이미지 정리(`docker image prune -f`).
+
+4번이 끝내 실패해도 앱 로그는 두 워크플로 모두 Actions 로그에 출력하지 않는다. 공개 저장소라 Actions 로그는 누구나 보고, 앱 로그에는 요청의 이메일 같은 값이 섞일 수 있다. 원인은 서버의 배포 폴더에서 `docker compose logs app`으로 본다.
+
+스테이징에는 운영 같은 자동 되돌리기가 없다. 실패하면 앱이 내려간 채 남고, 고친 커밋을 `develop`에 올리면 다시 배포된다. 스테이징은 QA용이라 이전 이미지를 유지하는 비용(`:prev` 태그, 배포 폴더 되돌리기)보다 단순함을 택했다. 필요해지면 `deploy-prod.yml`의 되돌리기 단계를 그대로 옮기면 된다.
+
+워크플로의 외부 액션(`actions/checkout`, `actions/setup-java`, `gradle/actions/setup-gradle`)은 태그가 아니라 커밋 SHA로 고정하고 옆에 버전을 주석으로 둔다. 버전을 올릴 때는 `gh api repos/<owner>/<repo>/git/ref/tags/<tag>`로 SHA를 찾고, `object.type`이 `tag`(annotated tag)이면 `gh api repos/<owner>/<repo>/git/tags/<sha>`로 한 번 더 따라가 커밋 SHA를 쓴다.
 
 운영(`deploy-prod.yml`)은 여기에 두 가지가 더 있다.
 
