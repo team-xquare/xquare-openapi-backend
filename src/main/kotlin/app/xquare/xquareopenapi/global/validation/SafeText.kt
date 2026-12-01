@@ -62,5 +62,5 @@ class CodePointLengthValidator : ConstraintValidator<CodePointLength, CharSequen
     }
 
     override fun isValid(value: CharSequence?, context: ConstraintValidatorContext?): Boolean =
-        value == null || value.codePointCount(0, value.length) <= max
+        value == null || Character.codePointCount(value, 0, value.length) <= max
 }
