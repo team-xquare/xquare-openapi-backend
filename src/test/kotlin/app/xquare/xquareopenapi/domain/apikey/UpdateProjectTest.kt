@@ -107,6 +107,17 @@ class UpdateProjectTest @Autowired constructor(
     }
 
     @Test
+    fun `내 프로젝트 이름의 대소문자만 바꿔도 자기 자신과는 겹치지 않는다`() {
+        val project = projectRepository.saveProject(userId, name = "meal app")
+
+        update(project.id!!, """{"name":"Meal App"}""").andExpect {
+            status { isOk() }
+            jsonPath("$.name") { value("Meal App") }
+        }
+        assertEquals("Meal App", projectRepository.findById(project.id!!).orElseThrow().name)
+    }
+
+    @Test
     fun `내 다른 프로젝트와 이름이 같으면 PROJECT_NAME_DUPLICATED이고 바꾸지 않는다`() {
         projectRepository.saveProject(userId, name = "다른 프로젝트")
         val project = projectRepository.saveProject(userId, name = "급식 알리미")
@@ -133,13 +144,26 @@ class UpdateProjectTest @Autowired constructor(
     fun `이름 검사를 지나쳐 이름 제약에 걸려도 PROJECT_NAME_DUPLICATED`() {
         projectRepository.saveProject(userId, name = "다른 프로젝트")
         val project = projectRepository.saveProject(userId, name = "급식 알리미")
-        doReturn(false).`when`(spiedProjectRepository).existsByUserIdAndName(anyLong(), anyString())
+        doReturn(false).`when`(spiedProjectRepository).existsByUserIdAndNameAndIdNot(anyLong(), anyString(), anyLong())
 
         update(project.id!!, """{"name":"다른 프로젝트"}""").andExpect {
             status { isConflict() }
             jsonPath("$.code") { value("PROJECT_NAME_DUPLICATED") }
         }
         assertEquals("급식 알리미", projectRepository.findById(project.id!!).orElseThrow().name)
+    }
+
+    @Test
+    fun `내 다른 프로젝트와 이름이 같으면 저장하기 전에 막는다`() {
+        projectRepository.saveProject(userId, name = "다른 프로젝트")
+        val project = projectRepository.saveProject(userId, name = "급식 알리미")
+        // 저장까지 가면 이름 제약이 아닌 오류(500)가 나도록 해서, 미리 검사해 409로 막는지 확인한다.
+        doThrow(DataIntegrityViolationException("다른 제약 위반")).`when`(spiedProjectRepository).flush()
+
+        update(project.id!!, """{"name":"다른 프로젝트"}""").andExpect {
+            status { isConflict() }
+            jsonPath("$.code") { value("PROJECT_NAME_DUPLICATED") }
+        }
     }
 
     @Test
@@ -187,6 +211,9 @@ class UpdateProjectTest @Autowired constructor(
             """{"name":"a","serviceUrl":"meal.example.com"}""" to "serviceUrl",
             """{"name":"a","serviceUrl":"https://a b"}""" to "serviceUrl",
             """{"name":"a","serviceUrl":"https://"}""" to "serviceUrl",
+            """{"name":"a","serviceUrl":"http://?"}""" to "serviceUrl",
+            """{"name":"a","serviceUrl":"https://xquare.app@evil.example.com/"}""" to "serviceUrl",
+            """{"name":"a","serviceUrl":"https://a.b/\u202Egpj.exe"}""" to "serviceUrl",
             """{"name":"a","serviceUrl":""}""" to "serviceUrl",
             """{"name":"a","serviceUrl":"https://a.b/${"a".repeat(244)}"}""" to "serviceUrl",
             "{}" to "요청 값이 올바르지 않습니다.",

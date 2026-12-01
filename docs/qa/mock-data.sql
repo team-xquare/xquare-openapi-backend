@@ -9,10 +9,15 @@
 --   qa_user3  USER   분야를 아직 신청하지 않은 빈 프로젝트(키 없음)
 --   qa_user4  USER   만료된 키
 --
+-- 주의: 계정 이메일(qa.*@dsm.hs.kr)은 QA가 받을 수 있는 메일함인지 확인하지 않은 주소다. 실제 학교 도메인이라 다른 사람의 주소일 수도 있으니 이 주소로 OTP를 보내지 않는다.
+--   이메일 인증 토큰이 필요한 흐름(교내·제한 분야가 있으면 분야 신청·추가, 키 재발급·갱신, 비밀번호 재설정)은 토큰의 이메일과 계정 이메일이 같아야 하므로 이 계정 그대로는 시험할 수 없다.
+--   시험하려면 QA가 받을 수 있는 @dsm.hs.kr 주소로 해당 계정의 이메일을 먼저 바꾼다. 예: update users set email = '받을수있는주소@dsm.hs.kr' where username = 'qa_user3';
+--   (회원가입 흐름은 QA 본인 주소로 새 계정을 만들어 시험한다.)
+--
 -- API 키 (원문은 저장소에 두지 않는다. 팀 채널로 전달받아 X-API-Key 헤더에 넣는다. DB에는 SHA-256 해시만 있다)
 --   급식 알리미   MEAL·SCHEDULE 승인
---   학생 인증 봇  STUDENT 대기, CLUB 반려 → 학생·동아리 조회는 403
---   시간표 위젯   STUDY_SUPERVISOR·TEACHER 승인
+--   학생 인증 봇  STUDENT 대기, TEACHER 반려, CLUB 미신청 → 학생·교사·동아리 조회는 403
+--   시간표 위젯   STUDY_SUPERVISOR·TEACHER 승인, STUDENT 대기
 --   만료 테스트   SCHEDULE 승인이지만 만료 → 401 API_KEY_EXPIRED
 --
 -- 비밀번호나 키를 바꾸려면 새 BCrypt 해시·SHA-256 해시로 이 파일의 값을 바꾸고, 이미 넣은 서버에는 다시 실행한다.
@@ -75,29 +80,34 @@ insert into api_projects (user_id, name, service_url, key_hash, issued_at, expir
         @now - interval 70 day, @now - interval 10 day, @now - interval 70 day);
 set @p5 = last_insert_id();
 
--- 4) 분야 신청 (관리자 신청 목록: 대기 2건, 승인 1건, 반려 1건 + 자동 승인)
+-- 4) 분야 신청 (관리자 신청 목록: 대기 2건, 관리자 승인 2건, 반려 1건 + 자동 승인)
+--    새 신청으로 생길 수 있는 상태만 넣는다. 공개(MEAL)·교내(SCHEDULE·CLUB)는 신청하면 바로 승인돼 decided_by가 null이고,
+--    제한(STUDENT·TEACHER·STUDY_SUPERVISOR)만 대기로 들어가 관리자가 승인·반려한다.
 insert into api_project_fields (project_id, field, purpose, application_type, status, reject_reason, applied_at, decided_at, decided_by) values
     (@p1, 'MEAL', '반 단톡방에 매일 급식을 올리려고 합니다.', 'FIRST', 'APPROVED', null, @now - interval 10 day, @now - interval 10 day, null),
     (@p1, 'SCHEDULE', '급식과 함께 학사 일정도 알려 주려고 합니다.', 'FIRST', 'APPROVED', null, @now - interval 10 day, @now - interval 10 day, null),
     (@p2, 'STUDENT', '동아리 지원서에서 학번으로 학생을 확인하려고 합니다.', 'FIRST', 'PENDING', null, @now - interval 3 day, null, null),
-    (@p2, 'CLUB', '동아리 목록을 보여 주려고 합니다.', 'ADDITIONAL', 'REJECTED', '부원 실명이 필요한 이유를 구체적으로 적어 주세요.', @now - interval 2 day, @now - interval 1 day, @admin),
-    (@p3, 'STUDY_SUPERVISOR', '오늘의 자습 감독 선생님을 위젯에 보여 줍니다.', 'FIRST', 'APPROVED', null, @now - interval 7 day, @now - interval 7 day, null),
+    (@p2, 'TEACHER', '지원서를 확인할 담당 선생님을 보여 주려고 합니다.', 'ADDITIONAL', 'REJECTED', '선생님 실명이 필요한 이유를 구체적으로 적어 주세요.', @now - interval 2 day, @now - interval 1 day, @admin),
+    (@p3, 'STUDY_SUPERVISOR', '오늘의 자습 감독 선생님을 위젯에 보여 줍니다.', 'FIRST', 'APPROVED', null, @now - interval 7 day, @now - interval 6 day, @admin),
     (@p3, 'TEACHER', '감독 선생님의 담당 과목을 함께 보여 줍니다.', 'ADDITIONAL', 'APPROVED', null, @now - interval 6 day, @now - interval 5 day, @admin),
-    (@p3, 'CLUB', '선생님이 맡은 동아리도 보여 주려고 합니다.', 'ADDITIONAL', 'PENDING', null, @now - interval 4 hour, null, null),
+    (@p3, 'STUDENT', '자습 출석을 학번으로 확인하려고 합니다.', 'ADDITIONAL', 'PENDING', null, @now - interval 4 hour, null, null),
     (@p5, 'SCHEDULE', '학사 일정 알림', 'FIRST', 'APPROVED', null, @now - interval 70 day, @now - interval 70 day, null);
 
 -- 5) 사용 기록 (관리자 사용 기록 화면: 성공·401·403·만료·공개 호출, 단계 필터)
+--    앱이 실제로 남기는 조합만 넣는다. 키 인증 단계에서 막힌 401·403은 컨트롤러에 닿지 않아 route가 'UNMAPPED'이고,
+--    access_level은 요청 경로의 분야 단계다. 학생 인증 봇의 403 두 건은 학생 조회(제한)와 동아리 조회(교내)다.
+--    급식은 API 키 필터를 타지 않는 공개 경로라 X-API-Key를 붙여도 project_id·key_prefix가 남지 않는다.
 set @utc = utc_timestamp(6);
 insert into api_usage_logs (occurred_at, http_method, route, http_status, duration_ms, project_id, user_id, key_prefix, error_code, access_level) values
-    (@utc - interval 50 minute, 'GET', '/meals', 200, 12, @p1, @u1, 'xq_lVPO', null, 'PUBLIC'),
+    (@utc - interval 50 minute, 'GET', '/meals', 200, 12, null, @u1, null, null, 'PUBLIC'),
     (@utc - interval 45 minute, 'GET', '/schedules', 200, 18, @p1, @u1, 'xq_lVPO', null, 'SCHOOL'),
     (@utc - interval 40 minute, 'GET', '/schedules/{scheduleId}', 404, 9, @p1, @u1, 'xq_lVPO', 'SCHEDULE_NOT_FOUND', 'SCHOOL'),
-    (@utc - interval 35 minute, 'GET', '/students', 403, 6, @p2, @u1, 'xq_gsHI', 'API_KEY_FIELD_FORBIDDEN', 'RESTRICTED'),
-    (@utc - interval 30 minute, 'GET', '/clubs', 403, 5, @p2, @u1, 'xq_gsHI', 'API_KEY_FIELD_FORBIDDEN', 'RESTRICTED'),
-    (@utc - interval 25 minute, 'GET', '/study-supervisors/day', 200, 21, @p3, @u2, 'xq_Npb8', null, 'SCHOOL'),
+    (@utc - interval 35 minute, 'GET', 'UNMAPPED', 403, 6, @p2, @u1, 'xq_gsHI', 'API_KEY_FIELD_FORBIDDEN', 'RESTRICTED'),
+    (@utc - interval 30 minute, 'GET', 'UNMAPPED', 403, 5, @p2, @u1, 'xq_gsHI', 'API_KEY_FIELD_FORBIDDEN', 'SCHOOL'),
+    (@utc - interval 25 minute, 'GET', '/study-supervisors/day', 200, 21, @p3, @u2, 'xq_Npb8', null, 'RESTRICTED'),
     (@utc - interval 20 minute, 'GET', '/teachers', 200, 34, @p3, @u2, 'xq_Npb8', null, 'RESTRICTED'),
     (@utc - interval 15 minute, 'GET', '/teachers/{teacherId}', 200, 15, @p3, @u2, 'xq_Npb8', null, 'RESTRICTED'),
-    (@utc - interval 10 minute, 'GET', '/schedules', 401, 4, @p5, @u4, 'xq_v0CL', 'API_KEY_EXPIRED', 'SCHOOL'),
+    (@utc - interval 10 minute, 'GET', 'UNMAPPED', 401, 4, @p5, @u4, 'xq_v0CL', 'API_KEY_EXPIRED', 'SCHOOL'),
     (@utc - interval 8 minute, 'POST', '/projects/{projectId}/fields', 201, 40, null, @u3, null, null, null),
     (@utc - interval 5 minute, 'POST', '/admin/api-applications/{applicationId}/approve', 200, 27, null, @admin, null, null, null),
     (@utc - interval 2 minute, 'GET', '/timetables', 200, 210, null, @u1, null, null, 'PUBLIC');
