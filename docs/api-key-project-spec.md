@@ -8,6 +8,7 @@
 
 - 11/25 명세보다 Figma 활용신청 플로우(공개 / 중간 / 제한)를 우선합니다. 디자인의 "중간"이 코드의 교내 `SCHOOL`입니다.
 - 단계가 바뀐 분야: 동아리 `CLUB` 제한 -> 교내(이메일 인증 후 즉시 승인), 자습 감독 `STUDY_SUPERVISOR` 교내 -> 제한(이메일 인증 후 관리자 승인). 아래 단계 표와 6절의 11/25 확정 1번은 이 결정으로 바뀐 값입니다.
+- **12/1 결정(남우현)**: 자습 감독 `STUDY_SUPERVISOR`를 다시 교내로 바꿉니다(이메일 인증 후 즉시 승인). 동아리 `CLUB`는 교내 그대로입니다. 이미 대기(`PENDING`)로 저장된 자습 감독 신청은 자동으로 바뀌지 않으므로 관리자가 승인하거나 `update api_project_fields set status='APPROVED', decided_at=now() where field='STUDY_SUPERVISOR' and status='PENDING'`로 일괄 승인합니다.
 - `POST /projects/{id}/fields`: 요청의 분야가 모두 공개(`MEAL`)면 `emailVerifiedToken` 없이 신청합니다. 교내·제한 분야가 하나라도 있으면 지금처럼 필수이고, 없으면 `403 EMAIL_NOT_VERIFIED`입니다.
 - 같은 요청에 선택 필드 `serviceUrl`을 받아 프로젝트의 서비스 URL을 바꿉니다(없으면 기존 값 유지, 검증은 프로젝트 생성·수정과 같음).
 - 이미 있는 신청 행의 상태는 바꾸지 않습니다. 단계 변경에 DB 마이그레이션은 필요 없습니다(단계는 코드 상수).
@@ -50,7 +51,7 @@
 | 시간표 | `GET /timetables` | 공개 |
 | 일정 `SCHEDULE` | `GET /schedules/**` | 교내 |
 | 동아리 `CLUB` | `GET /clubs`, `GET /clubs/{clubId}` | 교내 (11/30 디자인 우선: 제한 -> 교내) |
-| 자습 감독 `STUDY_SUPERVISOR` | `GET /study-supervisors`, `GET /study-supervisors/day` | 제한 (11/30 디자인 우선: 교내 -> 제한) |
+| 자습 감독 `STUDY_SUPERVISOR` | `GET /study-supervisors`, `GET /study-supervisors/day` | 교내 (11/30 디자인 우선으로 교내 -> 제한, 12/1 결정으로 다시 교내) |
 | 교직원 `TEACHER` | `GET /teachers`, `GET /teachers/{teacherId}` | 제한 |
 | 학생 `STUDENT` | `GET /students`, `GET /students/{studentId}` | 제한 |
 
@@ -200,7 +201,7 @@ DB에는 해시만 두므로 원문은 한 번만 보여 줄 수 있습니다.
 
 ## 6. 결정 사항(11/25 확정)
 
-1. 분야별 단계: 일정·동아리는 교내, 자습 감독·교직원·학생은 제한 (11/25에는 일정·자습 감독 교내, 동아리·교직원·학생 제한이었고 11/30 디자인 우선으로 바뀜)
+1. 분야별 단계: 일정·동아리·자습 감독은 교내, 교직원·학생은 제한 (11/25에는 일정·자습 감독 교내, 동아리·교직원·학생 제한이었고 11/30 디자인 우선으로 동아리 교내·자습 감독 제한이 됐다가 12/1 결정으로 자습 감독이 다시 교내)
 2. 제한 분야만 신청한 경우: 승인 후 `POST /projects/{id}/api-key/reissue`로 원문 수령(4.1)
 3. 반려된 분야 재신청: 허용
 4. 사용자당 프로젝트 개수: 최대 5개(초과 시 `409 PROJECT_LIMIT_EXCEEDED`)
