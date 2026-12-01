@@ -78,8 +78,8 @@
 ### 정한 것 (11/20 선생님 피드백, 명세 #57)
 - API 키는 **프로젝트마다 하나**. 사용자는 프로젝트를 여러 개 만들 수 있다(최대 5개, 넘으면 `409 PROJECT_LIMIT_EXCEEDED`)
 - 접근 단계: 공개(`PUBLIC`, 조회는 키 없이도 열림, 분야 신청은 즉시 승인) · 교내(`SCHOOL`, 신청 즉시 자동 승인) · 제한(`RESTRICTED`, 관리자 승인 후). 단계는 분야에 붙은 코드 상수(`ApiKeyField.level`)
-  - 공개: 급식 `MEAL`(`/meals`, `/meals/{mealId}`), 시간표 `TIMETABLE`(`/timetables`, OPN-129). 조회는 키 없이도 열려 있어 `SecurityConfig`의 키 체인에 넣지 않는다. 신청해 두면 프로젝트가 쓰는 분야로 기록되는 용도다
-  - 시간표 분야 추가는 `api_project_fields.field` enum을 바꾸므로 `docs/schema/migrations/2026-12-01-timetable-field.sql`을 앱 배포 전에 스테이징·운영에 먼저 적용한다. 사용 기록의 분야 필터에서 `TIMETABLE`은 `/timetables` 템플릿이다
+  - 공개: 급식 `MEAL`(`/meals`, `/meals/{mealId}`), 시간표 `TIMETABLE`(`/timetables`, OPN-129). 조회는 키 없이도 열려 있어 `SecurityConfig`의 키 체인에 넣지 않는다. 신청해 두면 프로젝트가 쓰는 분야로 기록되는 용도다. 기록되는 것은 신청 행이고 호출이 아니다: 공개 조회는 키 체인 밖이라 `X-API-Key`를 붙여 불러도 키 필터가 돌지 않아 사용 기록에 프로젝트·키 접두사가 남지 않는다(급식과 같은 기존 설계)
+  - 시간표 분야 추가는 `api_project_fields.field` enum을 바꾸므로 `docs/schema/migrations/2026-12-01-timetable-field.sql`을 앱 배포 전에 스테이징·운영에 먼저 적용한다. `ddl-auto: validate`는 enum 값 목록을 비교하지 않아 빠뜨려도 앱은 기동하고 TIMETABLE 신청만 500이 되므로, 기동 성공으로 적용 여부를 판단하지 않는다. 롤백은 이전 앱으로 되돌리기 직전에 TIMETABLE 행을 백업 후 지운다(스크립트 주석 참고). 사용 기록의 분야 필터에서 `TIMETABLE`은 `/timetables` 템플릿이다
   - 교내: 일정 `SCHEDULE`, 동아리 `CLUB` (디자인의 "중간")
   - 제한: 교직원 `TEACHER`, 학생 `STUDENT`, 자습 감독 `STUDY_SUPERVISOR`
   - 동아리·자습 감독 단계는 11/30 성준이 Figma 디자인을 11/25 명세보다 우선하기로 해 바꿨다(OPN-158). 이전에는 동아리 제한, 자습 감독 교내였다

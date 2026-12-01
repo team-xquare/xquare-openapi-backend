@@ -8,7 +8,8 @@
 
 - 시간표 `TIMETABLE` 분야를 추가했습니다. 단계는 공개 `PUBLIC`이고, 급식 `MEAL`처럼 신청하면 바로 승인합니다. `GET /timetables`는 지금처럼 키 없이도 열려 있고, 신청해 두면 프로젝트가 쓰는 분야로 기록됩니다.
 - 요청의 분야가 모두 공개(`MEAL`·`TIMETABLE`)면 `emailVerifiedToken`을 생략할 수 있습니다. 첫 신청이면 키도 그대로 발급합니다.
-- 기존 DB 변경: `docs/schema/migrations/2026-12-01-timetable-field.sql`(앱 배포 전에 적용)
+- 기존 DB 변경: `docs/schema/migrations/2026-12-01-timetable-field.sql`(앱 배포 전에 스테이징·운영에 먼저 적용). `ddl-auto: validate`는 enum 값 목록을 비교하지 않아, 빠뜨려도 앱은 정상 기동하고 TIMETABLE 신청만 500이 됩니다.
+- 공개 조회는 키 체인 밖이라 키를 붙여 불러도 사용 기록에 프로젝트가 남지 않습니다. "분야로 기록"은 신청 행이 남는다는 뜻입니다.
 
 ## 0. 11/30 디자인 우선 결정 (OPN-158)
 
