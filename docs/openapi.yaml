@@ -761,7 +761,7 @@ paths:
                     code: PROJECT_NOT_FOUND
                     message: 존재하지 않는 프로젝트입니다.
         '409':
-          description: '`API_KEY_NOT_ISSUED`: 승인된 분야가 없어 아직 키가 발급되지 않음'
+          description: '`API_KEY_NOT_ISSUED`: 분야를 신청한 적이 없어 아직 키가 발급되지 않음'
           content:
             application/json:
               schema:
@@ -770,7 +770,7 @@ paths:
                 API_KEY_NOT_ISSUED:
                   value:
                     code: API_KEY_NOT_ISSUED
-                    message: 아직 발급된 API 키가 없습니다. 분야가 승인된 뒤 다시 시도해 주세요.
+                    message: 아직 발급된 API 키가 없습니다. 분야를 신청하면 키가 발급됩니다.
   /projects/{projectId}/api-key/renew:
     post:
       tags:
@@ -849,7 +849,7 @@ paths:
                     code: PROJECT_NOT_FOUND
                     message: 존재하지 않는 프로젝트입니다.
         '409':
-          description: '`API_KEY_NOT_ISSUED`: 승인된 분야가 없어 아직 키가 발급되지 않음'
+          description: '`API_KEY_NOT_ISSUED`: 분야를 신청한 적이 없어 아직 키가 발급되지 않음'
           content:
             application/json:
               schema:
@@ -858,7 +858,7 @@ paths:
                 API_KEY_NOT_ISSUED:
                   value:
                     code: API_KEY_NOT_ISSUED
-                    message: 아직 발급된 API 키가 없습니다. 분야가 승인된 뒤 다시 시도해 주세요.
+                    message: 아직 발급된 API 키가 없습니다. 분야를 신청하면 키가 발급됩니다.
   /projects/{projectId}/fields:
     post:
       tags:

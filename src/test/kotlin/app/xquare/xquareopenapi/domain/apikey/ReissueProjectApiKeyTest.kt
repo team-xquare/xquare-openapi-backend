@@ -101,7 +101,7 @@ class ReissueProjectApiKeyTest @Autowired constructor(
         reissue(project.id!!).andExpect {
             status { isConflict() }
             jsonPath("$.code") { value("API_KEY_NOT_ISSUED") }
-            jsonPath("$.message") { value("아직 발급된 API 키가 없습니다. 분야가 승인된 뒤 다시 시도해 주세요.") }
+            jsonPath("$.message") { value("아직 발급된 API 키가 없습니다. 분야를 신청하면 키가 발급됩니다.") }
         }
         assertNull(projectRepository.findById(project.id!!).orElseThrow().keyHash)
         assertEquals(EMAIL, emailVerifiedTokens.tokens[TOKEN])
