@@ -7,7 +7,7 @@ import jakarta.validation.constraints.NotBlank
 @Schema(requiredProperties = ["username", "password"])
 data class LoginRequest(
     @field:NotBlank
-    @field:Schema(description = "로그인 아이디", example = "Jun227")
+    @field:Schema(description = "로그인 아이디", example = "user1234")
     val username: String,
 
     @field:NotBlank
