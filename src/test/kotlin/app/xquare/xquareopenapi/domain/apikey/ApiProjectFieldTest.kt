@@ -11,12 +11,12 @@ import kotlin.test.assertTrue
 class ApiProjectFieldTest {
 
     @Test
-    fun `분야의 단계는 급식이 공개, 일정, 자습 감독이 교내이고 학생, 교직원, 동아리가 제한이다`() {
+    fun `분야의 단계는 급식이 공개, 일정, 동아리가 교내이고 학생, 교직원, 자습 감독이 제한이다`() {
         assertEquals(
             mapOf(
                 ApiKeyField.SCHEDULE to AccessLevel.SCHOOL,
-                ApiKeyField.CLUB to AccessLevel.RESTRICTED,
-                ApiKeyField.STUDY_SUPERVISOR to AccessLevel.SCHOOL,
+                ApiKeyField.CLUB to AccessLevel.SCHOOL,
+                ApiKeyField.STUDY_SUPERVISOR to AccessLevel.RESTRICTED,
                 ApiKeyField.TEACHER to AccessLevel.RESTRICTED,
                 ApiKeyField.STUDENT to AccessLevel.RESTRICTED,
                 ApiKeyField.MEAL to AccessLevel.PUBLIC,

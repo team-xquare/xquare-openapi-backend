@@ -4,6 +4,7 @@ import app.xquare.xquareopenapi.domain.apikey.ApiKeyField
 import jakarta.validation.Valid
 import jakarta.validation.constraints.NotBlank
 import jakarta.validation.constraints.NotEmpty
+import jakarta.validation.constraints.Pattern
 import jakarta.validation.constraints.Size
 
 data class ApplyProjectFieldsRequest(
@@ -13,8 +14,16 @@ data class ApplyProjectFieldsRequest(
     val fields: List<FieldApplication>,
 
     // POST /auth/email/otp/verify가 준 토큰. 로그인한 사용자의 이메일로 받은 것이어야 한다.
-    @field:NotBlank
-    val emailVerifiedToken: String,
+    // 요청의 분야가 모두 공개(PUBLIC)면 생략할 수 있고(보내도 쓰지 않으며 지우지도 않는다), 교내·제한 분야가 하나라도 있으면 필수다.
+    // 보냈는데 공백뿐이면 400이다.
+    @field:Pattern(regexp = ".*\\S.*")
+    val emailVerifiedToken: String? = null,
+
+    // 프로젝트의 서비스 URL. 있으면 프로젝트의 값을 이 값으로 바꾸고, 없으면 기존 값을 그대로 둔다(지우려면 PATCH /projects/{id}).
+    // 검증 규칙은 프로젝트 생성·수정의 serviceUrl과 같다(ProjectServiceUrl.kt의 상수).
+    @field:Size(max = SERVICE_URL_MAX_LENGTH)
+    @field:Pattern(regexp = SERVICE_URL_PATTERN)
+    val serviceUrl: String? = null,
 ) {
     data class FieldApplication(
         val field: ApiKeyField,

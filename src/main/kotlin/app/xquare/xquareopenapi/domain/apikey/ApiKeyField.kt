@@ -2,14 +2,15 @@ package app.xquare.xquareopenapi.domain.apikey
 
 // 활용신청 분야. 키는 승인된 분야의 조회 API만 열 수 있다.
 // 급식(MEAL)은 공개 단계라 조회 API가 키 없이도 열려 있지만, 프로젝트에서 쓰는 분야로 신청할 수 있게 둔다. 시간표는 분야가 없다.
-// 단계는 분야에 붙은 코드 상수다(관리자 화면에서 바꾸지 않음).
+// 단계는 분야에 붙은 코드 상수다(관리자 화면에서 바꾸지 않음). Figma 활용신청 플로우(공개 / 중간 / 제한)를 따르며 디자인의 "중간"이 코드의 교내(SCHOOL)다.
 enum class ApiKeyField(val level: AccessLevel) {
     STUDENT(AccessLevel.RESTRICTED),
     TEACHER(AccessLevel.RESTRICTED),
-    // 동아리 응답에 부원 학번·실명이 들어가므로 관리자 승인이 필요한 제한 단계다.
-    CLUB(AccessLevel.RESTRICTED),
+    // 동아리는 교내 단계라 이메일 인증 후 신청하면 바로 승인한다.
+    CLUB(AccessLevel.SCHOOL),
     SCHEDULE(AccessLevel.SCHOOL),
-    STUDY_SUPERVISOR(AccessLevel.SCHOOL),
+    // 자습 감독은 제한 단계라 이메일 인증 후 관리자가 승인한다.
+    STUDY_SUPERVISOR(AccessLevel.RESTRICTED),
     MEAL(AccessLevel.PUBLIC),
     ;
 
