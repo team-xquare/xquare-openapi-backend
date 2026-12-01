@@ -81,21 +81,22 @@ insert into api_projects (user_id, name, service_url, key_hash, issued_at, expir
 set @p5 = last_insert_id();
 
 -- 4) 분야 신청 (관리자 신청 목록: 대기 2건, 관리자 승인 2건, 반려 1건 + 자동 승인)
---    새 신청으로 생길 수 있는 상태만 넣는다. 공개(MEAL)·교내(SCHEDULE·CLUB)는 신청하면 바로 승인돼 decided_by가 null이고,
---    제한(STUDENT·TEACHER·STUDY_SUPERVISOR)만 대기로 들어가 관리자가 승인·반려한다.
+--    새 신청으로 생길 수 있는 상태만 넣는다. 공개(MEAL·TIMETABLE)·교내(SCHEDULE·STUDY_SUPERVISOR)는 신청하면 바로 승인돼 decided_by가 null이고,
+--    제한(STUDENT·CLUB·TEACHER)만 대기로 들어가 관리자가 승인·반려한다.
 insert into api_project_fields (project_id, field, purpose, application_type, status, reject_reason, applied_at, decided_at, decided_by) values
     (@p1, 'MEAL', '반 단톡방에 매일 급식을 올리려고 합니다.', 'FIRST', 'APPROVED', null, @now - interval 10 day, @now - interval 10 day, null),
     (@p1, 'SCHEDULE', '급식과 함께 학사 일정도 알려 주려고 합니다.', 'FIRST', 'APPROVED', null, @now - interval 10 day, @now - interval 10 day, null),
     (@p2, 'STUDENT', '동아리 지원서에서 학번으로 학생을 확인하려고 합니다.', 'FIRST', 'PENDING', null, @now - interval 3 day, null, null),
     (@p2, 'TEACHER', '지원서를 확인할 담당 선생님을 보여 주려고 합니다.', 'ADDITIONAL', 'REJECTED', '선생님 실명이 필요한 이유를 구체적으로 적어 주세요.', @now - interval 2 day, @now - interval 1 day, @admin),
-    (@p3, 'STUDY_SUPERVISOR', '오늘의 자습 감독 선생님을 위젯에 보여 줍니다.', 'FIRST', 'APPROVED', null, @now - interval 7 day, @now - interval 6 day, @admin),
+    (@p3, 'STUDY_SUPERVISOR', '오늘의 자습 감독 선생님을 위젯에 보여 줍니다.', 'FIRST', 'APPROVED', null, @now - interval 7 day, @now - interval 7 day, null),
+    (@p3, 'CLUB', '동아리 부원 명단을 위젯에 보여 줍니다.', 'ADDITIONAL', 'APPROVED', null, @now - interval 6 day, @now - interval 5 day, @admin),
     (@p3, 'TEACHER', '감독 선생님의 담당 과목을 함께 보여 줍니다.', 'ADDITIONAL', 'APPROVED', null, @now - interval 6 day, @now - interval 5 day, @admin),
     (@p3, 'STUDENT', '자습 출석을 학번으로 확인하려고 합니다.', 'ADDITIONAL', 'PENDING', null, @now - interval 4 hour, null, null),
     (@p5, 'SCHEDULE', '학사 일정 알림', 'FIRST', 'APPROVED', null, @now - interval 70 day, @now - interval 70 day, null);
 
 -- 5) 사용 기록 (관리자 사용 기록 화면: 성공·401·403·만료·공개 호출, 단계 필터)
 --    앱이 실제로 남기는 조합만 넣는다. 키 인증 단계에서 막힌 401·403은 컨트롤러에 닿지 않아 route가 'UNMAPPED'이고,
---    access_level은 요청 경로의 분야 단계다. 학생 인증 봇의 403 두 건은 학생 조회(제한)와 동아리 조회(교내)다.
+--    access_level은 요청 경로의 분야 단계다. 학생 인증 봇의 403 두 건은 학생 조회와 동아리 조회(둘 다 제한, 12/1부터 동아리도 제한)다.
 --    급식은 API 키 필터를 타지 않는 공개 경로라 X-API-Key를 붙여도 project_id·key_prefix가 남지 않는다.
 set @utc = utc_timestamp(6);
 insert into api_usage_logs (occurred_at, http_method, route, http_status, duration_ms, project_id, user_id, key_prefix, error_code, access_level) values
@@ -103,8 +104,8 @@ insert into api_usage_logs (occurred_at, http_method, route, http_status, durati
     (@utc - interval 45 minute, 'GET', '/schedules', 200, 18, @p1, @u1, 'xq_lVPO', null, 'SCHOOL'),
     (@utc - interval 40 minute, 'GET', '/schedules/{scheduleId}', 404, 9, @p1, @u1, 'xq_lVPO', 'SCHEDULE_NOT_FOUND', 'SCHOOL'),
     (@utc - interval 35 minute, 'GET', 'UNMAPPED', 403, 6, @p2, @u1, 'xq_gsHI', 'API_KEY_FIELD_FORBIDDEN', 'RESTRICTED'),
-    (@utc - interval 30 minute, 'GET', 'UNMAPPED', 403, 5, @p2, @u1, 'xq_gsHI', 'API_KEY_FIELD_FORBIDDEN', 'SCHOOL'),
-    (@utc - interval 25 minute, 'GET', '/study-supervisors/day', 200, 21, @p3, @u2, 'xq_Npb8', null, 'RESTRICTED'),
+    (@utc - interval 30 minute, 'GET', 'UNMAPPED', 403, 5, @p2, @u1, 'xq_gsHI', 'API_KEY_FIELD_FORBIDDEN', 'RESTRICTED'),
+    (@utc - interval 25 minute, 'GET', '/study-supervisors/day', 200, 21, @p3, @u2, 'xq_Npb8', null, 'SCHOOL'),
     (@utc - interval 20 minute, 'GET', '/teachers', 200, 34, @p3, @u2, 'xq_Npb8', null, 'RESTRICTED'),
     (@utc - interval 15 minute, 'GET', '/teachers/{teacherId}', 200, 15, @p3, @u2, 'xq_Npb8', null, 'RESTRICTED'),
     (@utc - interval 10 minute, 'GET', 'UNMAPPED', 401, 4, @p5, @u4, 'xq_v0CL', 'API_KEY_EXPIRED', 'SCHOOL'),
