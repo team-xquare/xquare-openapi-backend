@@ -2,6 +2,7 @@ package app.xquare.xquareopenapi.domain.apikey.usecase
 
 import app.xquare.xquareopenapi.domain.apikey.ApiProject
 import app.xquare.xquareopenapi.domain.apikey.ApiProjectRepository
+import app.xquare.xquareopenapi.domain.apikey.nowForStorage
 import app.xquare.xquareopenapi.domain.apikey.presentation.dto.CreateProjectRequest
 import app.xquare.xquareopenapi.domain.apikey.presentation.dto.ProjectDetailResponse
 import app.xquare.xquareopenapi.domain.user.UserRepository
@@ -12,7 +13,6 @@ import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.time.Clock
-import java.time.LocalDateTime
 
 // 이름만으로 빈 프로젝트를 만든다. 분야·사용 목적·이메일 인증·키 발급은 분야 신청(ApplyProjectFieldsUseCase)에서 한다.
 @Service
@@ -39,7 +39,7 @@ class CreateProjectUseCase(
         }
         // 사용자 잠금으로 이름 검사를 차례로 지나므로 정상 흐름에서는 걸리지 않지만, 제약에 걸리면 같은 409로 바꾼다.
         val project = try {
-            projectRepository.saveAndFlush(ApiProject(userId, name, LocalDateTime.now(clock), request.serviceUrl))
+            projectRepository.saveAndFlush(ApiProject(userId, name, clock.nowForStorage(), request.serviceUrl))
         } catch (e: DataIntegrityViolationException) {
             if (e.violates(ApiProject.USER_ID_NAME_UNIQUE_CONSTRAINT)) throw XquareException(ErrorCode.PROJECT_NAME_DUPLICATED)
             throw e

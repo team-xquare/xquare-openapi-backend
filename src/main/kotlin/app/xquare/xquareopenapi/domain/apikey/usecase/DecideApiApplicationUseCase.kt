@@ -5,6 +5,7 @@ import app.xquare.xquareopenapi.domain.apikey.ApiProjectField
 import app.xquare.xquareopenapi.domain.apikey.ApiProjectFieldRepository
 import app.xquare.xquareopenapi.domain.apikey.ApiProjectRepository
 import app.xquare.xquareopenapi.domain.apikey.ApplicationStatus
+import app.xquare.xquareopenapi.domain.apikey.nowForStorage
 import app.xquare.xquareopenapi.domain.apikey.presentation.dto.ApiApplicationDetailResponse
 import app.xquare.xquareopenapi.global.error.ErrorCode
 import app.xquare.xquareopenapi.global.error.XquareException
@@ -54,7 +55,7 @@ class DecideApiApplicationUseCase(
             val field = fieldRepository.findByIdOrNull(applicationId)
                 ?: throw XquareException(ErrorCode.APPLICATION_NOT_FOUND)
             if (field.status != ApplicationStatus.PENDING) throw XquareException(ErrorCode.APPLICATION_ALREADY_DECIDED)
-            action(field, project, LocalDateTime.now(clock))
+            action(field, project, clock.nowForStorage())
             detailReader.read(field, project)
         }!!
     }
