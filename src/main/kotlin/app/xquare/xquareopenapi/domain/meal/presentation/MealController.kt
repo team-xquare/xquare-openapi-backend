@@ -55,7 +55,7 @@ class MealController(
     @ApiResponse(responseCode = "200", description = "기간 내 급식 목록")
     @ApiResponse(responseCode = "400", description = "INVALID_DATE_RANGE / INVALID_INPUT", content = [Content(schema = Schema(implementation = ErrorResponse::class))])
     @ApiResponse(responseCode = "500", description = "INTERNAL_SERVER_ERROR", content = [Content(schema = Schema(implementation = ErrorResponse::class))])
-    fun getMeals(@ParameterObject @ModelAttribute request: MealSearchRequest): MealListResponse =
+    fun getMeals(@ParameterObject @ModelAttribute @Valid request: MealSearchRequest): MealListResponse =
         getMealsUseCase.execute(request)
 
     @PostMapping(produces = [MediaType.APPLICATION_JSON_VALUE])

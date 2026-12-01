@@ -12,12 +12,17 @@ import app.xquare.xquareopenapi.domain.timetable.usecase.GetTimetableUseCase
 import app.xquare.xquareopenapi.global.error.ErrorCode
 import app.xquare.xquareopenapi.global.error.XquareException
 import org.junit.jupiter.api.Test
+import org.mockito.ArgumentMatchers.any
+import org.mockito.ArgumentMatchers.eq
+import org.mockito.Mockito.clearInvocations
 import org.mockito.Mockito.mock
+import org.mockito.Mockito.never
 import org.mockito.Mockito.times
 import org.mockito.Mockito.verify
 import org.mockito.Mockito.verifyNoInteractions
 import org.mockito.Mockito.`when`
 import java.time.Clock
+import java.time.DayOfWeek
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
@@ -141,23 +146,76 @@ class GetTimetableUseCaseTest {
     }
 
     @Test
-    fun `캐시가 1000개 쌓이면 비우고 새로 담는다`() {
-        val weeks = (0L until 1000L).map { monday.plusWeeks(it) }
-        weeks.forEach { `when`(client.fetch(1, 1, it, it.plusDays(6))).thenReturn(emptyList()) }
-        `when`(client.fetch(2, 1, monday, sunday)).thenReturn(emptyList())
+    fun `오늘 앞뒤 1년의 날짜는 받고 그 밖은 나이스를 부르지 않고 INVALID_INPUT`() {
+        // 시계는 2026-11-18(서울)이다. 경계는 2025-11-18과 2027-11-18이다.
+        val today = LocalDate.of(2026, 11, 18)
+        listOf(today.minusYears(1), today.plusYears(1)).forEach { date ->
+            useCase.execute(TimetableSearchRequest(1, 1, date))
+        }
+        verify(client, times(2)).fetch(eq(1), eq(1), anyDate(), anyDate())
 
-        // 999개까지는 그대로 남는다.
-        weeks.take(999).forEach { useCase.execute(TimetableSearchRequest(1, 1, it)) }
-        useCase.execute(TimetableSearchRequest(1, 1, weeks[0]))
-        verify(client, times(1)).fetch(1, 1, weeks[0], weeks[0].plusDays(6))
+        listOf(
+            today.minusYears(1).minusDays(1),
+            today.plusYears(1).plusDays(1),
+            LocalDate.of(1500, 1, 1),
+            LocalDate.of(10000, 1, 1),
+            LocalDate.MAX,
+            LocalDate.MIN,
+        ).forEach { date ->
+            val thrown = assertFailsWith<XquareException> { useCase.execute(TimetableSearchRequest(2, 2, date)) }
+            assertEquals(ErrorCode.INVALID_INPUT, thrown.errorCode)
+        }
+        verify(client, never()).fetch(eq(2), eq(2), anyDate(), anyDate())
+    }
 
-        // 1000번째를 담으면 1000개가 되고, 그다음 새 키를 담기 전에 비운다.
-        useCase.execute(TimetableSearchRequest(1, 1, weeks[999]))
-        useCase.execute(TimetableSearchRequest(1, 1, weeks[998]))
-        verify(client, times(1)).fetch(1, 1, weeks[998], weeks[998].plusDays(6))
-        useCase.execute(TimetableSearchRequest(2, 1, monday))
-        useCase.execute(TimetableSearchRequest(1, 1, weeks[0]))
-        verify(client, times(2)).fetch(1, 1, weeks[0], weeks[0].plusDays(6))
+    @Test
+    fun `서울 날짜가 바뀌면 범위도 서울 날짜 기준으로 바뀐다`() {
+        // UTC로는 2026-11-17 16:00이지만 서울은 11-18 01:00이다. 서울 기준 오늘의 1년 전은 2025-11-18이다.
+        clock.now = Instant.parse("2026-11-17T16:00:00Z")
+
+        useCase.execute(TimetableSearchRequest(1, 1, LocalDate.of(2025, 11, 18)))
+        assertFailsWith<XquareException> { useCase.execute(TimetableSearchRequest(1, 1, LocalDate.of(2025, 11, 17))) }
+    }
+
+    @Test
+    fun `날짜를 바꿔 반복해도 나이스 호출은 허용 범위의 주 수를 넘지 않는다`() {
+        val today = LocalDate.of(2026, 11, 18)
+        val dates = generateSequence(today.minusYears(1)) { it.plusDays(1) }.takeWhile { !it.isAfter(today.plusYears(1)) }.toList()
+
+        // 범위 안의 모든 날짜를 두 바퀴 돌려도 주 단위 키라 나이스는 주마다 한 번이다.
+        repeat(2) { dates.forEach { useCase.execute(TimetableSearchRequest(1, 1, it)) } }
+
+        val weeks = dates.map { it.with(DayOfWeek.MONDAY) }.toSet()
+        verify(client, times(weeks.size)).fetch(eq(1), eq(1), anyDate(), anyDate())
+    }
+
+    @Test
+    fun `캐시가 가득 차면 만료된 것만 지우고 아직 유효한 것은 남긴다`() {
+        // 범위가 시간에 따라 밀려 한 번에 담기는 키는 2,862개지만, 지난 범위의 키가 남아 있으면 4,096개를 넘을 수 있다.
+        fun weekly(from: LocalDate) =
+            generateSequence(from.minusYears(1)) { it.plusWeeks(1) }.takeWhile { !it.isAfter(from.plusYears(1)) }.toList()
+        fun fillAll(dates: List<LocalDate>) = dates.forEach { date ->
+            for (grade in 1..3) for (classNum in 1..9) useCase.execute(TimetableSearchRequest(grade, classNum, date))
+        }
+
+        val first = weekly(LocalDate.of(2026, 11, 18))
+        fillAll(first)
+
+        // 1년 뒤로 가면 이전 키는 모두 만료이고, 새 범위의 키를 채우다가 4,096개에 닿는다.
+        clock.now = Instant.parse("2027-11-19T03:00:00Z")
+        val second = weekly(LocalDate.of(2027, 11, 19))
+        fillAll(second)
+
+        // 새 범위에서 먼저 담은 키는 가득 찬 뒤에도 남아 있어 다시 가져오지 않는다.
+        clearInvocations(client)
+        useCase.execute(TimetableSearchRequest(1, 1, second.first()))
+        verifyNoInteractions(client)
+    }
+
+    // 날짜 인자 매처. any()는 null을 돌려줘 코틀린의 널 불가 인자에 못 넣으므로 매처만 등록하고 값은 따로 준다.
+    private fun anyDate(): LocalDate {
+        any<LocalDate>()
+        return LocalDate.MIN
     }
 
     private fun subject(response: TimetableResponse) = response.days.single().periods.single().subject

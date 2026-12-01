@@ -1,5 +1,6 @@
 package app.xquare.xquareopenapi.domain.student.presentation.dto
 
+import app.xquare.xquareopenapi.global.validation.DbDateRange
 import io.swagger.v3.oas.annotations.media.Schema
 import jakarta.validation.constraints.Email
 import jakarta.validation.constraints.NotBlank
@@ -19,7 +20,8 @@ data class StudentRequest(
     @field:Schema(description = "이름", example = "김준서")
     val name: String,
 
-    @field:Schema(description = "생일", example = "2009-07-28")
+    @field:DbDateRange
+    @field:Schema(description = "생일(1000-01-01~9999-12-31)", example = "2009-07-28")
     val birthDate: LocalDate,
 
     @field:Email

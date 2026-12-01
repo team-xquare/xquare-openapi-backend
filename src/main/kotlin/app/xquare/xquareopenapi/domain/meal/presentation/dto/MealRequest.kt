@@ -1,5 +1,6 @@
 package app.xquare.xquareopenapi.domain.meal.presentation.dto
 
+import app.xquare.xquareopenapi.global.validation.DbDateRange
 import io.swagger.v3.oas.annotations.media.Schema
 import jakarta.validation.constraints.NotBlank
 import jakarta.validation.constraints.Pattern
@@ -11,7 +12,8 @@ import java.time.LocalDate
 // 세 끼를 모두 빈 배열로 보내면 그 날짜를 '급식 없음'으로 표시한다(Meal.isNoMeal).
 @Schema(requiredProperties = ["date", "breakfast", "lunch", "dinner"])
 data class MealRequest(
-    @field:Schema(description = "급식 날짜", example = "2026-09-01")
+    @field:DbDateRange
+    @field:Schema(description = "급식 날짜(1000-01-01~9999-12-31)", example = "2026-09-01")
     val date: LocalDate,
 
     @field:Size(max = MAX_MENUS)

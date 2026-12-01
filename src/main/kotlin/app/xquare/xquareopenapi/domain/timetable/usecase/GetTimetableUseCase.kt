@@ -14,6 +14,7 @@ import java.time.DayOfWeek
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
+import java.time.Period
 import java.util.concurrent.ConcurrentHashMap
 
 // 시간표는 DB에 두지 않고 요청 때 나이스에서 가져와 10분 동안 메모리에 둔다.
@@ -29,12 +30,23 @@ class GetTimetableUseCase(
 
     // date가 속한 주(월~일)의 시간표를 준다. date를 생략하면 오늘(서울 시간)이다.
     fun execute(request: TimetableSearchRequest): TimetableResponse {
-        val monday = (request.date ?: LocalDate.now(clock)).with(DayOfWeek.MONDAY)
+        val today = LocalDate.now(clock)
+        // 키 없이 열린 경로라 날짜를 바꿔 가며 나이스를 부를 수 있다. 오늘 앞뒤 1년만 받아 서로 다른 캐시 키(= 나이스 호출)의 수를 묶는다.
+        // 범위 밖 값은 나이스 장애가 아니라 입력 오류이므로 나이스를 부르기 전에 400으로 끝낸다.
+        val date = request.date ?: today
+        if (date.isBefore(today.minus(ALLOWED_PERIOD)) || date.isAfter(today.plus(ALLOWED_PERIOD))) {
+            throw XquareException(ErrorCode.INVALID_INPUT)
+        }
+        val monday = date.with(DayOfWeek.MONDAY)
         val key = CacheKey(request.grade!!, request.classNum!!, monday)
         val now = clock.instant()
         val timetables = cache[key]?.takeIf { now.isBefore(it.expiresAt) }?.timetables ?: fetch(key).also {
-            // 날짜를 바꿔 가며 부르면 키가 계속 늘어나므로, 많이 쌓이면 통째로 비운다.
-            if (cache.size >= MAX_CACHE_SIZE) cache.clear()
+            // 시간이 지나 범위가 밀리면 지난 주 키가 남으므로, 많이 쌓이면 먼저 만료된 것만 지우고 그래도 가득 차면 비운다.
+            // 처음부터 비우면 아직 쓸 수 있는 다른 학급의 캐시까지 사라져 나이스 호출이 늘어난다.
+            if (cache.size >= MAX_CACHE_SIZE) {
+                cache.values.removeIf { !now.isBefore(it.expiresAt) }
+                if (cache.size >= MAX_CACHE_SIZE) cache.clear()
+            }
             cache[key] = CachedTimetable(it, now.plus(CACHE_TTL))
         }
         return TimetableResponse.of(key.grade, key.classNum, monday, monday.plusDays(6), timetables)
@@ -62,6 +74,9 @@ class GetTimetableUseCase(
     companion object {
         private val log = LoggerFactory.getLogger(GetTimetableUseCase::class.java)
         private val CACHE_TTL = Duration.ofMinutes(10)
-        private const val MAX_CACHE_SIZE = 1000
+        // 오늘 앞뒤로 받는 기간. 학년 3 x 반 9 x 주 106개 = 2,862개가 한 시점의 키 수 상한이다.
+        // 나이스 호출 수는 순차 호출일 때만 키 수로 묶인다. 같은 키의 동시 요청과 나이스 실패 때의 재호출은 묶이지 않는다(키별 합치기는 후속).
+        private val ALLOWED_PERIOD = Period.ofYears(1)
+        private const val MAX_CACHE_SIZE = 4096
     }
 }
