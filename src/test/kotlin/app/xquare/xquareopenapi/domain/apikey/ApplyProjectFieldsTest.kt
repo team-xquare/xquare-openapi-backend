@@ -447,19 +447,16 @@ class ApplyProjectFieldsTest @Autowired constructor(
     }
 
     @Test
-    fun `자습 감독은 제한 단계라 신청하면 승인 대기이고 승인 전에는 조회가 403이다`() {
+    fun `자습 감독은 교내 단계라 신청하면 바로 승인되고 키로 자습 감독 조회가 열린다`() {
         val project = projectRepository.saveProject(userId)
 
         val apiKey = apply(project.id!!, """["STUDY_SUPERVISOR"]""").andExpect {
             status { isCreated() }
-            jsonPath("$.fields[0].level") { value("RESTRICTED") }
-            jsonPath("$.fields[0].status") { value("PENDING") }
+            jsonPath("$.fields[0].level") { value("SCHOOL") }
+            jsonPath("$.fields[0].status") { value("APPROVED") }
         }.json()["apiKey"].asString()
 
-        mockMvc.get("/study-supervisors") { header("X-API-Key", apiKey) }.andExpect {
-            status { isForbidden() }
-            jsonPath("$.code") { value("API_KEY_FIELD_FORBIDDEN") }
-        }
+        mockMvc.get("/study-supervisors/day?date=2026-09-14") { header("X-API-Key", apiKey) }.andExpect { status { isOk() } }
     }
 
     @Test

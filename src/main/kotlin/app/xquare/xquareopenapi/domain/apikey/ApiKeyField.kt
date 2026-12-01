@@ -10,8 +10,8 @@ enum class ApiKeyField(val level: AccessLevel) {
     // 동아리는 교내 단계라 이메일 인증 후 신청하면 바로 승인한다.
     CLUB(AccessLevel.SCHOOL),
     SCHEDULE(AccessLevel.SCHOOL),
-    // 자습 감독은 제한 단계라 이메일 인증 후 관리자가 승인한다.
-    STUDY_SUPERVISOR(AccessLevel.RESTRICTED),
+    // 자습 감독은 교내 단계라 이메일 인증 후 바로 승인한다(12/1 결정).
+    STUDY_SUPERVISOR(AccessLevel.SCHOOL),
     MEAL(AccessLevel.PUBLIC),
     TIMETABLE(AccessLevel.PUBLIC),
     ;

@@ -134,18 +134,18 @@ class AdminApiApplicationTest @Autowired constructor(
         field(project.id!!, ApiKeyField.STUDENT, ApplicationStatus.PENDING, now)
         field(project.id!!, ApiKeyField.SCHEDULE, ApplicationStatus.APPROVED, now.plusMinutes(1), ApplicationType.ADDITIONAL)
         field(project.id!!, ApiKeyField.MEAL, ApplicationStatus.APPROVED, now.plusMinutes(2), ApplicationType.ADDITIONAL)
-        field(project.id!!, ApiKeyField.STUDY_SUPERVISOR, ApplicationStatus.PENDING, now.plusMinutes(3), ApplicationType.ADDITIONAL)
+        field(project.id!!, ApiKeyField.TEACHER, ApplicationStatus.PENDING, now.plusMinutes(3), ApplicationType.ADDITIONAL)
 
         fun fields(query: String) = mockMvc.get("/admin/api-applications?$query") { bearer(adminToken) }
             .andExpect { status { isOk() } }.andReturn().response.contentAsString
             .let { Regex("\"field\":\"(\\w+)\"").findAll(it).map { m -> m.groupValues[1] }.toList() }
 
         assertEquals(listOf("SCHEDULE"), fields("field=SCHEDULE"))
-        assertEquals(listOf("STUDY_SUPERVISOR", "STUDENT"), fields("level=RESTRICTED"))
+        assertEquals(listOf("TEACHER", "STUDENT"), fields("level=RESTRICTED"))
         assertEquals(listOf("MEAL"), fields("level=PUBLIC"))
         assertEquals(listOf("STUDENT"), fields("type=FIRST"))
-        assertEquals(listOf("STUDY_SUPERVISOR", "MEAL", "SCHEDULE"), fields("type=ADDITIONAL"))
-        assertEquals(listOf("STUDY_SUPERVISOR"), fields("type=ADDITIONAL&level=RESTRICTED&status=PENDING"))
+        assertEquals(listOf("TEACHER", "MEAL", "SCHEDULE"), fields("type=ADDITIONAL"))
+        assertEquals(listOf("TEACHER"), fields("type=ADDITIONAL&level=RESTRICTED&status=PENDING"))
         // 분야와 단계가 서로 맞지 않으면 고를 분야가 없어 빈 목록이다.
         assertEquals(emptyList(), fields("field=STUDENT&level=SCHOOL"))
         mockMvc.get("/admin/api-applications?field=STUDENT&level=SCHOOL&page=2&size=5") { bearer(adminToken) }.andExpect {
