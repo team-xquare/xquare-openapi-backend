@@ -124,13 +124,14 @@ class ScheduleListHttpTest @Autowired constructor(
     }
 
     @Test
-    fun `목록 GET과 HEAD는 상세 GET과 같이 SCHEDULE 분야가 승인된 API 키로만 연다`() {
+    fun `목록 GET과 HEAD는 상세 GET과 같이 SCHEDULE 분야가 승인된 API 키나 ADMIN 토큰으로만 연다`() {
         val id = save("2026-09-01", "일정")
         saveApiKey(projectRepository, fieldRepository, 2L, OTHER_KEY, ApiKeyField.STUDENT)
         val listPath = "/schedules?$MONTH"
         for (path in listOf(listPath, "/schedules/$id")) {
             assertError(get(path), 401, "INVALID_API_KEY", path)
-            assertError(get(path, jwtProvider.generateAccessToken(2L, Role.ADMIN)), 401, "INVALID_API_KEY", path)
+            assertError(get(path, jwtProvider.generateAccessToken(2L, Role.USER)), 401, "INVALID_API_KEY", path)
+            assertEquals(200, get(path, jwtProvider.generateAccessToken(2L, Role.ADMIN)).statusCode(), path)
             assertError(get(path, apiKey = "xq_unknown"), 401, "INVALID_API_KEY", path)
             assertError(get(path, apiKey = OTHER_KEY), 403, "API_KEY_FIELD_FORBIDDEN", path)
             assertEquals(200, get(path, apiKey = SCHEDULE_KEY).statusCode(), path)

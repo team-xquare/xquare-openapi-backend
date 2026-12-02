@@ -718,13 +718,13 @@ class StudySupervisorTest @Autowired constructor(
     }
 
     @Test
-    fun `조회는 API 키로만 하고 키가 없으면 액세스 토큰이 있어도 INVALID_API_KEY`() {
+    fun `조회는 API 키나 ADMIN 토큰으로만 하고 키 없이 USER 토큰만 있으면 INVALID_API_KEY`() {
         listOf("/study-supervisors?startDate=2026-09-14&finishDate=2026-09-14", "/study-supervisors/day?date=2026-09-14").forEach { uri ->
             mockMvc.get(uri).andExpect {
                 status { isUnauthorized() }
                 jsonPath("$.code") { value("INVALID_API_KEY") }
             }
-            mockMvc.get(uri) { bearer(adminToken) }.andExpect {
+            mockMvc.get(uri) { bearer(userToken) }.andExpect {
                 status { isUnauthorized() }
                 jsonPath("$.code") { value("INVALID_API_KEY") }
             }
