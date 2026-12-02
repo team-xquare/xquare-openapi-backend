@@ -93,9 +93,9 @@ class ClubTest @Autowired constructor(
 
     @Test
     fun `등록하면 저장하고 Location 헤더로 상세조회 URI를 준다`() {
-        val manager = student(2315, "김준서")
-        val member = student(2101, "박성준")
-        val teacher = teacher("이진경")
+        val manager = student(2345, "홍길동")
+        val member = student(2101, "박철수")
+        val teacher = teacher("김선생")
 
         val location = mockMvc.post("/clubs") {
             bearer(adminToken)
@@ -121,7 +121,7 @@ class ClubTest @Autowired constructor(
 
     @Test
     fun `담당 선생님은 빼거나 null로 보내도 등록된다`() {
-        val first = student(2315)
+        val first = student(2345)
         val second = student(2316)
 
         mockMvc.post("/clubs") {
@@ -140,7 +140,7 @@ class ClubTest @Autowired constructor(
 
     @Test
     fun `member에 같은 학생을 여러 번 넣으면 한 번으로 친다`() {
-        val manager = student(2315)
+        val manager = student(2345)
         val member = student(2316)
 
         mockMvc.post("/clubs") {
@@ -166,7 +166,7 @@ class ClubTest @Autowired constructor(
 
     @Test
     fun `팀장이 구성원에 없으면 MANAGER_NOT_IN_MEMBER`() {
-        val manager = student(2315)
+        val manager = student(2345)
         val member = student(2316)
 
         listOf(listOf(member.id!!), emptyList()).forEach { members ->
@@ -184,7 +184,7 @@ class ClubTest @Autowired constructor(
 
     @Test
     fun `없는 학생이나 교직원을 넣으면 STUDENT_NOT_FOUND, TEACHER_NOT_FOUND`() {
-        val manager = student(2315)
+        val manager = student(2345)
 
         mockMvc.post("/clubs") {
             bearer(adminToken)
@@ -227,7 +227,7 @@ class ClubTest @Autowired constructor(
             json(body(room = "ROOM_3_1", manager = manager.id!!, member = listOf(manager.id!!), teacher = otherTeacherId))
         }.andExpectTeacherInClub()
         assertEquals(1, clubRepository.count())
-        expectMemberNames(other.id!!, "박성준", "김준서")
+        expectMemberNames(other.id!!, "박철수", "홍길동")
         verify(spiedClubRepository, never()).saveAndFlush(any())
     }
 
@@ -255,7 +255,7 @@ class ClubTest @Autowired constructor(
     @Test
     fun `교직원을 읽은 뒤 그 교직원이 지워져 외래 키에 걸려도 TEACHER_NOT_FOUND`() {
         val club = club(name = "가", room = ClubRoom.ROOM_2_2, studentNumbers = listOf(1101))
-        val forCreate = teacher("이진경")
+        val forCreate = teacher("김선생")
         val forUpdate = teacher("김선생")
         val manager = student(3101)
         deleteTeacherRightAfterRead(forCreate, forUpdate)
@@ -274,7 +274,7 @@ class ClubTest @Autowired constructor(
 
     @Test
     fun `팀장 외래 키에 걸리면 STUDENT_NOT_FOUND`() {
-        val manager = student(2315)
+        val manager = student(2345)
         val violation = DataIntegrityViolationException(
             "fk",
             ConstraintViolationException("fk", SQLException(), "FK_CLUBS_MANAGER: PUBLIC.CLUBS FOREIGN KEY(MANAGER_ID)"),
@@ -289,7 +289,7 @@ class ClubTest @Autowired constructor(
 
     @Test
     fun `등록 중 알 수 없는 무결성 위반은 500 INTERNAL_SERVER_ERROR`() {
-        val manager = student(2315)
+        val manager = student(2345)
         val violation = DataIntegrityViolationException("다른 제약 위반")
         doThrow(violation).`when`(spiedClubRepository).saveAndFlush(any())
 
@@ -304,7 +304,7 @@ class ClubTest @Autowired constructor(
 
     @Test
     fun `형식에 맞지 않는 입력은 INVALID_INPUT`() {
-        val manager = student(2315)
+        val manager = student(2345)
         val id = manager.id!!
         listOf(
             body(name = " ", manager = id, member = listOf(id)) to "name",
@@ -346,13 +346,13 @@ class ClubTest @Autowired constructor(
             jsonPath("$.logo") { value("logo.png") }
             jsonPath("$.room") { value("ROOM_2_1") }
             jsonPath("$.manager.id") { value(club.manager!!.id!!) }
-            jsonPath("$.manager.studentNumber") { value(2315) }
-            jsonPath("$.manager.name") { value("김준서") }
-            jsonPath("$.member[*].studentNumber") { value(contains(2101, 2315)) }
-            jsonPath("$.member[*].name") { value(contains("박성준", "김준서")) }
+            jsonPath("$.manager.studentNumber") { value(2345) }
+            jsonPath("$.manager.name") { value("홍길동") }
+            jsonPath("$.member[*].studentNumber") { value(contains(2101, 2345)) }
+            jsonPath("$.member[*].name") { value(contains("박철수", "홍길동")) }
             jsonPath("$.member[1].id") { value(club.manager!!.id!!) }
             jsonPath("$.teacher.id") { value(teacher.id!!) }
-            jsonPath("$.teacher.name") { value("이진경") }
+            jsonPath("$.teacher.name") { value("김선생") }
         }
     }
 
@@ -446,14 +446,14 @@ class ClubTest @Autowired constructor(
 
     @Test
     fun `구성원 이름은 일부만 같아도 찾고 여러 명을 주면 모두 있는 동아리만 준다`() {
-        club(name = "가", room = ClubRoom.ROOM_2_1, studentNumbers = listOf(1101, 1102), names = listOf("박성준", "김민수"))
-        club(name = "나", room = ClubRoom.ROOM_2_2, studentNumbers = listOf(1103, 1104), names = listOf("이성준", "최지훈"))
+        club(name = "가", room = ClubRoom.ROOM_2_1, studentNumbers = listOf(1101, 1102), names = listOf("박철수", "김민수"))
+        club(name = "나", room = ClubRoom.ROOM_2_2, studentNumbers = listOf(1103, 1104), names = listOf("이철수", "최지훈"))
         club(name = "다", room = ClubRoom.ROOM_2_3, studentNumbers = listOf(1105), names = listOf("정민수"))
 
-        expectClubNames("member=성준", "가", "나")
+        expectClubNames("member=철수", "가", "나")
         expectClubNames("member=민수", "가", "다")
-        expectClubNames("member=성준&member=민수", "가")
-        expectClubNames("member=박성준&member=최지훈")
+        expectClubNames("member=철수&member=민수", "가")
+        expectClubNames("member=박철수&member=최지훈")
         expectClubNames("member=없는이름")
     }
 
@@ -473,24 +473,24 @@ class ClubTest @Autowired constructor(
 
     @Test
     fun `교실과 담당 선생님 이름으로 찾는다`() {
-        club(name = "가", room = ClubRoom.ROOM_2_1, studentNumbers = listOf(1101), teacherName = "이진경")
+        club(name = "가", room = ClubRoom.ROOM_2_1, studentNumbers = listOf(1101), teacherName = "김선생")
         club(name = "나", room = ClubRoom.ROOM_2_2, studentNumbers = listOf(1102), teacherName = "김진경")
         club(name = "다", room = ClubRoom.ROOM_2_3, studentNumbers = listOf(1103))
 
         expectClubNames("room=ROOM_2_2", "나")
         expectClubNames("room=ROOM_5_9")
         // 교직원 검색처럼 선생님 이름은 정확히 일치하는 것만 찾는다.
-        expectClubNames("teacher=이진경", "가")
+        expectClubNames("teacher=김선생", "가")
         expectClubNames("teacher=진경")
     }
 
     @Test
     fun `조건을 여러 개 주면 모두 만족하는 동아리만 준다`() {
-        club(name = "DMS", room = ClubRoom.ROOM_2_1, studentNumbers = listOf(1101), names = listOf("박성준"), teacherName = "이진경")
-        club(name = "DMS2", room = ClubRoom.ROOM_2_2, studentNumbers = listOf(1102), names = listOf("박성준"), teacherName = "김진경")
-        club(name = "XQUARE", room = ClubRoom.ROOM_2_3, studentNumbers = listOf(1103), names = listOf("박성준"))
+        club(name = "DMS", room = ClubRoom.ROOM_2_1, studentNumbers = listOf(1101), names = listOf("박철수"), teacherName = "김선생")
+        club(name = "DMS2", room = ClubRoom.ROOM_2_2, studentNumbers = listOf(1102), names = listOf("박철수"), teacherName = "김진경")
+        club(name = "XQUARE", room = ClubRoom.ROOM_2_3, studentNumbers = listOf(1103), names = listOf("박철수"))
 
-        expectClubNames("name=DMS&member=성준&room=ROOM_2_1&teacher=이진경", "DMS")
+        expectClubNames("name=DMS&member=철수&room=ROOM_2_1&teacher=김선생", "DMS")
         expectClubNames("name=DMS&room=ROOM_2_3")
     }
 
@@ -534,7 +534,7 @@ class ClubTest @Autowired constructor(
         val club = club(room = ClubRoom.ROOM_2_1)
         val (kept, removed) = studentRepository.findAllByClubIdIn(listOf(club.id!!)).sortedByDescending { it.studentNumber }
         val added = student(3101, "최지훈")
-        val teacher = teacher("이진경")
+        val teacher = teacher("김선생")
 
         mockMvc.patch("/clubs/${club.id}") {
             bearer(adminToken)
@@ -609,7 +609,7 @@ class ClubTest @Autowired constructor(
     @Test
     fun `다른 동아리의 교실, 구성원, 담당 선생님으로 바꾸면 에러를 주고 바꾸지 않는다`() {
         val club = club(name = "가", room = ClubRoom.ROOM_2_1, studentNumbers = listOf(1101))
-        val other = club(name = "나", room = ClubRoom.ROOM_2_2, studentNumbers = listOf(1102), teacherName = "이진경")
+        val other = club(name = "나", room = ClubRoom.ROOM_2_2, studentNumbers = listOf(1102), teacherName = "김선생")
         val managerId = club.manager!!.id!!
         val otherTeacherId = teacherRepository.findAll().single().id!!
 
@@ -640,7 +640,7 @@ class ClubTest @Autowired constructor(
     @Test
     fun `동시 수정으로 중복 검사를 통과해도 교실이나 교직원이 겹치면 같은 에러를 준다`() {
         val club = club(name = "가", room = ClubRoom.ROOM_2_1, studentNumbers = listOf(1101))
-        club(name = "나", room = ClubRoom.ROOM_2_2, studentNumbers = listOf(1102), teacherName = "이진경")
+        club(name = "나", room = ClubRoom.ROOM_2_2, studentNumbers = listOf(1102), teacherName = "김선생")
         val managerId = club.manager!!.id!!
         val otherTeacherId = teacherRepository.findAll().single().id!!
         doReturn(false).`when`(spiedClubRepository).existsByRoomExcept(any(ClubRoom::class.java) ?: ClubRoom.ROOM_1_1, any())
@@ -711,7 +711,7 @@ class ClubTest @Autowired constructor(
             status { isBadRequest() }
             jsonPath("$.code") { value("MANAGER_NOT_IN_MEMBER") }
         }
-        expectMemberNames(club.id!!, "박성준", "김준서")
+        expectMemberNames(club.id!!, "박철수", "홍길동")
     }
 
     @Test
@@ -785,7 +785,7 @@ class ClubTest @Autowired constructor(
         mockMvc.get("/students") {
             apiKey()
         }.andExpect {
-            jsonPath("$.content[*].studentNumber") { value(contains(2101, 2315, 3101)) }
+            jsonPath("$.content[*].studentNumber") { value(contains(2101, 2345, 3101)) }
             jsonPath("$.content[0].club.name") { value("DMS") }
             jsonPath("$.content[1].club.id") { value(club.id!!) }
             jsonPath("$.content[2].club") { value(null as Any?) }
@@ -816,7 +816,7 @@ class ClubTest @Autowired constructor(
 
         mockMvc.patch("/students/$managerId") {
             bearer(adminToken)
-            json("""{"studentNumber":2399,"name":"바뀐이름","birthDate":"2009-07-28","email":"a@dsm.hs.kr"}""")
+            json("""{"studentNumber":2399,"name":"바뀐이름","birthDate":"2000-01-01","email":"a@dsm.hs.kr"}""")
         }.andExpect { status { isOk() } }
 
         expectStudentClub(managerId, club.id!!)
@@ -831,7 +831,7 @@ class ClubTest @Autowired constructor(
             bearer(adminToken)
         }.andExpect { status { isOk() } }
 
-        expectMemberNames(club.id!!, "김준서")
+        expectMemberNames(club.id!!, "홍길동")
     }
 
     @Test
@@ -847,7 +847,7 @@ class ClubTest @Autowired constructor(
         }.andExpect {
             status { isOk() }
             jsonPath("$.manager") { value(null as Any?) }
-            jsonPath("$.member[*].name") { value(contains("박성준")) }
+            jsonPath("$.member[*].name") { value(contains("박철수")) }
         }
     }
 
@@ -943,14 +943,14 @@ class ClubTest @Autowired constructor(
         }
     }
 
-    // 첫 번째 학번이 팀장이다. 기본값은 팀장 2315 김준서, 구성원 2101 박성준.
+    // 첫 번째 학번이 팀장이다. 기본값은 팀장 2345 홍길동, 구성원 2101 박철수.
     private fun club(
         name: String = "DMS",
         room: ClubRoom = ClubRoom.ROOM_2_1,
-        studentNumbers: List<Int> = listOf(2315, 2101),
-        names: List<String> = listOf("김준서", "박성준"),
+        studentNumbers: List<Int> = listOf(2345, 2101),
+        names: List<String> = listOf("홍길동", "박철수"),
         withTeacher: Boolean = false,
-        teacherName: String? = if (withTeacher) "이진경" else null,
+        teacherName: String? = if (withTeacher) "김선생" else null,
     ): Club {
         val students = studentNumbers.mapIndexed { i, number -> student(number, names.getOrElse(i) { "학생$number" }) }
         val teacher = teacherName?.let { teacher(it) }
@@ -961,7 +961,7 @@ class ClubTest @Autowired constructor(
     }
 
     private fun student(studentNumber: Int, name: String = "학생$studentNumber") =
-        studentRepository.save(Student(studentNumber, name, LocalDate.of(2009, 7, 28), "s$studentNumber@dsm.hs.kr"))
+        studentRepository.save(Student(studentNumber, name, LocalDate.of(2000, 1, 1), "s$studentNumber@dsm.hs.kr"))
 
     private fun teacher(name: String) =
         teacherRepository.save(Teacher(name, null, null, TeacherSubject.MATH, "3층 교무실", false, TeacherPosition.MEISTER))

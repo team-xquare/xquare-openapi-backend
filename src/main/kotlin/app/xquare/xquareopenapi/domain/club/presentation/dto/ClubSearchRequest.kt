@@ -19,7 +19,7 @@ data class ClubSearchRequest(
     @field:Parameter(description = "동아리가 사용하는 교실")
     val room: ClubRoom? = null,
 
-    @field:Parameter(description = "담당 선생님 이름(정확 일치)", example = "이진경")
+    @field:Parameter(description = "담당 선생님 이름(정확 일치)", example = "홍길동")
     val teacher: String? = null,
 
     // page × size(최대 100)가 int를 넘으면 Spring Data가 offset을 만들지 못하고 500을 낸다.

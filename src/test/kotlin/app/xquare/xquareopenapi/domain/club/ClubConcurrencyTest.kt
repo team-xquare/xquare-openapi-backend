@@ -59,7 +59,7 @@ class ClubConcurrencyTest @Autowired constructor(
     // 같은 학생이 두 동아리에 들어가는 것은 DB 제약 없이 학생 행 잠금으로만 막는다. 잠금을 빼면 동아리가 여러 개 생긴다.
     @RepeatedTest(3)
     fun `같은 학생을 동시에 여러 동아리에 넣으면 하나만 등록되고 나머지는 STUDENT_ALREADY_IN_CLUB`() {
-        val studentId = student(2315).id!!
+        val studentId = student(2345).id!!
         val rooms = listOf(ClubRoom.ROOM_2_1, ClubRoom.ROOM_2_2, ClubRoom.ROOM_2_3, ClubRoom.ROOM_2_4)
         val barrier = CyclicBarrier(rooms.size)
         val executor = Executors.newFixedThreadPool(rooms.size)
@@ -120,8 +120,8 @@ class ClubConcurrencyTest @Autowired constructor(
     // 교직원을 잠그지 않고 읽던 때는, 읽은 뒤 교직원 삭제가 먼저 커밋되면 동아리 저장이 외래 키에 걸려 형식 없는 500이 났다(#26 리뷰).
     @RepeatedTest(3)
     fun `동아리 등록이 담당 교직원을 읽은 뒤 그 교직원을 지우면 삭제가 등록 커밋을 기다렸다가 지운다`() {
-        val manager = student(2315)
-        val teacher = teacherRepository.save(Teacher("이진경", null, null, TeacherSubject.MATH, "3층 교무실", false, TeacherPosition.MEISTER))
+        val manager = student(2345)
+        val teacher = teacherRepository.save(Teacher("김선생", null, null, TeacherSubject.MATH, "3층 교무실", false, TeacherPosition.MEISTER))
         val teacherLocked = CountDownLatch(1)
         val executor = Executors.newSingleThreadExecutor()
         doAnswer { invocation ->
@@ -161,5 +161,5 @@ class ClubConcurrencyTest @Autowired constructor(
         jdbcTemplate.queryForObject("select count(*) from information_schema.sessions where blocker_id is not null", Int::class.java)!!
 
     private fun student(studentNumber: Int) =
-        studentRepository.save(Student(studentNumber, "학생$studentNumber", LocalDate.of(2009, 7, 28), "s$studentNumber@dsm.hs.kr"))
+        studentRepository.save(Student(studentNumber, "학생$studentNumber", LocalDate.of(2000, 1, 1), "s$studentNumber@dsm.hs.kr"))
 }

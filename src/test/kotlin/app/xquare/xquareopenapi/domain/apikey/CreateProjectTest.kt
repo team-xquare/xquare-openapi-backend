@@ -48,7 +48,7 @@ class CreateProjectTest @Autowired constructor(
 
     @BeforeEach
     fun setUp() {
-        userId = userRepository.saveUser("junseo").id!!
+        userId = userRepository.saveUser("example").id!!
         userToken = jwtProvider.generateAccessToken(userId, Role.USER)
     }
 

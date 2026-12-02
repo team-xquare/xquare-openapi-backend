@@ -22,10 +22,10 @@ class UserUniqueConstraintMySqlTest @Autowired constructor(
 
     @Test
     fun `아이디가 겹치면 USERNAME 제약으로 구분한다`() {
-        userRepository.saveAndFlush(user(username = "Jun227", email = "a@dsm.hs.kr"))
+        userRepository.saveAndFlush(user(username = "user1234", email = "a@dsm.hs.kr"))
 
         val e = assertFailsWith<DataIntegrityViolationException> {
-            userRepository.saveAndFlush(user(username = "Jun227", email = "b@dsm.hs.kr"))
+            userRepository.saveAndFlush(user(username = "user1234", email = "b@dsm.hs.kr"))
         }
 
         assertEquals(UserUniqueConstraint.USERNAME, UserUniqueConstraint.violatedBy(e))
@@ -42,7 +42,7 @@ class UserUniqueConstraintMySqlTest @Autowired constructor(
         assertEquals(UserUniqueConstraint.EMAIL, UserUniqueConstraint.violatedBy(e))
     }
 
-    private fun user(username: String, email: String) = User(username, "encoded", 2315, "장윤호", email)
+    private fun user(username: String, email: String) = User(username, "encoded", 2345, "김철수", email)
 
     companion object {
         @Container

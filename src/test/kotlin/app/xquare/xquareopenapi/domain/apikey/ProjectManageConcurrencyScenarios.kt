@@ -46,7 +46,7 @@ abstract class ProjectManageConcurrencyScenarios {
 
     @BeforeEach
     fun setUp() {
-        userId = userRepository.saveUser("junseo").id!!
+        userId = userRepository.saveUser("example").id!!
     }
 
     @AfterEach
@@ -115,7 +115,7 @@ abstract class ProjectManageConcurrencyScenarios {
         val executor = Executors.newFixedThreadPool(actions.size)
         val results = actions.mapIndexed { index, action ->
             val token = "token-$index"
-            emailVerifiedTokens.tokens[token] = "junseo@dsm.hs.kr"
+            emailVerifiedTokens.tokens[token] = "example@dsm.hs.kr"
             executor.submit<ErrorCode?> {
                 barrier.await()
                 try {

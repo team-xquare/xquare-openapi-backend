@@ -4,7 +4,7 @@
 
 | | 스테이징 | 운영 |
 |---|---|---|
-| 서버 | LXC `XQUARE-openapi-server-stag` (10.0.1.20) | LXC `XQUARE-openapi-server` (10.0.1.19) |
+| 서버(실제 이름·주소는 공개 저장소에 적지 않고 비공개 문서에서 관리) | LXC `<스테이징 서버 이름>` (`<스테이징 내부 IP>`) | LXC `<운영 서버 이름>` (`<운영 내부 IP>`) |
 | 워크플로 | `.github/workflows/deploy-stag.yml` | `.github/workflows/deploy-prod.yml` |
 | 트리거 | `develop` push, 수동 실행 | `main` push, 수동 실행(`main`을 골랐을 때만 돈다) |
 | runner (이름 / 라벨) | `xquare-openapi-stag` / `stag` | `xquare-openapi-prod` / `prod` |

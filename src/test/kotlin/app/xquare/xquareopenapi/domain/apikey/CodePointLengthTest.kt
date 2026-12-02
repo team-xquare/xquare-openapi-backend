@@ -82,5 +82,56 @@ class CodePointLengthTest {
         assertEquals(emptySet(), violations(CreateProjectRequest("\u00A0가\u00A0")))
     }
 
+    @Test
+    fun `변형 선택자와 결합 자소 결합 방지 같은 Default_Ignorable 문자만 있는 값은 거절하고 보이는 글자와 함께 오면 통과한다`() {
+        val purpose = { text: String -> ApplyProjectFieldsRequest.FieldApplication(ApiKeyField.MEAL, text) }
+        // 변형 선택자(U+FE00, U+FE0F, U+E0100, U+E01EF), U+034F, 크메르 U+17B4·17B5, 몽골어 U+180B·U+180F, 배정되지 않은 U+2065·U+FFF0·U+E0FFF.
+        val ignorable = listOf(
+            "\uFE00", "\uFE0F", "\uDB40\uDD00", "\uDB40\uDDEF", "\u034F", "\u17B4", "\u17B5", "\u180B", "\u180F",
+            "\u2065", "\uFFF0", "\uDB43\uDFFF", "\uFE0F\uFE0F", "\u034F\u200B\uFE0F \u17B4",
+        )
+        ignorable.forEach {
+            val label = "U+%04X".format(it.codePointAt(0))
+            assertEquals(setOf("name"), violations(CreateProjectRequest(it)), "name $label")
+            assertEquals(setOf("purpose"), violations(purpose(it)), "purpose $label")
+            assertEquals(setOf("reason"), violations(ApiApplicationRejectRequest(it)), "reason $label")
+        }
+        // 이모지 뒤 변형 선택자(❤️ U+2764 U+FE0F), 키캡(1️⃣), 보이는 글자 사이의 U+034F는 보이는 글자가 있으므로 통과한다.
+        listOf("\u2764\uFE0F", "1\uFE0F\u20E3", "\uFE0F가", "가\u034F나", "\u17B4a").forEach {
+            assertEquals(emptySet(), violations(CreateProjectRequest(it)), "name %s".format(it))
+            assertEquals(emptySet(), violations(purpose(it)), "purpose %s".format(it))
+            assertEquals(emptySet(), violations(ApiApplicationRejectRequest(it)), "reason %s".format(it))
+        }
+    }
+
+    @Test
+    fun `보이는 글자가 없는 서식 문자와 채움 문자만 있는 이름·사용 목적·반려 사유는 거절한다`() {
+        // 한글 채움(U+115F, U+1160, U+3164, U+FFA0), 점자 빈칸(U+2800), 서식 문자(폭 없는 문자, 방향 표시, 소프트 하이픈, 태그 문자).
+        val invisible = listOf(
+            "\u3164", "\u115F", "\u1160", "\uFFA0", "\u2800", "\u200B", "\u200D", "\u2060", "\uFEFF", "\u00AD", "\u061C",
+            "\u3164\u3164", "\u115F\u1160\u3164\uFFA0\u2800", " \u3164\u200B\u00A0", "\uDB40\uDC20",
+        )
+        invisible.forEach {
+            val label = "U+%04X".format(it.codePointAt(0))
+            assertEquals(setOf("name"), violations(CreateProjectRequest(it)), "name $label")
+            assertEquals(setOf("purpose"), violations(ApplyProjectFieldsRequest.FieldApplication(ApiKeyField.MEAL, it)), "purpose $label")
+            assertEquals(setOf("reason"), violations(ApiApplicationRejectRequest(it)), "reason $label")
+        }
+    }
+
+    @Test
+    fun `보이는 글자가 하나라도 있으면 채움 문자가 섞여 있어도 통과하고 경계 바로 옆 문자는 빈 글자가 아니다`() {
+        val purpose = { text: String -> ApplyProjectFieldsRequest.FieldApplication(ApiKeyField.MEAL, text) }
+
+        assertEquals(emptySet(), violations(purpose("\u3164가\u2800")))
+        assertEquals(emptySet(), violations(ApiApplicationRejectRequest("\u200B사유\u200B")))
+        // 채움 문자와 이웃한 U+3163(ㅣ), U+3165(ㅥ), U+115E, U+1161(ᅡ), U+FF9F, U+FFA1(ᄀ 반각), U+27FF, U+2801(점자 점 1)은 보이는 글자다.
+        listOf("\u3163", "\u3165", "\u115E", "\u1161", "\uFF9F", "\uFFA1", "\u27FF", "\u2801").forEach {
+            assertTrue(violations(purpose(it)).isEmpty(), "U+%04X".format(it.codePointAt(0)))
+        }
+        // 이모지 결합 문자열은 결합 문자가 있어도 이모지가 보이므로 통과한다.
+        assertEquals(emptySet(), violations(purpose("\uD83D\uDC68\u200D\uD83D\uDC69")))
+    }
+
     private fun violations(target: Any): Set<String> = validator.validate(target).map { it.propertyPath.toString() }.toSet()
 }

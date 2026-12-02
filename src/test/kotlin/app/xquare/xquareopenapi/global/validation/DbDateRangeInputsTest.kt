@@ -82,8 +82,8 @@ class DbDateRangeInputsTest @Autowired constructor(
     @Test
     fun `학생 등록, 수정 생일은 범위 밖이면 400이고 경계는 받는다`() {
         OUT_OF_RANGE.forEach { date ->
-            mockMvc.post("/students") { admin(); json(student(2315, date)) }.expectDateError("birthDate")
-            mockMvc.patch("/students/999999") { admin(); json(student(2315, date)) }.expectDateError("birthDate")
+            mockMvc.post("/students") { admin(); json(student(2345, date)) }.expectDateError("birthDate")
+            mockMvc.patch("/students/999999") { admin(); json(student(2345, date)) }.expectDateError("birthDate")
         }
         assertEquals(0, studentRepository.count())
         IN_RANGE.forEachIndexed { index, date ->
@@ -112,7 +112,7 @@ class DbDateRangeInputsTest @Autowired constructor(
     private fun schedule(date: String) = """{"date":"$date","title":"행사"}"""
 
     private fun student(number: Int, birthDate: String) =
-        """{"studentNumber":$number,"name":"김준서","birthDate":"$birthDate","email":"s$number@dsm.hs.kr"}"""
+        """{"studentNumber":$number,"name":"홍길동","birthDate":"$birthDate","email":"s$number@dsm.hs.kr"}"""
 
     companion object {
         // JSON 본문은 확장 연도를 +를 붙여 그대로 받는다. 쿼리는 param()으로 넣어 +가 공백이 되지 않게 한다.

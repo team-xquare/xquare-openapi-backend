@@ -45,7 +45,7 @@ class ReissueProjectApiKeyTest @Autowired constructor(
 
     @BeforeEach
     fun setUp() {
-        userId = userRepository.saveUser("junseo").id!!
+        userId = userRepository.saveUser("example").id!!
         userToken = jwtProvider.generateAccessToken(userId, Role.USER)
         emailVerifiedTokens.tokens[TOKEN] = EMAIL
     }
@@ -172,7 +172,7 @@ class ReissueProjectApiKeyTest @Autowired constructor(
     private fun ResultActionsDsl.json() = jsonMapper.readTree(andReturn().response.contentAsString)
 
     companion object {
-        private const val EMAIL = "junseo@dsm.hs.kr"
+        private const val EMAIL = "example@dsm.hs.kr"
         private const val TOKEN = "verified-token"
         private const val OLD_KEY = "xq_old-key"
         private val SEOUL = ZoneId.of("Asia/Seoul")

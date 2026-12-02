@@ -42,7 +42,7 @@ class ApiKeyExpiryTest @Autowired constructor(
 
     @BeforeEach
     fun setUp() {
-        userId = userRepository.saveUser("junseo").id!!
+        userId = userRepository.saveUser("example").id!!
         userToken = jwtProvider.generateAccessToken(userId, Role.USER)
         clock.set(ISSUED)
     }
@@ -199,7 +199,7 @@ class ApiKeyExpiryTest @Autowired constructor(
     private fun ResultActionsDsl.json() = jsonMapper.readTree(andReturn().response.contentAsString)
 
     companion object {
-        private const val EMAIL = "junseo@dsm.hs.kr"
+        private const val EMAIL = "example@dsm.hs.kr"
         private const val KEY = "xq_expiry-key"
         private val ISSUED = LocalDateTime.of(2026, 11, 24, 10, 0)
     }

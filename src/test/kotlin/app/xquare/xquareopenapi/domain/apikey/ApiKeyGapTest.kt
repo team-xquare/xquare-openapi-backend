@@ -40,7 +40,7 @@ class ApiKeyGapTest @Autowired constructor(
     @BeforeEach
     fun setUp() {
         clock.set(NOW)
-        userId = userRepository.saveUser("junseo").id!!
+        userId = userRepository.saveUser("example").id!!
         userToken = jwtProvider.generateAccessToken(userId, Role.USER)
     }
 
@@ -150,7 +150,7 @@ class ApiKeyGapTest @Autowired constructor(
         private const val DELETED_PROJECT_ID = 999_999L
         private const val KEY = "xq_gap-test-key"
         private const val TOKEN = "verified-token"
-        private const val EMAIL = "junseo@dsm.hs.kr"
+        private const val EMAIL = "example@dsm.hs.kr"
         private val NOW = LocalDateTime.of(2026, 11, 24, 9, 0)
     }
 }

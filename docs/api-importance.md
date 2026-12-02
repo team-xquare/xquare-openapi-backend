@@ -3,7 +3,7 @@
 **팀 검토용 초안입니다. 등급은 확정이 아니며 검토 후 바뀔 수 있습니다.**
 
 - 결론: 핵심도 상은 인증 5개, 프로젝트·키 4개, 급식·시간표·일정 조회 5개로 모두 14개입니다. QA·모니터링은 이 14개와 API 키 인증 필터부터 봅니다.
-- 기준 commit: `develop` `96c59f3`. 컨트롤러 매핑, `SecurityConfig`, 응답 DTO로 확인한 54개 API입니다. Swagger·프리플라이트·HEAD 자동 응답은 뺐습니다.
+- 기준 commit: `develop` `96c59f3`(이후 `POST /projects`가 이름만 받도록 바뀌는 등 일부는 12/1 `cded88a` 기준으로 고쳤습니다). 컨트롤러 매핑, `SecurityConfig`, 응답 DTO로 확인한 54개 API입니다. Swagger·프리플라이트·HEAD 자동 응답은 뺐습니다.
 - 접근 단계와 필드는 [api-data-access-matrix.md](api-data-access-matrix.md), [api-key-project-spec.md](api-key-project-spec.md), [openapi.yaml](openapi.yaml)을 따릅니다.
 
 ## 기준
@@ -54,9 +54,9 @@ API 키 인증 자체(`ApiKeyAuthenticationFilter`, `X-API-Key` 검사·만료·
 
 | API | 핵심도 | 민감도 | 접근 | 이유 |
 |---|---|---|---|---|
-| `POST /projects` | 상 | 보통 | JWT | 키를 받는 첫 단계. 교내 분야가 있으면 키 원문 응답 |
-| `POST /projects/{projectId}/fields` | 상 | 보통 | JWT | 분야 추가 신청. 첫 승인 시 키 원문 응답 가능. 교내·제한 분야가 있으면 이메일 인증 토큰 필요 |
-| `POST /projects/{projectId}/api-key/reissue` | 상 | 보통 | JWT | 제한 분야만 신청한 경우 키 원문을 받는 유일한 경로. 키 원문 응답. 이메일 인증 토큰 필요 |
+| `POST /projects` | 상 | 보통 | JWT | 빈 프로젝트를 만든다(이름·서비스 URL). 키 원문은 응답에 없고 첫 분야 신청 응답으로 받는다 |
+| `POST /projects/{projectId}/fields` | 상 | 보통 | JWT | 분야 신청. 프로젝트의 첫 신청이면 단계와 상관없이 키 원문 응답. 교내·제한 분야가 있으면 이메일 인증 토큰 필요 |
+| `POST /projects/{projectId}/api-key/reissue` | 상 | 보통 | JWT | 키 원문을 잃어버렸을 때 새 키를 받는 경로(기존 키 폐기). 키 원문 응답. 이메일 인증 토큰 필요 |
 | `POST /projects/{projectId}/api-key/renew` | 상 | 보통 | JWT | 키가 60일 뒤 만료되므로 갱신이 없으면 키가 끊김. 이메일 인증 토큰 필요 |
 | `GET /projects` | 중 | 낮음 | JWT | 내 프로젝트 목록. 키 원문 없음 |
 | `GET /projects/{projectId}` | 중 | 낮음 | JWT | 내 프로젝트 상세. 이름·목적·분야 상태 |

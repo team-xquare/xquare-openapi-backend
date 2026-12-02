@@ -43,7 +43,7 @@ class AdminApiApplicationTest @Autowired constructor(
 
     @BeforeEach
     fun setUp() {
-        userId = userRepository.saveUser("junseo").id!!
+        userId = userRepository.saveUser("example").id!!
     }
 
     @AfterEach
@@ -70,7 +70,7 @@ class AdminApiApplicationTest @Autowired constructor(
             jsonPath("$.content[1].projectId") { value(project.id!!) }
             jsonPath("$.content[1].projectName") { value("급식 알리미") }
             jsonPath("$.content[1].userId") { value(userId) }
-            jsonPath("$.content[1].applicantName") { value("김준서") }
+            jsonPath("$.content[1].applicantName") { value("홍길동") }
             jsonPath("$.content[1].applicationType") { value("FIRST") }
             jsonPath("$.content[1].field") { value("STUDENT") }
             jsonPath("$.content[1].level") { value("RESTRICTED") }
@@ -260,10 +260,10 @@ class AdminApiApplicationTest @Autowired constructor(
             jsonPath("$.project.serviceUrl") { value(nullValue()) }
             jsonPath("$.project.fields[*].field") { value(contains("CLUB", "STUDENT")) }
             jsonPath("$.userId") { value(userId) }
-            jsonPath("$.applicant.username") { value("junseo") }
-            jsonPath("$.applicant.name") { value("김준서") }
-            jsonPath("$.applicant.email") { value("junseo@dsm.hs.kr") }
-            jsonPath("$.applicant.studentNumber") { value(2315) }
+            jsonPath("$.applicant.username") { value("example") }
+            jsonPath("$.applicant.name") { value("홍길동") }
+            jsonPath("$.applicant.email") { value("example@dsm.hs.kr") }
+            jsonPath("$.applicant.studentNumber") { value(2345) }
         }
     }
 

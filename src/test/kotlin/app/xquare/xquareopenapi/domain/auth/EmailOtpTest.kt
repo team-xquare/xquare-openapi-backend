@@ -201,7 +201,7 @@ class EmailOtpTest @Autowired constructor(
     fun `OTP 발송 검증 회원가입으로 이어진다`() {
         send().andExpect { status { isOk() } }
         val token = verifiedToken(mail.messages.single().second)
-        request("/auth/signup", """{"username":"otpuser","password":"Password1!","studentNumber":2315,"name":"홍길동","email":"$EMAIL","emailVerifiedToken":"$token"}""").andExpect {
+        request("/auth/signup", """{"username":"otpuser","password":"Password1!","studentNumber":2345,"name":"홍길동","email":"$EMAIL","emailVerifiedToken":"$token"}""").andExpect {
             status { isCreated() }
             jsonPath("$.accessToken") { isNotEmpty() }
             jsonPath("$.refreshToken") { isNotEmpty() }
@@ -452,7 +452,7 @@ class EmailOtpTest @Autowired constructor(
     private fun verify(otp: String, email: String = EMAIL) = request("/auth/email/otp/verify", """{"email":"$email","otp":"$otp"}""")
     private fun signup(email: String, token: String) = request(
         "/auth/signup",
-        """{"username":"otpuser","password":"Password1!","studentNumber":2315,"name":"홍길동","email":"$email","emailVerifiedToken":"$token"}""",
+        """{"username":"otpuser","password":"Password1!","studentNumber":2345,"name":"홍길동","email":"$email","emailVerifiedToken":"$token"}""",
     )
     private fun request(path: String, body: String) = mockMvc.post(path) {
         contentType = MediaType.APPLICATION_JSON

@@ -87,7 +87,7 @@ class PasswordResetTest @Autowired constructor(
         saveUser()
         emailVerifiedTokens.tokens[TOKEN] = EMAIL
         // 로그인이 사용자를 읽고 옛 비밀번호를 검증한 시점
-        val staleUser = userRepository.findByUsername("Jun227")!!
+        val staleUser = userRepository.findByUsername("user1234")!!
         assertTrue(passwordEncoder.matches(OLD_PASSWORD, staleUser.password))
 
         reset().andExpect { status { isOk() } }
@@ -252,23 +252,23 @@ class PasswordResetTest @Autowired constructor(
     private fun login(password: String): ResultActionsDsl =
         mockMvc.post("/auth/login") {
             contentType = MediaType.APPLICATION_JSON
-            content = """{"username":"Jun227","password":"$password"}"""
+            content = """{"username":"user1234","password":"$password"}"""
         }
 
-    private fun saveUser(username: String = "Jun227", email: String = EMAIL): User =
+    private fun saveUser(username: String = "user1234", email: String = EMAIL): User =
         userRepository.save(
             User(
                 username = username,
                 password = passwordEncoder.encode(OLD_PASSWORD)!!,
-                studentNumber = 2315,
-                name = "장윤호",
+                studentNumber = 2345,
+                name = "김철수",
                 email = email,
             ),
         )
 
     companion object {
         private const val TOKEN = "verified-token"
-        private const val EMAIL = "jun@dsm.hs.kr"
+        private const val EMAIL = "user1234@dsm.hs.kr"
         private const val OLD_PASSWORD = "OldPassword1!"
         private const val NEW_PASSWORD = "NewPassword1!"
     }

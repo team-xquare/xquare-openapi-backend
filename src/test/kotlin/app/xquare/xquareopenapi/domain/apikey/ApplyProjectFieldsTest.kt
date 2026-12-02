@@ -54,7 +54,7 @@ class ApplyProjectFieldsTest @Autowired constructor(
 
     @BeforeEach
     fun setUp() {
-        userId = userRepository.saveUser("junseo").id!!
+        userId = userRepository.saveUser("example").id!!
         userToken = jwtProvider.generateAccessToken(userId, Role.USER)
         emailVerifiedTokens.tokens[TOKEN] = EMAIL
     }
@@ -589,7 +589,7 @@ class ApplyProjectFieldsTest @Autowired constructor(
     private fun ResultActionsDsl.json() = jsonMapper.readTree(andReturn().response.contentAsString)
 
     companion object {
-        private const val EMAIL = "junseo@dsm.hs.kr"
+        private const val EMAIL = "example@dsm.hs.kr"
         private const val TOKEN = "verified-token"
         private const val RAW_KEY = "xq_existing"
         private const val PURPOSE = "반 단톡방에 알림을 보내려고 합니다."

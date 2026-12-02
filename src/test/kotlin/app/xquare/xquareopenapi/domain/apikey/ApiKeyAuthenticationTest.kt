@@ -144,7 +144,7 @@ class ApiKeyAuthenticationTest @Autowired constructor(
     @Test
     fun `학생 분야 키로 학생 단건 조회도 된다`() {
         saveApiKey(projectRepository, fieldRepository, 2L, KEY, ApiKeyField.STUDENT)
-        val student = studentRepository.save(Student(2315, "김준서", LocalDate.of(2009, 7, 28), "s@dsm.hs.kr"))
+        val student = studentRepository.save(Student(2345, "홍길동", LocalDate.of(2000, 1, 1), "s@dsm.hs.kr"))
 
         mockMvc.get("/students/${student.id}") { header("X-API-Key", KEY) }.andExpect { status { isOk() } }
     }
@@ -173,13 +173,13 @@ class ApiKeyAuthenticationTest @Autowired constructor(
     @Test
     fun `키로는 등록, 삭제나 프로젝트 API를 쓸 수 없다`() {
         saveApiKey(projectRepository, fieldRepository, 2L, KEY, ApiKeyField.STUDENT)
-        val student = studentRepository.save(Student(2315, "김준서", LocalDate.of(2009, 7, 28), "s@dsm.hs.kr"))
+        val student = studentRepository.save(Student(2345, "홍길동", LocalDate.of(2000, 1, 1), "s@dsm.hs.kr"))
 
         listOf(
             mockMvc.post("/students") {
                 header("X-API-Key", KEY)
                 contentType = MediaType.APPLICATION_JSON
-                content = """{"studentNumber":2316,"name":"김","birthDate":"2009-07-28","email":"a@dsm.hs.kr"}"""
+                content = """{"studentNumber":2316,"name":"김","birthDate":"2000-01-01","email":"a@dsm.hs.kr"}"""
             },
             mockMvc.delete("/students/${student.id}") { header("X-API-Key", KEY) },
             mockMvc.post("/projects") {
@@ -200,7 +200,7 @@ class ApiKeyAuthenticationTest @Autowired constructor(
     @Test
     fun `HEAD 요청도 토큰만으로는 조회할 수 없고 분야가 승인된 키로만 된다`() {
         saveApiKey(projectRepository, fieldRepository, 2L, KEY, ApiKeyField.STUDENT)
-        val student = studentRepository.save(Student(2315, "김준서", LocalDate.of(2009, 7, 28), "s@dsm.hs.kr"))
+        val student = studentRepository.save(Student(2345, "홍길동", LocalDate.of(2000, 1, 1), "s@dsm.hs.kr"))
 
         listOf("/students", "/students/${student.id}", "/teachers", "/teachers/999").forEach { path ->
             mockMvc.perform(head(path).header("Authorization", "Bearer $adminToken"))
@@ -228,7 +228,7 @@ class ApiKeyAuthenticationTest @Autowired constructor(
             header("Authorization", "Bearer $adminToken")
             header("X-API-Key", KEY)
             contentType = MediaType.APPLICATION_JSON
-            content = """{"studentNumber":2316,"name":"김","birthDate":"2009-07-28","email":"a@dsm.hs.kr"}"""
+            content = """{"studentNumber":2316,"name":"김","birthDate":"2000-01-01","email":"a@dsm.hs.kr"}"""
         }.andExpect { status { isCreated() } }
     }
 

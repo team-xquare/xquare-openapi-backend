@@ -39,7 +39,7 @@ class ReissueTest @Autowired constructor(
     @BeforeEach
     fun setUp() {
         userId = userRepository.save(
-            User("Jun227", passwordEncoder.encode(PASSWORD)!!, 2315, "장윤호", "example@dsm.hs.kr"),
+            User("user1234", passwordEncoder.encode(PASSWORD)!!, 2345, "김철수", "example@dsm.hs.kr"),
         ).id!!
     }
 
@@ -144,7 +144,7 @@ class ReissueTest @Autowired constructor(
     private fun loginAndGetRefreshToken(): String {
         val response = mockMvc.post("/auth/login") {
             contentType = MediaType.APPLICATION_JSON
-            content = """{"username":"Jun227","password":"$PASSWORD"}"""
+            content = """{"username":"user1234","password":"$PASSWORD"}"""
         }.andReturn().response.contentAsString
         return JsonPath.read(response, "$.refreshToken")
     }

@@ -205,6 +205,8 @@ paths:
                   value:
                     code: INVALID_CREDENTIALS
                     message: 아이디 또는 비밀번호가 올바르지 않습니다.
+        '500':
+          $ref: '#/components/responses/InternalServerError'
   /auth/reissue:
     post:
       tags:
@@ -251,6 +253,8 @@ paths:
                   value:
                     code: INVALID_REFRESH_TOKEN
                     message: 리프레시 토큰이 없거나 만료 또는 폐기되었습니다. 재로그인이 필요합니다.
+        '500':
+          $ref: '#/components/responses/InternalServerError'
   /auth/password/reset:
     post:
       tags:
@@ -380,6 +384,8 @@ paths:
                   value:
                     code: EMAIL_ALREADY_EXISTS
                     message: 이미 사용 중인 이메일입니다.
+        '500':
+          $ref: '#/components/responses/InternalServerError'
   /projects:
     post:
       tags:
@@ -453,6 +459,8 @@ paths:
                   value:
                     code: PROJECT_LIMIT_EXCEEDED
                     message: 프로젝트는 최대 5개까지 만들 수 있습니다.
+        '500':
+          $ref: '#/components/responses/InternalServerError'
     get:
       tags:
       - API 키
@@ -501,6 +509,8 @@ paths:
                   value:
                     code: INVALID_TOKEN
                     message: 토큰이 없거나 유효하지 않습니다.
+        '500':
+          $ref: '#/components/responses/InternalServerError'
   /projects/{projectId}:
     get:
       tags:
@@ -558,6 +568,8 @@ paths:
                   value:
                     code: PROJECT_NOT_FOUND
                     message: 존재하지 않는 프로젝트입니다.
+        '500':
+          $ref: '#/components/responses/InternalServerError'
     patch:
       tags:
       - API 키
@@ -635,6 +647,8 @@ paths:
                   value:
                     code: PROJECT_NAME_DUPLICATED
                     message: 같은 이름의 프로젝트가 이미 있습니다.
+        '500':
+          $ref: '#/components/responses/InternalServerError'
     delete:
       tags:
       - API 키
@@ -683,6 +697,10 @@ paths:
                   value:
                     code: PROJECT_NOT_FOUND
                     message: 존재하지 않는 프로젝트입니다.
+        '400':
+          $ref: '#/components/responses/InvalidInput'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
   /projects/{projectId}/api-key/reissue:
     post:
       tags:
@@ -771,6 +789,8 @@ paths:
                   value:
                     code: API_KEY_NOT_ISSUED
                     message: 아직 발급된 API 키가 없습니다. 분야를 신청하면 키가 발급됩니다.
+        '500':
+          $ref: '#/components/responses/InternalServerError'
   /projects/{projectId}/api-key/renew:
     post:
       tags:
@@ -859,6 +879,8 @@ paths:
                   value:
                     code: API_KEY_NOT_ISSUED
                     message: 아직 발급된 API 키가 없습니다. 분야를 신청하면 키가 발급됩니다.
+        '500':
+          $ref: '#/components/responses/InternalServerError'
   /projects/{projectId}/fields:
     post:
       tags:
@@ -969,6 +991,8 @@ paths:
                   value:
                     code: FIELD_ALREADY_APPLIED
                     message: 이미 신청했거나 승인된 분야입니다.
+        '500':
+          $ref: '#/components/responses/InternalServerError'
   /projects/{projectId}/fields/{field}:
     delete:
       tags:
@@ -1049,6 +1073,8 @@ paths:
                   value:
                     code: APPLICATION_NOT_PENDING
                     message: 승인 대기 중인 신청만 취소할 수 있습니다.
+        '500':
+          $ref: '#/components/responses/InternalServerError'
   /users/me:
     get:
       tags:
@@ -1078,6 +1104,8 @@ paths:
                   value:
                     code: INVALID_TOKEN
                     message: 토큰이 없거나 유효하지 않습니다.
+        '500':
+          $ref: '#/components/responses/InternalServerError'
   /students:
     get:
       tags:
@@ -1184,6 +1212,8 @@ paths:
                   value:
                     code: API_KEY_FIELD_FORBIDDEN
                     message: API 키에 승인되지 않은 분야입니다. 해당 분야를 신청해 승인을 받아 주세요.
+        '500':
+          $ref: '#/components/responses/InternalServerError'
     post:
       tags:
       - 학생
@@ -1201,10 +1231,10 @@ paths:
             schema:
               $ref: '#/components/schemas/StudentCreateRequest'
             example: &id001
-              studentNumber: 2315
-              name: 김준서
-              birthDate: '2009-07-28'
-              email: junseo@dsm.hs.kr
+              studentNumber: 1234
+              name: 홍길동
+              birthDate: '2000-01-01'
+              email: example@dsm.hs.kr
       responses:
         '201':
           description: 생성됨
@@ -1269,6 +1299,8 @@ paths:
                   value:
                     code: STUDENT_NUMBER_ALREADY_EXISTS
                     message: 이미 사용 중인 학번
+        '500':
+          $ref: '#/components/responses/InternalServerError'
   /students/{studentId}:
     get:
       tags:
@@ -1332,6 +1364,10 @@ paths:
                   value:
                     code: STUDENT_NOT_FOUND
                     message: 존재하지 않는 학생 id
+        '400':
+          $ref: '#/components/responses/InvalidInput'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
     patch:
       tags:
       - 학생
@@ -1426,6 +1462,8 @@ paths:
                   value:
                     code: STUDENT_NUMBER_ALREADY_EXISTS
                     message: 다른 학생이 이미 쓰는 학번
+        '500':
+          $ref: '#/components/responses/InternalServerError'
     delete:
       tags:
       - 학생
@@ -1486,6 +1524,12 @@ paths:
                   value:
                     code: STUDENT_NOT_FOUND
                     message: 존재하지 않는 학생 id
+        '400':
+          $ref: '#/components/responses/InvalidInput'
+        '409':
+          $ref: '#/components/responses/ConcurrentUpdate'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
   /teachers:
     get:
       tags:
@@ -1579,6 +1623,8 @@ paths:
                   value:
                     code: API_KEY_FIELD_FORBIDDEN
                     message: API 키에 승인되지 않은 분야입니다. 해당 분야를 신청해 승인을 받아 주세요.
+        '500':
+          $ref: '#/components/responses/InternalServerError'
     post:
       tags:
       - 교직원
@@ -1652,6 +1698,8 @@ paths:
                   value:
                     code: FORBIDDEN
                     message: 권한 없음
+        '500':
+          $ref: '#/components/responses/InternalServerError'
   /teachers/{teacherId}:
     get:
       tags:
@@ -1715,6 +1763,10 @@ paths:
                   value:
                     code: TEACHER_NOT_FOUND
                     message: 존재하지 않는 교직원 id
+        '400':
+          $ref: '#/components/responses/InvalidInput'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
     patch:
       tags:
       - 교직원
@@ -1794,6 +1846,8 @@ paths:
                   value:
                     code: TEACHER_NOT_FOUND
                     message: 존재하지 않는 교직원 id
+        '500':
+          $ref: '#/components/responses/InternalServerError'
     delete:
       tags:
       - 교직원
@@ -1854,6 +1908,12 @@ paths:
                   value:
                     code: TEACHER_NOT_FOUND
                     message: 존재하지 않는 교직원 id
+        '400':
+          $ref: '#/components/responses/InvalidInput'
+        '409':
+          $ref: '#/components/responses/ConcurrentUpdate'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
   /schedules:
     get:
       tags:
@@ -1984,6 +2044,8 @@ paths:
                   value:
                     code: FORBIDDEN
                     message: 권한 없음
+        '500':
+          $ref: '#/components/responses/InternalServerError'
   /schedules/{scheduleId}:
     get:
       tags:
@@ -2059,6 +2121,8 @@ paths:
                   value:
                     code: SCHEDULE_NOT_FOUND
                     message: 존재하지 않는 일정 id
+        '500':
+          $ref: '#/components/responses/InternalServerError'
     patch:
       tags:
       - 일정
@@ -2141,6 +2205,8 @@ paths:
                   value:
                     code: NEIS_SCHEDULE_NOT_EDITABLE
                     message: 나이스에서 동기화한 일정은 수정할 수 없음
+        '500':
+          $ref: '#/components/responses/InternalServerError'
     delete:
       tags:
       - 일정
@@ -2216,6 +2282,8 @@ paths:
                   value:
                     code: NEIS_SCHEDULE_NOT_EDITABLE
                     message: 나이스에서 동기화한 일정은 삭제할 수 없음
+        '500':
+          $ref: '#/components/responses/InternalServerError'
   /timetables:
     get:
       tags:
@@ -2373,6 +2441,8 @@ paths:
                   value:
                     code: SUPERVISION_ALREADY_EXISTS
                     message: 해당 날짜의 자습 감독 정보가 이미 존재함
+        '500':
+          $ref: '#/components/responses/InternalServerError'
     get:
       tags:
       - 자습 감독
@@ -2448,6 +2518,8 @@ paths:
                   value:
                     code: API_KEY_FIELD_FORBIDDEN
                     message: API 키에 승인되지 않은 분야입니다. 해당 분야를 신청해 승인을 받아 주세요.
+        '500':
+          $ref: '#/components/responses/InternalServerError'
   /study-supervisors/day:
     get:
       tags:
@@ -2512,6 +2584,8 @@ paths:
                   value:
                     code: API_KEY_FIELD_FORBIDDEN
                     message: API 키에 승인되지 않은 분야입니다. 해당 분야를 신청해 승인을 받아 주세요.
+        '500':
+          $ref: '#/components/responses/InternalServerError'
   /study-supervisors/{studySupervisorId}:
     patch:
       tags:
@@ -2597,7 +2671,7 @@ paths:
                     code: TEACHER_NOT_FOUND
                     message: 존재하지 않는 교직원 id
         '409':
-          description: 'SUPERVISION_ALREADY_EXISTS: 옮기려는 날짜의 자습 감독 정보가 이미 존재함'
+          description: 'SUPERVISION_ALREADY_EXISTS: 옮기려는 날짜의 자습 감독 정보가 이미 존재함 / CONCURRENT_UPDATE: 같은 정보를 동시에 수정하다 저장소 잠금이 충돌함(다시 요청하면 성공할 수 있음)'
           content:
             application/json:
               schema:
@@ -2607,6 +2681,8 @@ paths:
                   value:
                     code: SUPERVISION_ALREADY_EXISTS
                     message: 해당 날짜의 자습 감독 정보가 이미 존재함
+        '500':
+          $ref: '#/components/responses/InternalServerError'
     delete:
       tags:
       - 자습 감독
@@ -2660,6 +2736,10 @@ paths:
                   value:
                     code: SUPERVISION_NOT_FOUND
                     message: 이미 삭제되었거나 존재하지 않는 자습 감독 정보 id
+        '400':
+          $ref: '#/components/responses/InvalidInput'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
   /meals:
     get:
       tags:
@@ -2709,6 +2789,8 @@ paths:
                   value:
                     code: INVALID_INPUT
                     message: 'startDate: 형식이 올바르지 않습니다.'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
     post:
       tags:
       - 급식
@@ -2767,7 +2849,7 @@ paths:
                     code: INVALID_INPUT
                     message: 요청 값이 올바르지 않습니다.
         '409':
-          description: 'MEAL_ALREADY_EXISTS: 해당 날짜의 급식 정보가 이미 존재함'
+          description: 'MEAL_ALREADY_EXISTS: 해당 날짜의 급식 정보가 이미 존재함 / CONCURRENT_UPDATE: 같은 날짜를 동시에 등록하다 저장소 잠금이 충돌함(다시 요청하면 성공할 수 있음)'
           content:
             application/json:
               schema: *id007
@@ -2796,6 +2878,8 @@ paths:
                   value:
                     code: FORBIDDEN
                     message: 권한 없음
+        '500':
+          $ref: '#/components/responses/InternalServerError'
   /meals/{mealId}:
     get:
       tags:
@@ -2840,6 +2924,8 @@ paths:
                   value:
                     code: MEAL_NOT_FOUND
                     message: 존재하지 않는 급식 정보 id
+        '500':
+          $ref: '#/components/responses/InternalServerError'
     patch:
       tags:
       - 급식
@@ -2896,7 +2982,7 @@ paths:
                     code: INVALID_INPUT
                     message: 요청 값이 올바르지 않습니다.
         '409':
-          description: 'MEAL_ALREADY_EXISTS: 바꾸려는 날짜에 다른 급식 정보가 이미 존재함'
+          description: 'MEAL_ALREADY_EXISTS: 바꾸려는 날짜에 다른 급식 정보가 이미 존재함 / CONCURRENT_UPDATE: 같은 날짜를 동시에 바꾸다 저장소 잠금이 충돌함(다시 요청하면 성공할 수 있음)'
           content:
             application/json:
               schema: *id007
@@ -2935,6 +3021,8 @@ paths:
                   value:
                     code: MEAL_NOT_FOUND
                     message: 존재하지 않는 급식 정보 id
+        '500':
+          $ref: '#/components/responses/InternalServerError'
   /clubs:
     get:
       tags:
@@ -2980,7 +3068,7 @@ paths:
         description: 담당 선생님 이름(정확히 일치). 교직원 검색의 이름과 같은 방식
         schema:
           type: string
-          example: 이진경
+          example: 홍길동
       - &id008
         name: page
         in: query
@@ -3048,6 +3136,8 @@ paths:
                   value:
                     code: API_KEY_FIELD_FORBIDDEN
                     message: API 키에 승인되지 않은 분야입니다. 해당 분야를 신청해 승인을 받아 주세요.
+        '500':
+          $ref: '#/components/responses/InternalServerError'
     post:
       tags:
       - 동아리
@@ -3146,7 +3236,7 @@ paths:
                     code: TEACHER_NOT_FOUND
                     message: 존재하지 않는 교직원 id
         '409':
-          description: '`STUDENT_ALREADY_IN_CLUB`: member에 다른 동아리 소속 학생이 있음 / `TEACHER_ALREADY_IN_CLUB`: 다른 동아리를 담당하는 교직원'
+          description: '`STUDENT_ALREADY_IN_CLUB`: member에 다른 동아리 소속 학생이 있음 / `TEACHER_ALREADY_IN_CLUB`: 다른 동아리를 담당하는 교직원 / `CONCURRENT_UPDATE`: 같은 학생·교직원·동아리를 동시에 바꾸다 저장소 잠금이 충돌함(다시 요청하면 성공할 수 있음)'
           content:
             application/json:
               schema: *id007
@@ -3159,6 +3249,8 @@ paths:
                   value:
                     code: TEACHER_ALREADY_IN_CLUB
                     message: 이미 다른 동아리를 담당하는 교직원입니다.
+        '500':
+          $ref: '#/components/responses/InternalServerError'
   /clubs/{clubId}:
     get:
       tags:
@@ -3222,6 +3314,10 @@ paths:
                   value:
                     code: CLUB_NOT_FOUND
                     message: 존재하지 않는 동아리 id
+        '400':
+          $ref: '#/components/responses/InvalidInput'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
     patch:
       tags:
       - 동아리
@@ -3325,7 +3421,7 @@ paths:
                     code: TEACHER_NOT_FOUND
                     message: 존재하지 않는 교직원 id
         '409':
-          description: '`STUDENT_ALREADY_IN_CLUB`: member에 다른 동아리 소속 학생이 있음 / `TEACHER_ALREADY_IN_CLUB`: 다른 동아리를 담당하는 교직원'
+          description: '`STUDENT_ALREADY_IN_CLUB`: member에 다른 동아리 소속 학생이 있음 / `TEACHER_ALREADY_IN_CLUB`: 다른 동아리를 담당하는 교직원 / `CONCURRENT_UPDATE`: 같은 학생·교직원·동아리를 동시에 바꾸다 저장소 잠금이 충돌함(다시 요청하면 성공할 수 있음)'
           content:
             application/json:
               schema: *id007
@@ -3338,6 +3434,8 @@ paths:
                   value:
                     code: TEACHER_ALREADY_IN_CLUB
                     message: 이미 다른 동아리를 담당하는 교직원입니다.
+        '500':
+          $ref: '#/components/responses/InternalServerError'
     delete:
       tags:
       - 동아리
@@ -3395,6 +3493,12 @@ paths:
                   value:
                     code: CLUB_NOT_FOUND
                     message: 존재하지 않는 동아리 id
+        '400':
+          $ref: '#/components/responses/InvalidInput'
+        '409':
+          $ref: '#/components/responses/ConcurrentUpdate'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
   /notices:
     get:
       tags:
@@ -3435,6 +3539,8 @@ paths:
                   value:
                     code: INVALID_TOKEN
                     message: 토큰이 없거나 유효하지 않음
+        '500':
+          $ref: '#/components/responses/InternalServerError'
     post:
       tags:
       - 공지
@@ -3499,6 +3605,8 @@ paths:
                   value:
                     code: FORBIDDEN
                     message: 권한 없음
+        '500':
+          $ref: '#/components/responses/InternalServerError'
   /notices/{noticeId}:
     get:
       tags:
@@ -3555,6 +3663,8 @@ paths:
                   value:
                     code: NOTICE_NOT_FOUND
                     message: 이미 삭제되었거나 존재하지 않는 공지 id
+        '500':
+          $ref: '#/components/responses/InternalServerError'
     patch:
       tags:
       - 공지
@@ -3631,6 +3741,10 @@ paths:
                   value:
                     code: NOTICE_NOT_FOUND
                     message: 존재하지 않는 공지 id
+        '409':
+          $ref: '#/components/responses/ConcurrentUpdate'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
     delete:
       tags:
       - 공지
@@ -3698,6 +3812,8 @@ paths:
                   value:
                     code: NOTICE_NOT_FOUND
                     message: 이미 삭제되었거나 존재하지 않는 공지 id
+        '500':
+          $ref: '#/components/responses/InternalServerError'
   /admin/api-applications:
     get:
       tags:
@@ -3793,6 +3909,8 @@ paths:
                   value:
                     code: FORBIDDEN
                     message: 권한이 없습니다.
+        '500':
+          $ref: '#/components/responses/InternalServerError'
   /admin/api-applications/{applicationId}:
     get:
       tags:
@@ -3862,6 +3980,8 @@ paths:
                   value:
                     code: APPLICATION_NOT_FOUND
                     message: 존재하지 않는 신청입니다.
+        '500':
+          $ref: '#/components/responses/InternalServerError'
   /admin/api-applications/{applicationId}/approve:
     post:
       tags:
@@ -3931,6 +4051,10 @@ paths:
                   value:
                     code: APPLICATION_ALREADY_DECIDED
                     message: 이미 처리된 신청입니다.
+        '400':
+          $ref: '#/components/responses/InvalidInput'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
   /admin/api-applications/{applicationId}/reject:
     post:
       tags:
@@ -4019,6 +4143,8 @@ paths:
                   value:
                     code: APPLICATION_ALREADY_DECIDED
                     message: 이미 처리된 신청입니다.
+        '500':
+          $ref: '#/components/responses/InternalServerError'
   /admin/api-usage-logs:
     get:
       tags:
@@ -4182,6 +4308,40 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
 components:
+  responses:
+    InvalidInput:
+      description: '`INVALID_INPUT`: 경로 값 형식이 올바르지 않음(숫자가 아닌 id 등)'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          examples:
+            INVALID_INPUT:
+              value:
+                code: INVALID_INPUT
+                message: 요청 값이 올바르지 않습니다.
+    ConcurrentUpdate:
+      description: '`CONCURRENT_UPDATE`: 같은 행을 동시에 바꾸다 저장소 잠금이 충돌함. 다시 요청하면 성공할 수 있다'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          examples:
+            CONCURRENT_UPDATE:
+              value:
+                code: CONCURRENT_UPDATE
+                message: 동시에 수정되어 처리하지 못했습니다. 다시 시도해 주세요.
+    InternalServerError:
+      description: '`INTERNAL_SERVER_ERROR`: 처리하지 못한 서버·저장소 오류. 응답 본문은 `{code, message}` 형식이다(405·415·미매핑 404는 Spring 기본 본문)'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          examples:
+            INTERNAL_SERVER_ERROR:
+              value:
+                code: INTERNAL_SERVER_ERROR
+                message: 일시적인 서버 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.
   securitySchemes:
     bearerAuth:
       type: http
@@ -4191,7 +4351,7 @@ components:
       type: apiKey
       in: header
       name: X-API-Key
-      description: '`POST /api-keys`로 발급받은 API 키. 활용신청한 분야의 조회 API만 열 수 있다'
+      description: '프로젝트의 첫 분야 신청(`POST /projects/{projectId}/fields`) 응답으로 발급받은 API 키(분실하면 재발급). 승인된 분야의 조회 API만 열 수 있다'
   schemas:
     ApiKeyField:
       type: string
@@ -4531,7 +4691,7 @@ components:
           - string
           - 'null'
           description: 신청자 이름. 사용자 행이 지워졌으면 null
-          example: 김준서
+          example: 홍길동
         field:
           $ref: '#/components/schemas/ApiKeyField'
         level:
@@ -4803,7 +4963,7 @@ components:
         username:
           type: string
           description: 로그인 아이디. 4~15자 영문/숫자/하이픈/언더스코어
-          example: Jun227
+          example: user1234
         password:
           type: string
           description: 비밀번호. 8~20자, 특수문자 포함
@@ -4848,7 +5008,7 @@ components:
           type: string
           pattern: ^[A-Za-z0-9_-]{4,15}$
           description: 로그인 아이디. 4~15자 영문/숫자/하이픈/언더스코어
-          example: Jun227
+          example: user1234
         password:
           type: string
           minLength: 8
@@ -4862,13 +5022,13 @@ components:
           minimum: 1000
           maximum: 3999
           description: 학번. 1000~3999 범위의 4자리
-          example: 2315
+          example: 1234
         name:
           type: string
           minLength: 1
           maxLength: 10
           description: 이름. 1~10자, 공백만으로는 불가
-          example: 장윤호
+          example: 홍길동
         email:
           type: string
           format: email
@@ -4900,16 +5060,16 @@ components:
         username:
           type: string
           description: 로그인 아이디
-          example: Jun227
+          example: user1234
         name:
           type: string
           description: 이름
-          example: 장윤호
+          example: 홍길동
         studentNumber:
           type: integer
           format: int32
           description: 가입 시 입력한 학번
-          example: 2315
+          example: 1234
         email:
           type: string
           description: 가입한 이메일
@@ -4949,20 +5109,20 @@ components:
           format: int32
           minimum: 1000
           maximum: 3999
-          example: 2315
+          example: 1234
         name:
           type: string
           description: 이름
-          example: 김준서
+          example: 홍길동
         birthDate:
           type: string
           description: 생일
           format: date
-          example: '2009-07-28'
+          example: '2000-01-01'
         email:
           type: string
           description: 이메일. `@dsm.hs.kr` 형식만 허용.
-          example: junseo@dsm.hs.kr
+          example: example@dsm.hs.kr
       required:
       - studentNumber
       - name
@@ -4982,20 +5142,20 @@ components:
           format: int32
           minimum: 1000
           maximum: 3999
-          example: 2315
+          example: 1234
         name:
           type: string
           description: 이름
-          example: 김준서
+          example: 홍길동
         birthDate:
           type: string
           description: 생일
           format: date
-          example: '2009-07-28'
+          example: '2000-01-01'
         email:
           type: string
           description: 이메일. `@dsm.hs.kr` 형식만 허용.
-          example: junseo@dsm.hs.kr
+          example: example@dsm.hs.kr
     StudentResponse:
       type: object
       properties:
@@ -5010,7 +5170,7 @@ components:
           format: int32
           minimum: 1000
           maximum: 3999
-          example: 2315
+          example: 1234
         grade:
           type: integer
           description: 학년. studentNumber에서 파생
@@ -5029,16 +5189,16 @@ components:
         name:
           type: string
           description: 이름
-          example: 김준서
+          example: 홍길동
         birthDate:
           type: string
           description: 생일
           format: date
-          example: '2009-07-28'
+          example: '2000-01-01'
         email:
           type: string
           description: 이메일
-          example: junseo@dsm.hs.kr
+          example: example@dsm.hs.kr
         club:
           $ref: '#/components/schemas/StudentClub'
     StudentPageResponse:
@@ -5425,7 +5585,7 @@ components:
           example: 5
         name:
           type: string
-          example: 이진경
+          example: 홍길동
     StudySupervisorFloorResponse:
       type: object
       required:
@@ -5663,10 +5823,10 @@ components:
         studentNumber:
           type: integer
           format: int32
-          example: 2315
+          example: 1234
         name:
           type: string
-          example: 김준서
+          example: 홍길동
     ClubTeacher:
       type: object
       properties:
@@ -5676,7 +5836,7 @@ components:
           example: 1
         name:
           type: string
-          example: 이진경
+          example: 홍길동
     ClubDetailResponse:
       type: object
       properties:

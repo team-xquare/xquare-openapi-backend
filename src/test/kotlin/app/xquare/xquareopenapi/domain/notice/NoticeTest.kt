@@ -63,7 +63,7 @@ class NoticeTest @Autowired constructor(
 
     @BeforeEach
     fun setUp() {
-        admin = userRepository.save(User("noticeadmin", "encoded", 2315, "김관리", "notice-admin@dsm.hs.kr"))
+        admin = userRepository.save(User("noticeadmin", "encoded", 2345, "김관리", "notice-admin@dsm.hs.kr"))
         otherAdmin = userRepository.save(User("noticeadmin2", "encoded", 2316, "이관리", "notice-admin2@dsm.hs.kr"))
         val user = userRepository.save(User("noticeuser", "encoded", 2317, "박학생", "notice-user@dsm.hs.kr"))
         adminToken = jwtProvider.generateAccessToken(admin.id!!, Role.ADMIN)

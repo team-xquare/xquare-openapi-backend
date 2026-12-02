@@ -28,10 +28,10 @@ class StudentRepositoryMySqlTest @Autowired constructor(
 
     @Test
     fun `학번이 겹치면 학번 제약 위반으로 구분한다`() {
-        studentRepository.saveAndFlush(student(2315))
+        studentRepository.saveAndFlush(student(2345))
 
         val e = assertFailsWith<DataIntegrityViolationException> {
-            studentRepository.saveAndFlush(student(2315))
+            studentRepository.saveAndFlush(student(2345))
         }
 
         assertTrue(e.violates(Student.STUDENT_NUMBER_UNIQUE_CONSTRAINT))
@@ -62,7 +62,7 @@ class StudentRepositoryMySqlTest @Autowired constructor(
 
     @Test
     fun `id로 지우고 지운 행 수를 돌려준다`() {
-        val id = studentRepository.save(student(2315)).id!!
+        val id = studentRepository.save(student(2345)).id!!
 
         assertEquals(1, studentRepository.deleteByIdReturningCount(id))
         assertEquals(0, studentRepository.deleteByIdReturningCount(id))
@@ -72,8 +72,8 @@ class StudentRepositoryMySqlTest @Autowired constructor(
         studentRepository.search(name, grade, classNum, PageRequest.of(0, 20, Sort.by("studentNumber")))
             .content.map { it.studentNumber }
 
-    private fun student(studentNumber: Int, name: String = "김준서") =
-        Student(studentNumber, name, LocalDate.of(2009, 7, 28), "s$studentNumber@dsm.hs.kr")
+    private fun student(studentNumber: Int, name: String = "홍길동") =
+        Student(studentNumber, name, LocalDate.of(2000, 1, 1), "s$studentNumber@dsm.hs.kr")
 
     companion object {
         @Container

@@ -21,7 +21,7 @@ class DeleteStudentConcurrencyTest @Autowired constructor(
 
     @RepeatedTest(3)
     fun `같은 학생을 동시에 지우면 하나만 성공하고 나머지는 STUDENT_NOT_FOUND`() {
-        val id = studentRepository.save(Student(2315, "김준서", LocalDate.of(2009, 7, 28), "s@dsm.hs.kr")).id!!
+        val id = studentRepository.save(Student(2345, "홍길동", LocalDate.of(2000, 1, 1), "s@dsm.hs.kr")).id!!
         val barrier = CyclicBarrier(THREADS)
         val executor = Executors.newFixedThreadPool(THREADS)
 
