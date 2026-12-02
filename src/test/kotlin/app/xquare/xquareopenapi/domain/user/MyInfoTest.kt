@@ -24,7 +24,7 @@ class MyInfoTest @Autowired constructor(
 
     @Test
     fun `로그인한 사용자는 자기 정보를 받고 비밀번호는 응답에 없다`() {
-        val user = save(username = "Jun227", email = "jun@dsm.hs.kr")
+        val user = save(username = "user1234", email = "user1234@dsm.hs.kr")
         // 다른 사용자의 정보가 섞이지 않는지 확인하려고 한 명 더 둔다.
         save(username = "other", email = "other@dsm.hs.kr")
 
@@ -33,10 +33,10 @@ class MyInfoTest @Autowired constructor(
         }.andExpect {
             status { isOk() }
             jsonPath("$.id") { value(user.id!!) }
-            jsonPath("$.username") { value("Jun227") }
-            jsonPath("$.name") { value("장윤호") }
-            jsonPath("$.studentNumber") { value(2315) }
-            jsonPath("$.email") { value("jun@dsm.hs.kr") }
+            jsonPath("$.username") { value("user1234") }
+            jsonPath("$.name") { value("김철수") }
+            jsonPath("$.studentNumber") { value(2345) }
+            jsonPath("$.email") { value("user1234@dsm.hs.kr") }
             jsonPath("$.role") { value("USER") }
             jsonPath("$.password") { doesNotExist() }
         }
@@ -79,8 +79,8 @@ class MyInfoTest @Autowired constructor(
             User(
                 username = username,
                 password = "\$2a\$10\$a6wfPHMLhYVTckAbxAd5WO2x3.p1./7F8M2qxp0sOaRVs7izLkgwK",
-                studentNumber = 2315,
-                name = "장윤호",
+                studentNumber = 2345,
+                name = "김철수",
                 email = email,
                 role = role,
             ),

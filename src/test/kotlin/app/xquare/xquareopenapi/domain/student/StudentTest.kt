@@ -75,10 +75,10 @@ class StudentTest @Autowired constructor(
         }.andReturn().response.also { response ->
             val student = studentRepository.findAll().single()
             assertEquals("/students/${student.id}", response.getHeader("Location"))
-            assertEquals(2315, student.studentNumber)
-            assertEquals("김준서", student.name)
-            assertEquals(LocalDate.of(2009, 7, 28), student.birthDate)
-            assertEquals("junseo@dsm.hs.kr", student.email)
+            assertEquals(2345, student.studentNumber)
+            assertEquals("홍길동", student.name)
+            assertEquals(LocalDate.of(2000, 1, 1), student.birthDate)
+            assertEquals("example@dsm.hs.kr", student.email)
         }
     }
 
@@ -94,7 +94,7 @@ class StudentTest @Autowired constructor(
 
     @Test
     fun `학번이 1000~3999를 벗어나면 INVALID_STUDENT_NUMBER`() {
-        listOf(999, 4000, -2315).forEach { studentNumber ->
+        listOf(999, 4000, -2345).forEach { studentNumber ->
             mockMvc.post("/students") {
                 bearer(adminToken)
                 json(body(studentNumber = studentNumber))
@@ -109,11 +109,11 @@ class StudentTest @Autowired constructor(
 
     @Test
     fun `이미 쓰는 학번이면 STUDENT_NUMBER_ALREADY_EXISTS`() {
-        save(2315)
+        save(2345)
 
         mockMvc.post("/students") {
             bearer(adminToken)
-            json(body(studentNumber = 2315))
+            json(body(studentNumber = 2345))
         }.andExpectStudentNumberConflict()
         assertEquals(1, studentRepository.count())
         // 중복 검사에서 막아야 운영 DB의 제약 이름이 달라도 409가 난다. 제약에 맡기면 이름을 구분하지 못해 500이 된다.
@@ -122,12 +122,12 @@ class StudentTest @Autowired constructor(
 
     @Test
     fun `동시 등록으로 중복 검사를 통과해도 같은 학번은 STUDENT_NUMBER_ALREADY_EXISTS`() {
-        save(2315)
+        save(2345)
         doReturn(false).`when`(spiedStudentRepository).existsByStudentNumber(anyInt())
 
         mockMvc.post("/students") {
             bearer(adminToken)
-            json(body(studentNumber = 2315))
+            json(body(studentNumber = 2345))
         }.andExpectStudentNumberConflict()
     }
 
@@ -152,10 +152,10 @@ class StudentTest @Autowired constructor(
         listOf(
             body(name = " ") to "name",
             body(name = "가".repeat(11)) to "name",
-            body(email = "junseo@gmail.com") to "email",
-            body(email = ".junseo@dsm.hs.kr") to "email",
+            body(email = "example@gmail.com") to "email",
+            body(email = ".example@dsm.hs.kr") to "email",
             body(birthDate = "2009-13-01") to "요청 값이 올바르지 않습니다.",
-            """{"name":"김준서","birthDate":"2009-07-28","email":"junseo@dsm.hs.kr"}""" to "요청 값이 올바르지 않습니다.",
+            """{"name":"홍길동","birthDate":"2000-01-01","email":"example@dsm.hs.kr"}""" to "요청 값이 올바르지 않습니다.",
         ).forEach { (invalid, expectedMessage) ->
             mockMvc.post("/students") {
                 bearer(adminToken)
@@ -181,20 +181,20 @@ class StudentTest @Autowired constructor(
 
     @Test
     fun `학생을 조회하면 학번에서 학년, 반, 번호를 나눠 준다`() {
-        val student = save(2315)
+        val student = save(2345)
 
         mockMvc.get("/students/${student.id}") {
             apiKey()
         }.andExpect {
             status { isOk() }
             jsonPath("$.id") { value(student.id!!) }
-            jsonPath("$.studentNumber") { value(2315) }
+            jsonPath("$.studentNumber") { value(2345) }
             jsonPath("$.grade") { value(2) }
             jsonPath("$.classNum") { value(3) }
-            jsonPath("$.number") { value(15) }
-            jsonPath("$.name") { value("김준서") }
-            jsonPath("$.birthDate") { value("2009-07-28") }
-            jsonPath("$.email") { value("s2315@dsm.hs.kr") }
+            jsonPath("$.number") { value(45) }
+            jsonPath("$.name") { value("홍길동") }
+            jsonPath("$.birthDate") { value("2000-01-01") }
+            jsonPath("$.email") { value("s2345@dsm.hs.kr") }
             // 키가 없으면 PathNotFound로 실패하므로, null 값으로 들어 있는지까지 확인된다.
             jsonPath("$.club") { value(null as Any?) }
         }
@@ -367,11 +367,11 @@ class StudentTest @Autowired constructor(
 
     @Test
     fun `수정하면 모든 값을 바꾼다`() {
-        val student = save(2315)
+        val student = save(2345)
 
         mockMvc.patch("/students/${student.id}") {
             bearer(adminToken)
-            json(body(studentNumber = 3101, name = "김준서2", birthDate = "2008-01-02", email = "new@dsm.hs.kr"))
+            json(body(studentNumber = 3101, name = "홍길동2", birthDate = "2008-01-02", email = "new@dsm.hs.kr"))
         }.andExpect {
             status { isOk() }
             jsonPath("$.message") { value("수정되었습니다.") }
@@ -379,18 +379,18 @@ class StudentTest @Autowired constructor(
 
         val updated = studentRepository.findById(student.id!!).get()
         assertEquals(3101, updated.studentNumber)
-        assertEquals("김준서2", updated.name)
+        assertEquals("홍길동2", updated.name)
         assertEquals(LocalDate.of(2008, 1, 2), updated.birthDate)
         assertEquals("new@dsm.hs.kr", updated.email)
     }
 
     @Test
     fun `학번을 그대로 두고 다른 값만 수정할 수 있다`() {
-        val student = save(2315)
+        val student = save(2345)
 
         mockMvc.patch("/students/${student.id}") {
             bearer(adminToken)
-            json(body(studentNumber = 2315, name = "새이름"))
+            json(body(studentNumber = 2345, name = "새이름"))
         }.andExpect { status { isOk() } }
 
         assertEquals("새이름", studentRepository.findById(student.id!!).get().name)
@@ -399,32 +399,32 @@ class StudentTest @Autowired constructor(
     @Test
     fun `다른 학생의 학번으로 바꾸면 STUDENT_NUMBER_ALREADY_EXISTS`() {
         save(2316)
-        val student = save(2315)
+        val student = save(2345)
 
         mockMvc.patch("/students/${student.id}") {
             bearer(adminToken)
             json(body(studentNumber = 2316))
         }.andExpectStudentNumberConflict()
-        assertEquals(2315, studentRepository.findById(student.id!!).get().studentNumber)
+        assertEquals(2345, studentRepository.findById(student.id!!).get().studentNumber)
         verify(spiedStudentRepository, never()).flush()
     }
 
     @Test
     fun `동시 수정으로 중복 검사를 통과해도 같은 학번은 STUDENT_NUMBER_ALREADY_EXISTS`() {
         save(2316)
-        val student = save(2315)
+        val student = save(2345)
         doReturn(false).`when`(spiedStudentRepository).existsByStudentNumber(anyInt())
 
         mockMvc.patch("/students/${student.id}") {
             bearer(adminToken)
             json(body(studentNumber = 2316))
         }.andExpectStudentNumberConflict()
-        assertEquals(2315, studentRepository.findById(student.id!!).get().studentNumber)
+        assertEquals(2345, studentRepository.findById(student.id!!).get().studentNumber)
     }
 
     @Test
     fun `수정 중 학번 제약이 아닌 무결성 위반은 409로 바꾸지 않고 500 INTERNAL_SERVER_ERROR`() {
-        val student = save(2315)
+        val student = save(2345)
         val violation = DataIntegrityViolationException("다른 제약 위반")
         doThrow(violation).`when`(spiedStudentRepository).flush()
 
@@ -435,12 +435,12 @@ class StudentTest @Autowired constructor(
             status { isInternalServerError() }
             jsonPath("$.code") { value("INTERNAL_SERVER_ERROR") }
         }
-        assertEquals(2315, studentRepository.findById(student.id!!).get().studentNumber)
+        assertEquals(2345, studentRepository.findById(student.id!!).get().studentNumber)
     }
 
     @Test
     fun `수정할 학번이 1000~3999를 벗어나면 INVALID_STUDENT_NUMBER`() {
-        val student = save(2315)
+        val student = save(2345)
 
         mockMvc.patch("/students/${student.id}") {
             bearer(adminToken)
@@ -449,7 +449,7 @@ class StudentTest @Autowired constructor(
             status { isBadRequest() }
             jsonPath("$.code") { value("INVALID_STUDENT_NUMBER") }
         }
-        assertEquals(2315, studentRepository.findById(student.id!!).get().studentNumber)
+        assertEquals(2345, studentRepository.findById(student.id!!).get().studentNumber)
     }
 
     @Test
@@ -462,11 +462,11 @@ class StudentTest @Autowired constructor(
 
     @Test
     fun `수정할 값이 형식에 맞지 않으면 INVALID_INPUT`() {
-        val student = save(2315)
+        val student = save(2345)
 
         mockMvc.patch("/students/${student.id}") {
             bearer(adminToken)
-            json(body(email = "junseo@gmail.com"))
+            json(body(email = "example@gmail.com"))
         }.andExpect {
             status { isBadRequest() }
             jsonPath("$.code") { value("INVALID_INPUT") }
@@ -477,7 +477,7 @@ class StudentTest @Autowired constructor(
 
     @Test
     fun `삭제하면 다시 조회할 수 없다`() {
-        val student = save(2315)
+        val student = save(2345)
 
         mockMvc.delete("/students/${student.id}") {
             bearer(adminToken)
@@ -496,7 +496,7 @@ class StudentTest @Autowired constructor(
 
     @Test
     fun `토큰이 없으면 등록, 수정, 삭제는 INVALID_TOKEN`() {
-        val student = save(2315)
+        val student = save(2345)
 
         listOf(
             mockMvc.post("/students") { json(body()) },
@@ -512,7 +512,7 @@ class StudentTest @Autowired constructor(
 
     @Test
     fun `API 키가 없거나 틀리면 조회는 INVALID_API_KEY`() {
-        val student = save(2315)
+        val student = save(2345)
 
         listOf(
             mockMvc.get("/students"),
@@ -529,7 +529,7 @@ class StudentTest @Autowired constructor(
 
     @Test
     fun `USER는 등록, 수정, 삭제를 할 수 없다`() {
-        val student = save(2315)
+        val student = save(2345)
 
         listOf(
             mockMvc.post("/students") { bearer(userToken); json(body(studentNumber = 2316)) },
@@ -542,12 +542,12 @@ class StudentTest @Autowired constructor(
                 jsonPath("$.message") { value("권한이 없습니다.") }
             }
         }
-        assertEquals("김준서", studentRepository.findAll().single().name)
+        assertEquals("홍길동", studentRepository.findAll().single().name)
     }
 
     @Test
     fun `토큰만으로는 USER든 ADMIN이든 조회할 수 없다`() {
-        val student = save(2315)
+        val student = save(2345)
 
         listOf(userToken, adminToken).forEach { token ->
             mockMvc.get("/students/${student.id}") { bearer(token) }.andExpect {
@@ -557,8 +557,8 @@ class StudentTest @Autowired constructor(
         }
     }
 
-    private fun save(studentNumber: Int, name: String = "김준서") =
-        studentRepository.save(Student(studentNumber, name, LocalDate.of(2009, 7, 28), "s$studentNumber@dsm.hs.kr"))
+    private fun save(studentNumber: Int, name: String = "홍길동") =
+        studentRepository.save(Student(studentNumber, name, LocalDate.of(2000, 1, 1), "s$studentNumber@dsm.hs.kr"))
 
     private fun expectStudentNumbers(query: String, vararg expected: Int) {
         mockMvc.get("/students?$query") {
@@ -593,10 +593,10 @@ class StudentTest @Autowired constructor(
     private fun MockHttpServletRequestDsl.apiKey() = header("X-API-Key", RAW_API_KEY)
 
     private fun body(
-        studentNumber: Int = 2315,
-        name: String = "김준서",
-        birthDate: String = "2009-07-28",
-        email: String = "junseo@dsm.hs.kr",
+        studentNumber: Int = 2345,
+        name: String = "홍길동",
+        birthDate: String = "2000-01-01",
+        email: String = "example@dsm.hs.kr",
     ) = """
         {
           "studentNumber": $studentNumber,

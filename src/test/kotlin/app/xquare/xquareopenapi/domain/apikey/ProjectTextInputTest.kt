@@ -48,9 +48,9 @@ class ProjectTextInputTest @Autowired constructor(
 
     @BeforeEach
     fun setUp() {
-        userId = userRepository.saveUser("junseo").id!!
+        userId = userRepository.saveUser("example").id!!
         userToken = jwt.generateAccessToken(userId, Role.USER)
-        emailVerifiedTokens.tokens[TOKEN] = "junseo@dsm.hs.kr"
+        emailVerifiedTokens.tokens[TOKEN] = "example@dsm.hs.kr"
         clock.set(NANO_NOW)
     }
 
@@ -224,7 +224,7 @@ class ProjectTextInputTest @Autowired constructor(
         assertEquals(EXPECTED_MICROS.plusDays(60), issued.expiresAt)
 
         clock.set(NANO_LATER)
-        emailVerifiedTokens.tokens[TOKEN] = "junseo@dsm.hs.kr"
+        emailVerifiedTokens.tokens[TOKEN] = "example@dsm.hs.kr"
         val reissued = mockMvc.post("/projects/${project.id}/api-key/reissue") { bearer(); json("""{"emailVerifiedToken":"$TOKEN"}""") }
             .andExpect { status { isOk() } }.json()
         assertResponseMatchesStored(reissued["issuedAt"].asText(), project.id!!) { it.issuedAt }
@@ -232,7 +232,7 @@ class ProjectTextInputTest @Autowired constructor(
         assertEquals(EXPECTED_LATER_MICROS, projectRepository.findById(project.id!!).orElseThrow().issuedAt)
 
         clock.set(NANO_LATER.plusDays(1))
-        emailVerifiedTokens.tokens[TOKEN] = "junseo@dsm.hs.kr"
+        emailVerifiedTokens.tokens[TOKEN] = "example@dsm.hs.kr"
         val renewed = mockMvc.post("/projects/${project.id}/api-key/renew") { bearer(); json("""{"emailVerifiedToken":"$TOKEN"}""") }
             .andExpect { status { isOk() } }.json()
         assertResponseMatchesStored(renewed["expiresAt"].asText(), project.id!!) { it.expiresAt }

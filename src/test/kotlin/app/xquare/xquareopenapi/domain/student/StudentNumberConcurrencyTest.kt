@@ -29,7 +29,7 @@ class StudentNumberConcurrencyTest @Autowired constructor(
 
     @RepeatedTest(3)
     fun `같은 학번으로 동시에 등록하면 하나만 성공하고 나머지는 STUDENT_NUMBER_ALREADY_EXISTS`() {
-        val results = runConcurrently { createStudentUseCase.execute(request(2315)) }
+        val results = runConcurrently { createStudentUseCase.execute(request(2345)) }
 
         assertOnlyOneSucceeded(results)
         assertEquals(1, studentRepository.count())
@@ -37,12 +37,12 @@ class StudentNumberConcurrencyTest @Autowired constructor(
 
     @RepeatedTest(3)
     fun `여러 학생을 동시에 같은 학번으로 수정하면 하나만 성공하고 나머지는 STUDENT_NUMBER_ALREADY_EXISTS`() {
-        val ids = (1..THREADS).map { studentRepository.save(Student(1100 + it, "김준서", LocalDate.of(2009, 7, 28), "s$it@dsm.hs.kr")).id!! }
+        val ids = (1..THREADS).map { studentRepository.save(Student(1100 + it, "홍길동", LocalDate.of(2000, 1, 1), "s$it@dsm.hs.kr")).id!! }
 
-        val results = runConcurrently { index -> updateStudentUseCase.execute(ids[index], request(2315)) }
+        val results = runConcurrently { index -> updateStudentUseCase.execute(ids[index], request(2345)) }
 
         assertOnlyOneSucceeded(results)
-        assertEquals(1, studentRepository.findAll().count { it.studentNumber == 2315 })
+        assertEquals(1, studentRepository.findAll().count { it.studentNumber == 2345 })
     }
 
     private fun runConcurrently(action: (Int) -> Unit): List<ErrorCode?> {
@@ -69,7 +69,7 @@ class StudentNumberConcurrencyTest @Autowired constructor(
     }
 
     private fun request(studentNumber: Int) =
-        StudentRequest(studentNumber, "김준서", LocalDate.of(2009, 7, 28), "junseo@dsm.hs.kr")
+        StudentRequest(studentNumber, "홍길동", LocalDate.of(2000, 1, 1), "example@dsm.hs.kr")
 
     companion object {
         private const val THREADS = 4

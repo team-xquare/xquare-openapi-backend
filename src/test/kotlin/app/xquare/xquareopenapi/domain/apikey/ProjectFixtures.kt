@@ -47,6 +47,6 @@ fun saveApiKey(
 
 // 프로젝트 만들기·재발급은 로그인한 사용자의 이메일을 확인하므로 실제 사용자 행이 있어야 한다.
 fun UserRepository.saveUser(username: String, email: String = "$username@dsm.hs.kr"): User =
-    save(User(username = username, password = "encoded", studentNumber = 2315, name = "김준서", email = email))
+    save(User(username = username, password = "encoded", studentNumber = 2345, name = "홍길동", email = email))
 
 private val SEOUL = ZoneId.of("Asia/Seoul")

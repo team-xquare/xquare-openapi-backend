@@ -69,9 +69,9 @@ class SignupTest @Autowired constructor(
         }.andReturn().response.contentAsString
 
         val user = userRepository.findAll().single()
-        assertEquals("Jun227", user.username)
-        assertEquals(2315, user.studentNumber)
-        assertEquals("장윤호", user.name)
+        assertEquals("user1234", user.username)
+        assertEquals(2345, user.studentNumber)
+        assertEquals("김철수", user.name)
         assertEquals(EMAIL, user.email)
         assertEquals(Role.USER, user.role)
         assertTrue(passwordEncoder.matches("Password1!", user.password))
@@ -285,7 +285,7 @@ class SignupTest @Autowired constructor(
 
     @Test
     fun `동시 가입으로 중복 검사를 통과해도 같은 아이디는 USERNAME_ALREADY_EXISTS`() {
-        userRepository.save(User("Jun227", "encoded", 2316, "다른사람", "other@dsm.hs.kr"))
+        userRepository.save(User("user1234", "encoded", 2316, "다른사람", "other@dsm.hs.kr"))
         doReturn(false).`when`(spiedUserRepository).existsByUsername(anyString())
         emailVerifiedTokens.tokens[TOKEN] = EMAIL
 
@@ -356,7 +356,7 @@ class SignupTest @Autowired constructor(
             body(email = "example(comment)@dsm.hs.kr") to "email",
             body(email = "exa..mple@dsm.hs.kr") to "email",
             body(email = "example.@dsm.hs.kr") to "email",
-            """{"username":"Jun227"}""" to "요청 값이 올바르지 않습니다.",
+            """{"username":"user1234"}""" to "요청 값이 올바르지 않습니다.",
         )
 
         invalidBodies.forEach { (invalid, expectedMessage) ->
@@ -373,10 +373,10 @@ class SignupTest @Autowired constructor(
     }
 
     private fun body(
-        username: String = "Jun227",
+        username: String = "user1234",
         password: String = "Password1!",
-        studentNumber: Int = 2315,
-        name: String = "장윤호",
+        studentNumber: Int = 2345,
+        name: String = "김철수",
         email: String = EMAIL,
         emailVerifiedToken: String = TOKEN,
     ) = """

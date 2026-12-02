@@ -62,7 +62,7 @@ class NoticeConcurrencyTest @Autowired constructor(
 
     private fun saveNotice(): Long {
         val author = userRepository.findAll().firstOrNull { it.username == USERNAME }
-            ?: userRepository.save(User(USERNAME, "encoded", 2315, "김관리", "notice-concurrency@dsm.hs.kr"))
+            ?: userRepository.save(User(USERNAME, "encoded", 2345, "김관리", "notice-concurrency@dsm.hs.kr"))
         return noticeRepository.save(Notice("제목", "본문", author, LocalDateTime.of(2026, 9, 1, 9, 0))).id!!
     }
 

@@ -45,7 +45,7 @@ class LoginTest @Autowired constructor(
     @BeforeEach
     fun setUp() {
         userId = userRepository.save(
-            User("Jun227", passwordEncoder.encode(PASSWORD)!!, 2315, "장윤호", "example@dsm.hs.kr"),
+            User("user1234", passwordEncoder.encode(PASSWORD)!!, 2345, "김철수", "example@dsm.hs.kr"),
         ).id!!
         clearInvocations(passwordEncoder)
     }
@@ -110,7 +110,7 @@ class LoginTest @Autowired constructor(
         listOf(
             body(username = " "),
             body(password = ""),
-            """{"username":"Jun227"}""",
+            """{"username":"user1234"}""",
         ).forEach { invalid ->
             login(invalid).andExpect {
                 status { isBadRequest() }
@@ -132,7 +132,7 @@ class LoginTest @Autowired constructor(
             jsonPath("$.message") { value("아이디 또는 비밀번호가 올바르지 않습니다.") }
         }
 
-    private fun body(username: String = "Jun227", password: String = PASSWORD) =
+    private fun body(username: String = "user1234", password: String = PASSWORD) =
         """{"username":"$username","password":"$password"}"""
 
     companion object {

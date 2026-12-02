@@ -127,8 +127,8 @@ class ApiProjectRepositoryMySqlTest @Autowired constructor(
 
     @Test
     fun `관리자 목록은 상태, 구분, 분야, 키워드로 거르고 null이면 거르지 않는다`() {
-        val junseo = userRepository.saveUser("junseo").id!!
-        val project = projectRepository.saveAndFlush(project(junseo, "급식_알리미"))
+        val example = userRepository.saveUser("example").id!!
+        val project = projectRepository.saveAndFlush(project(example, "급식_알리미"))
         // 신청자 행이 없는 프로젝트도 목록에서 빠지지 않는다(left join).
         val orphan = projectRepository.saveAndFlush(project(999L, "급식x알리미"))
         fieldRepository.saveAndFlush(ApiProjectField(project.id!!, ApiKeyField.SCHEDULE, "테스트 목적", ApplicationType.FIRST, NOW))
@@ -145,8 +145,8 @@ class ApiProjectRepositoryMySqlTest @Autowired constructor(
         assertEquals(setOf(ApiKeyField.SCHEDULE), search(fields = listOf(ApiKeyField.SCHEDULE, ApiKeyField.MEAL)))
         // 밑줄은 와일드카드가 아니라 글자 그대로 찾는다.
         assertEquals(setOf(ApiKeyField.SCHEDULE, ApiKeyField.STUDENT), search(keyword = "급식_"))
-        // 신청자 이름(김준서)으로도 찾는다.
-        assertEquals(setOf(ApiKeyField.SCHEDULE, ApiKeyField.STUDENT), search(keyword = "준서"))
+        // 신청자 이름(홍길동)으로도 찾는다.
+        assertEquals(setOf(ApiKeyField.SCHEDULE, ApiKeyField.STUDENT), search(keyword = "길동"))
         assertEquals(setOf(ApiKeyField.TEACHER), search(keyword = "x알리"))
         assertEquals(emptySet(), search(keyword = "없는 이름"))
     }

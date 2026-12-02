@@ -48,11 +48,11 @@ class UpdateAfterConcurrentDeleteTest @Autowired constructor(
 
     @Test
     fun `학생 삭제가 커밋되기 전에 시작한 수정은 삭제가 끝나면 STUDENT_NOT_FOUND`() {
-        val id = studentRepository.save(Student(2315, "김준서", LocalDate.of(2009, 7, 28), "s@dsm.hs.kr")).id!!
+        val id = studentRepository.save(Student(2345, "홍길동", LocalDate.of(2000, 1, 1), "s@dsm.hs.kr")).id!!
 
         val result = updateWhileDeleting(
             delete = { studentRepository.deleteByIdReturningCount(id) },
-            update = { updateStudentUseCase.execute(id, StudentRequest(2315, "이준서", LocalDate.of(2009, 7, 28), "s@dsm.hs.kr")) },
+            update = { updateStudentUseCase.execute(id, StudentRequest(2345, "홍길순", LocalDate.of(2000, 1, 1), "s@dsm.hs.kr")) },
         )
 
         assertEquals(ErrorCode.STUDENT_NOT_FOUND, result)

@@ -48,7 +48,7 @@ class ReissueConcurrencyTest @Autowired constructor(
     @BeforeEach
     fun setUp() {
         userId = userRepository.save(
-            User("concurrent", passwordEncoder.encode(PASSWORD)!!, 2315, "장윤호", "concurrent@dsm.hs.kr"),
+            User("concurrent", passwordEncoder.encode(PASSWORD)!!, 2345, "김철수", "concurrent@dsm.hs.kr"),
         ).id!!
     }
 

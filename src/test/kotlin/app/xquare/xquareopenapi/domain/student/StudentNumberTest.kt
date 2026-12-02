@@ -14,18 +14,18 @@ class StudentNumberTest {
         assertEquals(1000, student(1000).studentNumber)
         assertEquals(3999, student(3999).studentNumber)
 
-        val student = student(2315)
-        student.update(1000, "김준서", BIRTH_DATE, EMAIL)
+        val student = student(2345)
+        student.update(1000, "홍길동", BIRTH_DATE, EMAIL)
         assertEquals(1000, student.studentNumber)
-        student.update(3999, "김준서", BIRTH_DATE, EMAIL)
+        student.update(3999, "홍길동", BIRTH_DATE, EMAIL)
         assertEquals(3999, student.studentNumber)
     }
 
     @Test
     fun `학번이 1000~3999를 벗어나면 INVALID_STUDENT_NUMBER`() {
-        listOf(999, 4000, 0, -2315).forEach { studentNumber ->
+        listOf(999, 4000, 0, -2345).forEach { studentNumber ->
             assertInvalid { student(studentNumber) }
-            assertInvalid { student(2315).update(studentNumber, "김준서", BIRTH_DATE, EMAIL) }
+            assertInvalid { student(2345).update(studentNumber, "홍길동", BIRTH_DATE, EMAIL) }
         }
     }
 
@@ -34,10 +34,10 @@ class StudentNumberTest {
         assertEquals(ErrorCode.INVALID_STUDENT_NUMBER, e.errorCode)
     }
 
-    private fun student(studentNumber: Int) = Student(studentNumber, "김준서", BIRTH_DATE, EMAIL)
+    private fun student(studentNumber: Int) = Student(studentNumber, "홍길동", BIRTH_DATE, EMAIL)
 
     companion object {
-        private val BIRTH_DATE = LocalDate.of(2009, 7, 28)
-        private const val EMAIL = "junseo@dsm.hs.kr"
+        private val BIRTH_DATE = LocalDate.of(2000, 1, 1)
+        private const val EMAIL = "example@dsm.hs.kr"
     }
 }
