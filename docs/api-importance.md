@@ -111,8 +111,8 @@ API 키 인증 자체(`ApiKeyAuthenticationFilter`, `X-API-Key` 검사·만료·
 
 | API | 핵심도 | 민감도 | 접근 | 이유 |
 |---|---|---|---|---|
-| `GET /clubs` | 중 | 높음 | 키(제한) | 분야 조회. 부원·팀장 학번·실명, 담당 교사 실명 |
-| `GET /clubs/{clubId}` | 중 | 높음 | 키(제한) | 분야 조회. 목록과 같은 필드 |
+| `GET /clubs` | 중 | 높음 | 키(교내) | 분야 조회. 부원·팀장 학번·실명, 담당 교사 실명 |
+| `GET /clubs/{clubId}` | 중 | 높음 | 키(교내) | 분야 조회. 목록과 같은 필드 |
 | `POST /clubs` | 하 | 낮음 | ADMIN | 기준 데이터 관리. 학생·교사 id |
 | `PATCH /clubs/{clubId}` | 하 | 낮음 | ADMIN | 기준 데이터 관리. 학생·교사 id |
 | `DELETE /clubs/{clubId}` | 하 | 없음 | ADMIN | 기준 데이터 관리 |
@@ -154,7 +154,7 @@ API 키 인증 자체(`ApiKeyAuthenticationFilter`, `X-API-Key` 검사·만료·
    - 프로젝트·키: `POST /projects`, `/projects/{projectId}/fields`, `/projects/{projectId}/api-key/reissue`, `/projects/{projectId}/api-key/renew`
    - 조회: `GET /meals`, `/meals/{mealId}`, `/timetables`, `/schedules`, `/schedules/{scheduleId}`
    - API 키 인증 필터(만료·분야 검사 포함)
-2. **개인정보 점검 우선 대상(민감도 높음)**: 학생·동아리·교직원 조회(키 제한 단계), 자습 감독 조회(키 교내 단계, 12/1 결정), `GET /users/me`, 관리자 신청 상세·승인·반려, 가입·OTP, 학생 등록·수정.
+2. **개인정보 점검 우선 대상(민감도 높음)**: 학생·교직원 조회(키 제한 단계), 동아리 조회(키 교내 단계, 12/4 결정), 자습 감독 조회(키 교내 단계, 12/1 결정), `GET /users/me`, 관리자 신청 상세·승인·반려, 가입·OTP, 학생 등록·수정.
 3. **나머지(핵심도 중·하)**: 관리자 승인 흐름과 사용 기록, 분야 조회는 정기 회귀 테스트로, 기준 데이터 관리 CRUD는 변경이 있을 때만 확인합니다.
 
 ## 검토할 점

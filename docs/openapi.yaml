@@ -5,7 +5,7 @@ info:
   description: |-
     노션 "xquare open API"의 API 명세서와 기능 명세서를 합쳐 만든 명세입니다. 두 명세서가 다르면 API 명세서를 따랐습니다.
 
-    권한: `security: []`인 API는 인증 없이 호출할 수 있습니다(동아리 로고 이미지 `GET /clubs/{clubId}/logo` 포함). `apiKeyAuth`인 조회 API는 `X-API-Key: <apiKey>`가 필요하고 액세스 토큰으로는 호출할 수 없습니다(`x-required-role: API_KEY`). API 키는 프로젝트마다 하나이고, 그 프로젝트에서 승인(`APPROVED`)된 분야(`ApiKeyField`)의 조회 API만 열 수 있습니다. 승인되지 않은 분야면 `403 API_KEY_FIELD_FORBIDDEN`입니다. 나머지는 `Authorization: Bearer <accessToken>`이 필요하며, 필요한 권한은 `x-required-role`(USER, ADMIN)에 적었습니다.
+    권한: `security: []`인 API는 인증 없이 호출할 수 있습니다(동아리 로고 이미지 `GET /clubs/{clubId}/logo` 포함). `apiKeyAuth`인 조회 API는 `X-API-Key: <apiKey>`가 필요합니다(`x-required-role: API_KEY`). 관리자 웹용으로 ADMIN 액세스 토큰(`bearerAuth`)도 분야와 상관없이 받지만, USER 토큰은 키가 없는 것과 같아 `401 INVALID_API_KEY`입니다. 유효한 ADMIN 토큰과 키가 함께 오면 토큰으로 인증하고 키는 보지 않습니다. 이 경로에서 Bearer 토큰을 보냈는데 `401 INVALID_API_KEY`가 오면 토큰 만료로 보고 재발급(`POST /auth/reissue`)합니다. API 키는 프로젝트마다 하나이고, 그 프로젝트에서 승인(`APPROVED`)된 분야(`ApiKeyField`)의 조회 API만 열 수 있습니다. 승인되지 않은 분야면 `403 API_KEY_FIELD_FORBIDDEN`입니다. 나머지는 `Authorization: Bearer <accessToken>`이 필요하며, 필요한 권한은 `x-required-role`(USER, ADMIN)에 적었습니다.
 tags:
 - name: 인증/인가
 - name: API 키
@@ -921,8 +921,8 @@ paths:
       tags:
       - API 키
       summary: 분야 신청
-      description: '내 프로젝트에 분야를 신청한다. 분야마다 사용 목적(`purpose`)을 받고, 선택으로 서비스 URL(`serviceUrl`)을 함께 받아 프로젝트의 값을 바꾼다. 공개(`PUBLIC`, 급식·시간표)·교내(`SCHOOL`, 일정·자습 감독)
-        분야는 바로 승인, 제한(`RESTRICTED`, 학생·동아리·교직원) 분야는 관리자 승인 대기다. 요청의 분야가 모두 공개(`MEAL`·`TIMETABLE`)면 이메일 인증 없이 신청할 수 있고(`emailVerifiedToken` 생략),
+      description: '내 프로젝트에 분야를 신청한다. 분야마다 사용 목적(`purpose`)을 받고, 선택으로 서비스 URL(`serviceUrl`)을 함께 받아 프로젝트의 값을 바꾼다. 공개(`PUBLIC`, 급식·시간표)·교내(`SCHOOL`, 일정·동아리·자습 감독)
+        분야는 바로 승인, 제한(`RESTRICTED`, 학생·교직원) 분야는 관리자 승인 대기다. 요청의 분야가 모두 공개(`MEAL`·`TIMETABLE`)면 이메일 인증 없이 신청할 수 있고(`emailVerifiedToken` 생략),
         교내·제한 분야가 하나라도 있으면 토큰이 필요하다. 프로젝트에 키가 아직 없으면 단계와 상관없이 이 요청에서 키를 발급해 원문을 `apiKey`에 담고(이 응답에서만 볼 수 있음, 60일 만료), 이미 있으면 null이다.
         승인 전(대기·반려) 분야의 조회 API는 키가 있어도 403 `API_KEY_FIELD_FORBIDDEN`이다. 프로젝트의 첫 신청 요청에 들어 있던 분야는 `FIRST`, 그 뒤 요청의 분야는 `ADDITIONAL`로
         구분해 저장한다(관리자 신청 목록에서 쓴다). 반려(`REJECTED`)된 분야는 다시 신청할 수 있고, 그러면 처음 신청할 때와 같은 상태로 돌아가며 반려 사유가 지워지고 사용 목적은 새 값으로
@@ -1150,6 +1150,7 @@ paths:
       operationId: getStudents
       security:
       - apiKeyAuth: []
+      - bearerAuth: []
       x-required-role: API_KEY
       parameters:
       - name: name
@@ -1345,6 +1346,7 @@ paths:
       operationId: getStudent
       security:
       - apiKeyAuth: []
+      - bearerAuth: []
       x-required-role: API_KEY
       parameters:
       - name: studentId
@@ -1574,6 +1576,7 @@ paths:
       operationId: getTeachers
       security:
       - apiKeyAuth: []
+      - bearerAuth: []
       x-required-role: API_KEY
       parameters:
       - name: name
@@ -1744,6 +1747,7 @@ paths:
       operationId: getTeacher
       security:
       - apiKeyAuth: []
+      - bearerAuth: []
       x-required-role: API_KEY
       parameters:
       - name: teacherId
@@ -1958,6 +1962,7 @@ paths:
       operationId: listSchedules
       security:
       - apiKeyAuth: []
+      - bearerAuth: []
       x-required-role: API_KEY
       parameters:
       - name: startDate
@@ -2091,6 +2096,7 @@ paths:
       operationId: getSchedule
       security:
       - apiKeyAuth: []
+      - bearerAuth: []
       x-required-role: API_KEY
       parameters:
       - &id005
@@ -2489,6 +2495,7 @@ paths:
       operationId: getStudySupervisors
       security:
       - apiKeyAuth: []
+      - bearerAuth: []
       x-required-role: API_KEY
       parameters:
       - name: startDate
@@ -2567,6 +2574,7 @@ paths:
       operationId: getStudySupervisorByDay
       security:
       - apiKeyAuth: []
+      - bearerAuth: []
       x-required-role: API_KEY
       parameters:
       - name: date
@@ -3137,6 +3145,7 @@ paths:
       operationId: searchClubs
       security:
       - apiKeyAuth: []
+      - bearerAuth: []
       x-required-role: API_KEY
       parameters:
       - name: name
@@ -3365,6 +3374,7 @@ paths:
       operationId: getClub
       security:
       - apiKeyAuth: []
+      - bearerAuth: []
       x-required-role: API_KEY
       parameters:
       - name: clubId
@@ -4691,7 +4701,7 @@ components:
   schemas:
     ApiKeyField:
       type: string
-      description: '분야. STUDENT(학생, 제한), TEACHER(교직원, 제한), STUDY_SUPERVISOR(자습 감독, 교내), CLUB(동아리, 제한), SCHEDULE(일정, 교내), MEAL(급식, 공개), TIMETABLE(시간표, 공개).
+      description: '분야. STUDENT(학생, 제한), TEACHER(교직원, 제한), STUDY_SUPERVISOR(자습 감독, 교내), CLUB(동아리, 교내), SCHEDULE(일정, 교내), MEAL(급식, 공개), TIMETABLE(시간표, 공개).
         급식·시간표 조회 API는 키 없이도 열려 있고, MEAL·TIMETABLE은 신청해 두면 프로젝트에서 쓰는 분야로 기록되는 용도다(이메일 인증 없이 신청 즉시 승인)'
       enum:
       - STUDENT
