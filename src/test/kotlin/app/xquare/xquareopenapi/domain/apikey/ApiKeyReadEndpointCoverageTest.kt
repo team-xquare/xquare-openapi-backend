@@ -71,6 +71,8 @@ class ApiKeyReadEndpointCoverageTest @Autowired constructor(
             // 관리자 분야 신청 목록·상세. ADMIN 액세스 토큰으로 연다.
             "/admin/api-applications",
             "/admin/api-applications/{applicationId}",
+            // 관리자 사용자 목록. ADMIN 액세스 토큰으로 연다.
+            "/admin/users",
             // 로그인한 사용자 본인의 프로젝트 목록·상세. 액세스 토큰으로 연다.
             "/projects",
             "/projects/{projectId}",

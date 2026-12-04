@@ -72,7 +72,7 @@
 - Redis 장애면 `500 INTERNAL_SERVER_ERROR`(다른 Redis 장애와 같음). 토큰이 없거나 유효하지 않으면 `401 INVALID_TOKEN`. API 사용 기록은 `auth` 경로라 다른 인증 API처럼 남음.
 
 ### 구현하면서 정한 것 (내 정보, OPN-66)
-- 두 명세서에 API 정의가 없어 경로를 `GET /users/me`로 정함. 사용자 id는 요청으로 받지 않고 액세스 토큰의 `sub`에서 꺼냄. 권한은 USER·ADMIN 모두.
+- 두 명세서에 API 정의가 없어 경로를 `GET /users/me`로 정함. 사용자 id는 요청으로 받지 않고 액세스 토큰의 `sub`에서 꺼냄. 권한은 USER·ADMIN·SCHEDULE_MANAGER 모두.
 - 응답 필드는 `User`에 있는 값 중 비밀번호 해시를 뺀 `id`, `username`, `name`, `studentNumber`, `email`, `role`.
 - 토큰은 유효하지만 사용자가 DB에 없으면(탈퇴 API가 없어 DB에서 직접 지운 경우뿐) 토큰의 주인이 없다고 보고 `401 INVALID_TOKEN`으로 응답함. 404용 에러 코드를 새로 만들지 않음.
 
@@ -390,3 +390,18 @@
 - 상세 `GET /admin/api-usage-logs/{logId}`: ADMIN 전용(USER `403 FORBIDDEN`), 없으면 `404 API_USAGE_LOG_NOT_FOUND`. 목록 필드에 `projectName`(api_projects.name), `applicantName`(users.name), `applicantUsername`(users.username)을 더한다. 이름은 조회 시점의 값이다. 상세 조회도 관리자 조회라 사용 기록에 남지 않는다.
 - 인덱스는 프로젝트별 조회용 `(project_id, occurred_at)` 하나만 더했다. 단계는 값이 3개뿐이라 인덱스 효과가 적고, 사용자·오류 코드 필터는 기간 인덱스로 충분하다고 봤다.
 - 기존 DB는 `docs/schema/migrations/2026-11-28-api-usage-logs-detail.sql`을 배포 전에 적용해야 한다(`ddl-auto=validate`).
+
+### 구현하면서 정한 것 (권한 분리: 학생회·자치부는 일정만, 12/3)
+- 새 권한 `SCHEDULE_MANAGER`. `GET /users/me`와 관리자 API의 `role`에 이 문자열 그대로 나간다. 이름은 프런트와 확인이 필요하다.
+- 할 수 있는 것: 일정 등록·수정·삭제(`POST /schedules`, `PATCH /schedules/{id}`, `DELETE /schedules/{id}`) + USER가 할 수 있는 모든 것(프로젝트·키, 내 정보, 공지 조회 등). 나이스 일정 수정·삭제는 ADMIN과 같이 `409 NEIS_SCHEDULE_NOT_EDITABLE`.
+- 할 수 없는 것: 학생·교직원·급식·동아리·자습 감독·공지 등록·수정·삭제, `/admin/api-applications/**`, `/admin/api-usage-logs/**`, `/admin/users/**` → `403 FORBIDDEN`. 일정 외 API 키 조회 체인(`/students`, `/teachers`, `/clubs`, `/study-supervisors` GET·HEAD)도 토큰만으로는 열리지 않는다(`401 INVALID_API_KEY`). 이때 토큰은 없는 것과 같아서 같이 보낸 키로 인증된다(ADMIN 토큰처럼 키를 건너뛰지 않음).
+- 일정 조회(`GET`·`HEAD /schedules`, `/schedules/{id}`)는 SCHEDULE_MANAGER 토큰만으로 된다(12/4, 학생회·자치부 웹 요청). #85의 키 체인 토큰 인증을 그대로 쓰고, `JwtAuthenticationFilter`의 `scopedRoles`로 이 권한을 `SCHEDULE` 분야 경로에서만 받는다. 권한 검사도 그 경로만 `hasAnyAuthority(분야, ROLE_ADMIN, ROLE_SCHEDULE_MANAGER)`다. 급식·시간표 조회는 원래 공개라 토큰과 상관없이 200이다.
+- 권한 변경 `PATCH /admin/users/{userId}/role` `{ "role": "USER" | "ADMIN" | "SCHEDULE_MANAGER" }` → `200 { id, username, name, email, role }`. ADMIN 전용.
+  - 정의되지 않은 값(대소문자 다름, 숫자 순번 포함)·누락·null은 `400 INVALID_INPUT`. Jackson 기본값은 숫자를 enum 순번으로 받아 `1`이 ADMIN이 되므로 `Role`의 `@JsonCreator`로 이름만 받는다.
+  - 없는 사용자는 새 코드 `404 TARGET_USER_NOT_FOUND`("존재하지 않는 사용자입니다."). 기존 `USER_NOT_FOUND`는 메시지가 "가입되지 않은 이메일입니다."로 비밀번호 재설정용이라 재사용하지 않았다.
+  - 자기 자신은 바꿀 수 없다(`400 CANNOT_CHANGE_OWN_ROLE`). 요청한 ADMIN은 항상 남으므로 마지막 관리자가 스스로 내려가 관리자가 0명이 되는 일이 없다.
+  - 요청자와 대상 행을 id 순서로 잠그고 요청자의 DB 권한이 ADMIN인지 다시 본다(아니면 `403 FORBIDDEN`). 강등된 관리자의 토큰이 남은 1시간 동안 권한을 다시 바꾸는 것과, 두 관리자가 서로를 동시에 강등해 0명이 되는 것을 막는다.
+  - 바뀐 사용자의 이미 발급된 액세스 토큰은 만료(1시간)까지 이전 권한이다. 재로그인·재발급하면 새 권한이 들어간다.
+- 사용자 목록 `GET /admin/users?page=&size=`(PageResponse, id 오름차순, page 0~21474836, size 1~100). ADMIN 전용. 권한을 바꿀 대상을 찾는 용도라 검색 조건은 두지 않았다.
+- 관리자 사용자 API는 `/admin/api-usage-logs`처럼 사용 기록에 남기지 않는다(`ApiUsageLogCapture`의 업무 관리자 경로에 넣지 않음).
+- DB: `users.role`은 MySQL enum이라 `docs/schema/migrations/2026-12-04-schedule-manager-role.sql`을 배포 전에 적용한다.

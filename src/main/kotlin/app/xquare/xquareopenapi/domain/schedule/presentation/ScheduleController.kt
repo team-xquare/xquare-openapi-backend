@@ -38,7 +38,7 @@ import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
 import java.net.URI
 
-// 권한(조회는 SCHEDULE 분야가 승인된 API 키, 등록·수정·삭제는 ADMIN)은 SecurityConfig에서 검사한다.
+// 권한(조회는 SCHEDULE 분야가 승인된 API 키, 등록·수정·삭제는 ADMIN·SCHEDULE_MANAGER)은 SecurityConfig에서 검사한다.
 @Tag(name = "일정")
 @RestController
 @RequestMapping("/schedules")
@@ -55,8 +55,8 @@ class ScheduleController(
         operationId = "createSchedule",
         summary = "일정 등록",
         description = "학교 학사 일정을 등록합니다(source=SCHOOL). endDate(종료일)는 선택이고 생략하면 date와 같은 날입니다. " +
-            "endDate가 date보다 이르거나 기간이 date를 포함해 31일을 넘으면 400 INVALID_INPUT입니다. 권한: ADMIN.",
-        extensions = [Extension(properties = [ExtensionProperty(name = "required-role", value = "ADMIN")])],
+            "endDate가 date보다 이르거나 기간이 date를 포함해 31일을 넘으면 400 INVALID_INPUT입니다. 권한: ADMIN, SCHEDULE_MANAGER.",
+        extensions = [Extension(properties = [ExtensionProperty(name = "required-role", value = "SCHEDULE_MANAGER")])],
     )
     @ApiResponse(
         responseCode = "201",
@@ -124,8 +124,8 @@ class ScheduleController(
         operationId = "updateSchedule",
         summary = "일정 수정",
         description = "학교에서 직접 입력한 일정(source=SCHOOL)만 수정할 수 있습니다. 나이스 일정은 409 NEIS_SCHEDULE_NOT_EDITABLE을 반환합니다. " +
-            "등록과 같은 필드로 통째로 바꾸므로 endDate를 생략하면 하루짜리 일정(endDate = date)이 됩니다. 권한: ADMIN.",
-        extensions = [Extension(properties = [ExtensionProperty(name = "required-role", value = "ADMIN")])],
+            "등록과 같은 필드로 통째로 바꾸므로 endDate를 생략하면 하루짜리 일정(endDate = date)이 됩니다. 권한: ADMIN, SCHEDULE_MANAGER.",
+        extensions = [Extension(properties = [ExtensionProperty(name = "required-role", value = "SCHEDULE_MANAGER")])],
     )
     @ApiResponse(responseCode = "200", description = "수정됨")
     @ApiResponse(responseCode = "400", description = "INVALID_INPUT", content = [Content(schema = Schema(implementation = ErrorResponse::class))])
@@ -146,8 +146,8 @@ class ScheduleController(
     @Operation(
         operationId = "deleteSchedule",
         summary = "일정 삭제",
-        description = "학교에서 직접 입력한 일정(source=SCHOOL)만 삭제할 수 있습니다. 나이스 일정은 409 NEIS_SCHEDULE_NOT_EDITABLE을 반환합니다. 권한: ADMIN.",
-        extensions = [Extension(properties = [ExtensionProperty(name = "required-role", value = "ADMIN")])],
+        description = "학교에서 직접 입력한 일정(source=SCHOOL)만 삭제할 수 있습니다. 나이스 일정은 409 NEIS_SCHEDULE_NOT_EDITABLE을 반환합니다. 권한: ADMIN, SCHEDULE_MANAGER.",
+        extensions = [Extension(properties = [ExtensionProperty(name = "required-role", value = "SCHEDULE_MANAGER")])],
     )
     @ApiResponse(responseCode = "200", description = "삭제됨")
     @ApiResponse(responseCode = "400", description = "INVALID_INPUT", content = [Content(schema = Schema(implementation = ErrorResponse::class))])
