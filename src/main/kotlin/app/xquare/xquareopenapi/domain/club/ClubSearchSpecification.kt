@@ -36,7 +36,7 @@ object ClubSearchSpecification {
         cb.equal(root.get<ClubRoom>("room"), room)
     }
 
-    // 교직원 검색처럼 이름은 정확히 일치하는 것만 찾는다.
+    // 담당 선생님 이름은 정확히 일치하는 것만 찾는다. 교직원 검색의 이름은 OPN-172부터 부분 일치지만 이 필터는 바꾸지 않았다.
     private fun teacherNameIs(teacher: String) = Specification<Club> { root, _, cb ->
         cb.equal(root.get<Teacher>("teacher").get<String>("name"), teacher)
     }

@@ -80,7 +80,7 @@ class ApiKeyExpiryTest @Autowired constructor(
 
     @Test
     fun `만료된 키를 갱신하면 키 값은 그대로 두고 지금부터 60일 뒤로 늦춘다`() {
-        val project = saveApiKey(projectRepository, fieldRepository, userId, KEY, ApiKeyField.CLUB)
+        val project = saveApiKey(projectRepository, fieldRepository, userId, KEY, ApiKeyField.CLUB, issuedAt = ISSUED)
         clock.set(ISSUED.plusDays(70))
         mockMvc.get("/clubs") { header("X-API-Key", KEY) }.andExpect { jsonPath("$.code") { value("API_KEY_EXPIRED") } }
         val issuedAt = projectRepository.findById(project.id!!).orElseThrow().issuedAt
@@ -100,7 +100,7 @@ class ApiKeyExpiryTest @Autowired constructor(
 
     @Test
     fun `재발급한 키도 재발급 시각부터 60일 뒤에 만료된다`() {
-        val project = saveApiKey(projectRepository, fieldRepository, userId, KEY, ApiKeyField.CLUB)
+        val project = saveApiKey(projectRepository, fieldRepository, userId, KEY, ApiKeyField.CLUB, issuedAt = ISSUED)
         clock.set(ISSUED.plusDays(10))
 
         post("/projects/${project.id}/api-key/reissue", """{"emailVerifiedToken":"${token()}"}""").andExpect {
@@ -140,7 +140,7 @@ class ApiKeyExpiryTest @Autowired constructor(
 
     @Test
     fun `갱신은 이메일 인증이 필요하고 성공하면 토큰을 지운다`() {
-        val project = saveApiKey(projectRepository, fieldRepository, userId, KEY, ApiKeyField.CLUB)
+        val project = saveApiKey(projectRepository, fieldRepository, userId, KEY, ApiKeyField.CLUB, issuedAt = ISSUED)
         val expiresAt = projectRepository.findById(project.id!!).orElseThrow().expiresAt
 
         renew(project.id!!, "unknown-token").andExpect {
@@ -158,7 +158,7 @@ class ApiKeyExpiryTest @Autowired constructor(
     @Test
     fun `없거나 남의 프로젝트는 갱신할 수 없고 형식이 틀리면 INVALID_INPUT`() {
         val other = userRepository.saveUser("other")
-        val others = saveApiKey(projectRepository, fieldRepository, other.id!!, KEY, ApiKeyField.CLUB)
+        val others = saveApiKey(projectRepository, fieldRepository, other.id!!, KEY, ApiKeyField.CLUB, issuedAt = ISSUED)
 
         listOf(others.id!!, others.id!! + 100).forEach { projectId ->
             renew(projectId).andExpect {

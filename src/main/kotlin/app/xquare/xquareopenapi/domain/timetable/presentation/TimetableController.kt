@@ -35,7 +35,7 @@ class TimetableController(
     )
     @ApiResponse(responseCode = "200", description = "조회 성공")
     @ApiResponse(responseCode = "400", description = "INVALID_INPUT", content = [Content(schema = Schema(implementation = ErrorResponse::class))])
-    @ApiResponse(responseCode = "502", description = "TIMETABLE_UNAVAILABLE", content = [Content(schema = Schema(implementation = ErrorResponse::class))])
+    @ApiResponse(responseCode = "503", description = "TIMETABLE_UNAVAILABLE", content = [Content(schema = Schema(implementation = ErrorResponse::class))])
     fun getTimetable(@ParameterObject @ModelAttribute @Valid request: TimetableSearchRequest): TimetableResponse =
         getTimetableUseCase.execute(request)
 }
