@@ -5,7 +5,7 @@ info:
   description: |-
     노션 "xquare open API"의 API 명세서와 기능 명세서를 합쳐 만든 명세입니다. 두 명세서가 다르면 API 명세서를 따랐습니다.
 
-    권한: `security: []`인 API는 인증 없이 호출할 수 있습니다. `apiKeyAuth`인 조회 API는 `X-API-Key: <apiKey>`가 필요합니다(`x-required-role: API_KEY`). 관리자 웹용으로 ADMIN 액세스 토큰(`bearerAuth`)도 분야와 상관없이 받지만, USER 토큰은 키가 없는 것과 같아 `401 INVALID_API_KEY`입니다. 유효한 ADMIN 토큰과 키가 함께 오면 토큰으로 인증하고 키는 보지 않습니다. API 키는 프로젝트마다 하나이고, 그 프로젝트에서 승인(`APPROVED`)된 분야(`ApiKeyField`)의 조회 API만 열 수 있습니다. 승인되지 않은 분야면 `403 API_KEY_FIELD_FORBIDDEN`입니다. 나머지는 `Authorization: Bearer <accessToken>`이 필요하며, 필요한 권한은 `x-required-role`(USER, ADMIN)에 적었습니다.
+    권한: `security: []`인 API는 인증 없이 호출할 수 있습니다. `apiKeyAuth`인 조회 API는 `X-API-Key: <apiKey>`가 필요합니다(`x-required-role: API_KEY`). 관리자 웹용으로 ADMIN 액세스 토큰(`bearerAuth`)도 분야와 상관없이 받지만, USER 토큰은 키가 없는 것과 같아 `401 INVALID_API_KEY`입니다. 유효한 ADMIN 토큰과 키가 함께 오면 토큰으로 인증하고 키는 보지 않습니다. 이 경로에서 Bearer 토큰을 보냈는데 `401 INVALID_API_KEY`가 오면 토큰 만료로 보고 재발급(`POST /auth/reissue`)합니다. API 키는 프로젝트마다 하나이고, 그 프로젝트에서 승인(`APPROVED`)된 분야(`ApiKeyField`)의 조회 API만 열 수 있습니다. 승인되지 않은 분야면 `403 API_KEY_FIELD_FORBIDDEN`입니다. 나머지는 `Authorization: Bearer <accessToken>`이 필요하며, 필요한 권한은 `x-required-role`(USER, ADMIN)에 적었습니다.
 tags:
 - name: 인증/인가
 - name: API 키

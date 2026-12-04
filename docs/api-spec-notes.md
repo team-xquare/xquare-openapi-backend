@@ -102,7 +102,7 @@
 - 분야 신청 구분(`application_type`): 프로젝트에 신청 기록이 하나도 없을 때 들어온 요청의 분야는 `FIRST`, 그 뒤 요청의 분야는 `ADDITIONAL`. 신청할 때 정하고 반려 후 재신청해도 바꾸지 않는다(관리자 목록의 "첫 신청 / 분야 추가")
 - 반려된 분야는 다시 신청할 수 있다(`REJECTED` → 처음 신청할 때와 같은 상태, 반려 사유·처리 기록 초기화, 사용 목적은 새 값)
 - 기존 사용자당 키 1개 구조(`api_keys`, `api_key_applications`, `/api-keys`, `/api-key-applications`)는 새 구조로 대체하고 지웠다. 스테이징에도 데이터가 없어 이관하지 않는다
-- 키 체인 조회 API(학생·교직원·동아리·자습 감독·일정 `GET`·`HEAD`)는 관리자 웹용으로 ADMIN 액세스 토큰(`Authorization: Bearer`)도 분야 승인과 상관없이 받는다(12/2). USER 토큰·잘못되거나 만료된 토큰만 보내면 키가 없는 것과 같게 `401 INVALID_API_KEY`(키 체인의 기존 응답 유지, 토큰이 유효한지 드러내지 않음). 유효한 ADMIN 토큰과 키가 함께 오면 토큰으로 인증하고 키는 보지 않으며, 사용 기록에는 관리자 user_id만 남고 프로젝트·키 접두사는 비고 단계는 경로대로다
+- 키 체인 조회 API(학생·교직원·동아리·자습 감독·일정 `GET`·`HEAD`)는 관리자 웹용으로 ADMIN 액세스 토큰(`Authorization: Bearer`)도 분야 승인과 상관없이 받는다(12/2). USER 토큰·잘못되거나 만료된 토큰만 보내면 키가 없는 것과 같게 `401 INVALID_API_KEY`(키 체인의 기존 응답 유지, 토큰이 유효한지 드러내지 않음). 유효한 ADMIN 토큰과 키가 함께 오면 토큰으로 인증하고 키는 보지 않으며, 사용 기록에는 관리자 user_id만 남고 프로젝트·키 접두사는 비고 단계는 경로대로다. 만료된 ADMIN 토큰도 이 경로에서는 `INVALID_TOKEN`이 아니라 `401 INVALID_API_KEY`이므로, 프론트는 이 경로에서 Bearer 토큰을 보냈는데 `401 INVALID_API_KEY`가 오면 토큰 만료로 보고 재발급(`POST /auth/reissue`)한다
 
 ### 구현하면서 정한 것
 - 테이블: `api_projects`(프로젝트 = 키 1개, `key_hash`는 첫 분야 신청 전 null), `api_project_fields`(프로젝트의 분야별 사용 목적·구분·신청·승인 상태). 스키마는 `docs/schema/api_projects.sql`, 기존 DB 변경은 `docs/schema/migrations/2026-11-28-project-structure.sql`
