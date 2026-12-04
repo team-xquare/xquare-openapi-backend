@@ -122,6 +122,7 @@ class SecurityConfig {
                 authorize(HttpMethod.DELETE, "/teachers/*", hasRole(ADMIN))
                 authorize(HttpMethod.POST, "/meals", hasRole(ADMIN))
                 authorize(HttpMethod.PATCH, "/meals/*", hasRole(ADMIN))
+                authorize(HttpMethod.DELETE, "/meals/*", hasRole(ADMIN))
                 // 일정 등록·수정·삭제는 학생회·자치부(SCHEDULE_MANAGER)도 할 수 있다. 다른 관리자 API는 ADMIN만이다.
                 authorize(HttpMethod.POST, "/schedules", hasAnyRole(ADMIN, SCHEDULE_MANAGER))
                 authorize(HttpMethod.PATCH, "/schedules/*", hasAnyRole(ADMIN, SCHEDULE_MANAGER))

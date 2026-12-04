@@ -102,6 +102,8 @@ class ScheduleManagerRoleTest @Autowired constructor(
             HttpMethod.DELETE to "/teachers/1",
             HttpMethod.POST to "/notices",
             HttpMethod.POST to "/meals",
+            HttpMethod.PATCH to "/meals/1",
+            HttpMethod.DELETE to "/meals/1",
             HttpMethod.POST to "/clubs",
             HttpMethod.POST to "/study-supervisors",
             HttpMethod.GET to "/admin/api-applications",

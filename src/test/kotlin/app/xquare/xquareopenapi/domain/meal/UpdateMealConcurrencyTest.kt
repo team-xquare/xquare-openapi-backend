@@ -47,6 +47,7 @@ class UpdateMealConcurrencyTest @Autowired constructor(
         val meal = mealRepository.save(meal(ORIGINAL_DATE, "옮길밥"))
 
         val (created, moved) = overlap(
+            pauseOn = marker.id!!,
             earlier = { createMealUseCase.execute(request(MARKER_DATE, "등록밥")) },
             later = { updateMealUseCase.execute(meal.id!!, request(MARKER_DATE, "옮길밥")) },
         )
@@ -61,10 +62,11 @@ class UpdateMealConcurrencyTest @Autowired constructor(
 
     @RepeatedTest(3)
     fun `수정이 먼저 급식 없음 표시를 잠그면 그 날짜의 등록은 기다렸다가 MEAL_ALREADY_EXISTS이고 옮긴 급식이 남는다`() {
-        mealRepository.save(Meal.noMeal(MARKER_DATE))
+        val marker = mealRepository.save(Meal.noMeal(MARKER_DATE))
         val meal = mealRepository.save(meal(ORIGINAL_DATE, "옮길밥"))
 
         val (moved, created) = overlap(
+            pauseOn = marker.id!!,
             earlier = { updateMealUseCase.execute(meal.id!!, request(MARKER_DATE, "옮길밥")) },
             later = { createMealUseCase.execute(request(MARKER_DATE, "등록밥")) },
         )
@@ -80,11 +82,12 @@ class UpdateMealConcurrencyTest @Autowired constructor(
 
     @RepeatedTest(3)
     fun `같은 급식 없음 날짜로 옮기는 수정이 겹치면 먼저 잠근 쪽만 옮기고 늦은 쪽은 MEAL_ALREADY_EXISTS`() {
-        mealRepository.save(Meal.noMeal(MARKER_DATE))
+        val marker = mealRepository.save(Meal.noMeal(MARKER_DATE))
         val first = mealRepository.save(meal(ORIGINAL_DATE, "먼저밥"))
         val second = mealRepository.save(meal(OTHER_DATE, "나중밥"))
 
         val (earlier, later) = overlap(
+            pauseOn = marker.id!!,
             earlier = { updateMealUseCase.execute(first.id!!, request(MARKER_DATE, "먼저밥")) },
             later = { updateMealUseCase.execute(second.id!!, request(MARKER_DATE, "나중밥")) },
         )
@@ -97,14 +100,35 @@ class UpdateMealConcurrencyTest @Autowired constructor(
         )
     }
 
-    // earlier가 표시 행을 잠근 채로, later가 그 잠금을 기다리기 시작할 때까지 멈췄다가 이어서 커밋한다.
-    private fun <A, B> overlap(earlier: () -> A, later: () -> B): Pair<Result<A>, Result<B>> {
+    @RepeatedTest(3)
+    fun `급식 없음 표시를 수정하는 중에 다른 수정이 그 날짜로 옮겨 와 표시를 지우면 기다렸다가 MEAL_NOT_FOUND`() {
+        val marker = mealRepository.save(Meal.noMeal(MARKER_DATE))
+        val meal = mealRepository.save(meal(ORIGINAL_DATE, "옮길밥"))
+
+        val (moved, edited) = overlap(
+            pauseOn = marker.id!!,
+            earlier = { updateMealUseCase.execute(meal.id!!, request(MARKER_DATE, "옮길밥")) },
+            later = { updateMealUseCase.execute(marker.id!!, request(MARKER_DATE, "표시수정밥")) },
+        )
+
+        moved.getOrThrow()
+        // 잠그지 않고 읽으면 지워진 행을 UPDATE해 0행이 되고, XquareException이 아닌 500이 난다.
+        assertEquals(ErrorCode.MEAL_NOT_FOUND, edited.errorCode())
+        assertEquals(
+            mapOf(ORIGINAL_DATE to emptyList(), MARKER_DATE to listOf("옮길밥")),
+            mealRepository.findAll().associate { it.date to it.lunch },
+        )
+    }
+
+    // earlier가 표시 행(pauseOn)을 잠근 채로, later가 그 잠금을 기다리기 시작할 때까지 멈췄다가 이어서 커밋한다.
+    // 수정은 자기 행도 findByIdForUpdate로 잠그므로, 첫 호출이 아니라 표시 행을 잠근 호출에서 멈춘다.
+    private fun <A, B> overlap(pauseOn: Long, earlier: () -> A, later: () -> B): Pair<Result<A>, Result<B>> {
         val executor = Executors.newFixedThreadPool(2)
         val locked = CountDownLatch(1)
         val first = AtomicBoolean(true)
         doAnswer { invocation ->
             val found = mockingDetails(spiedMealRepository).mockCreationSettings.defaultAnswer.answer(invocation)
-            if (first.getAndSet(false)) {
+            if (invocation.getArgument<Long>(0) == pauseOn && first.getAndSet(false)) {
                 locked.countDown()
                 jdbcTemplate.awaitBlockedSession()
             }
