@@ -1954,7 +1954,7 @@ paths:
       tags:
       - 일정
       summary: 학사 일정 목록 조회
-      description: '시작일과 종료일을 포함해 최대 92일의 학사 일정을 날짜 오름차순, 같은 날짜는 id 오름차순으로 반환한다. 결과가 없으면 빈 배열이다. NEIS와 SCHOOL 일정을 모두 반환하며 500건을 넘으면 일부 목록 대신 400을 반환한다. 기간을 나눠 조회할 수 있지만 하루에 500건을 넘는 날짜는 목록으로 조회할 수 없다. 권한: API 키(SCHEDULE 분야 승인).'
+      description: '시작일과 종료일을 포함해 최대 92일의 조회 기간과 하루라도 겹치는 학사 일정(일정 시작일 <= finishDate, 일정 종료일 >= startDate)을 일정 시작일 오름차순, 같은 날짜는 id 오름차순으로 반환한다. 조회 기간 전에 시작해 기간 안에서 끝나는 일정도 포함한다. 결과가 없으면 빈 배열이다. NEIS와 SCHOOL 일정을 모두 반환하며 500건을 넘으면 일부 목록 대신 400을 반환한다. 기간을 나눠 조회할 수 있지만(여러 날에 걸친 일정은 겹치는 기간마다 나온다) 하루에 500건을 넘는 날짜는 목록으로 조회할 수 없다. 권한: API 키(SCHEDULE 분야 승인).'
       operationId: listSchedules
       security:
       - apiKeyAuth: []
@@ -2019,6 +2019,7 @@ paths:
       - 일정
       summary: 일정 등록
       description: '학사 일정을 등록한다. 시간표는 컴시간 알리미, 자습 감독은 /study-supervisors에서 따로 다루므로 학사 일정만 담당한다. 제목은 1~50자(공백만은 불가)이며 content는 생략 가능하고 1000자까지다.
+        date는 시작일, endDate는 종료일이다. endDate는 선택이고 생략하거나 null이면 date와 같은 날(하루짜리 일정)이다. endDate가 date보다 이르거나 기간이 date를 포함해 31일을 넘으면 400.
         등록한 일정은 학교 일정(source=SCHOOL)이며, 같은 날짜·제목의 나이스 일정이 있어도 막지 않는다. 권한: ADMIN'
       operationId: createSchedule
       security:
@@ -2047,7 +2048,7 @@ paths:
                 format: uri
               example: /schedules/1
         '400':
-          description: '`INVALID_INPUT`: date·title 누락 또는 null, 날짜 형식 오류, 1000-01-01~9999-12-31 밖의 date, title이 공백이거나 50자 초과, content 1000자 초과, JSON 파싱 실패'
+          description: '`INVALID_INPUT`: date·title 누락 또는 null, 날짜 형식 오류, 1000-01-01~9999-12-31 밖의 date·endDate, endDate가 date보다 이름(`endDateNotBeforeDate`), 기간이 date를 포함해 31일 초과(`withinMaxSpan`), title이 공백이거나 50자 초과, content 1000자 초과, JSON 파싱 실패'
           content:
             application/json:
               schema:
@@ -2163,7 +2164,8 @@ paths:
       - 일정
       summary: 일정 수정
       description: '학교에서 직접 입력한 일정(source=SCHOOL)만 수정할 수 있다. 나이스에서 동기화한 일정은 409를 반환한다. 제목 1~50자, content 생략 가능(1000자까지).
-        등록과 같은 값을 모두 받아 통째로 바꾼다. content를 생략하거나 null로 보내면 기존 내용을 지운다. 권한: ADMIN'
+        등록과 같은 값을 모두 받아 통째로 바꾼다. content를 생략하거나 null로 보내면 기존 내용을 지우고, endDate를 생략하거나 null로 보내면 하루짜리 일정(endDate = date)이 된다.
+        endDate 규칙은 등록과 같다(date 이후, date를 포함해 31일까지). 권한: ADMIN'
       operationId: updateSchedule
       security:
       - bearerAuth: []
@@ -2186,7 +2188,7 @@ paths:
               example:
                 message: 수정되었습니다.
         '400':
-          description: '`INVALID_INPUT`: date·title 누락 또는 null, 날짜 형식 오류, 1000-01-01~9999-12-31 밖의 date, title이 공백이거나 50자 초과, content 1000자 초과, JSON 파싱 실패, scheduleId가 숫자가 아님'
+          description: '`INVALID_INPUT`: date·title 누락 또는 null, 날짜 형식 오류, 1000-01-01~9999-12-31 밖의 date·endDate, endDate가 date보다 이름(`endDateNotBeforeDate`), 기간이 date를 포함해 31일 초과(`withinMaxSpan`), title이 공백이거나 50자 초과, content 1000자 초과, JSON 파싱 실패, scheduleId가 숫자가 아님'
           content:
             application/json:
               schema:
@@ -5506,8 +5508,15 @@ components:
         date:
           type: string
           format: date
-          description: 일정 날짜
+          description: 일정 시작일
           example: '2026-09-05'
+        endDate:
+          type:
+          - string
+          - 'null'
+          format: date
+          description: 일정 종료일(생략·null이면 date와 같은 날). date 이후여야 하고, 기간은 date를 포함해 31일까지
+          example: '2026-09-07'
         title:
           type: string
           minLength: 1
@@ -5530,8 +5539,15 @@ components:
         date:
           type: string
           format: date
-          description: 일정 날짜
+          description: 일정 시작일
           example: '2026-09-12'
+        endDate:
+          type:
+          - string
+          - 'null'
+          format: date
+          description: 일정 종료일(생략·null이면 date와 같은 날로 바뀐다). date 이후여야 하고, 기간은 date를 포함해 31일까지
+          example: '2026-09-13'
         title:
           type: string
           minLength: 1
@@ -5550,6 +5566,7 @@ components:
       required:
       - id
       - date
+      - endDate
       - title
       - source
       properties:
@@ -5560,8 +5577,13 @@ components:
         date:
           type: string
           format: date
-          description: 일정 날짜
+          description: 일정 시작일
           example: '2026-09-05'
+        endDate:
+          type: string
+          format: date
+          description: 일정 종료일. 하루짜리 일정과 나이스 일정은 date와 같다
+          example: '2026-09-07'
         title:
           type: string
           example: 체육대회

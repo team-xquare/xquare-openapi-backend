@@ -242,6 +242,15 @@
   - 행사명은 100자, 내용은 1000자를 넘으면 잘라서 저장한다(컬럼 길이). 나이스 행사명 길이 제한은 확인 못 함.
   - 주말 휴업일(`토요휴업일` 등)도 나이스가 주면 그대로 일정으로 저장한다. 걸러낼지는 정하지 않았다.
 
+### 구현하면서 정한 것 (일정 종료일, OPN-171)
+- 일정에 종료일 `endDate`를 더했다. `date`는 시작일이다. 등록·수정 요청의 `endDate`는 선택이고, 생략하거나 null이면 `date`와 같은 날(하루짜리)로 저장한다. 수정은 통째로 바꾸므로 `endDate`를 생략하면 기존 종료일을 남기지 않고 하루짜리가 된다.
+- `endDate`가 `date`보다 이르면 `400 INVALID_INPUT`(`endDateNotBeforeDate: endDate는 date와 같거나 그 뒤여야 합니다.`), 기간이 `date`를 포함해 31일을 넘으면 `400 INVALID_INPUT`(`withinMaxSpan: 일정 기간은 date를 포함해 31일까지입니다.`). 기존 `INVALID_DATE_RANGE`는 메시지가 "조회 기간이 올바르지 않습니다."라 요청 본문 검증에 맞지 않아 쓰지 않고, 다른 본문 검증(교직원의 학년·반 짝 검사 등)과 같은 `INVALID_INPUT`으로 했다. 31일 상한은 `Schedule.MAX_SPAN_DAYS`다.
+- 응답(목록·단건)에 `endDate`를 항상 넣는다. 하루짜리 일정과 나이스 일정은 `date`와 같다. 나이스 동기화는 하루짜리로 만들고, (날짜, 행사명)으로 같은 일정을 찾는 방식은 그대로다.
+- 목록 조회는 조회 기간과 하루라도 겹치는 일정을 모두 준다(`date <= finishDate`이고 `endDate >= startDate`). 정렬은 시작일, 같은 시작일은 id 순. 조회 기간을 나눠 부르면 여러 날에 걸친 일정은 겹치는 기간마다 나온다. 500건 상한은 겹치는 일정 수 기준이다.
+- 쿼리는 `schedule_date between (startDate - 30일) and finishDate and end_date >= startDate`다. 종료일이 시작일로부터 30일 안이라 그보다 먼저 시작한 일정은 겹칠 수 없어서, 시작일 하한을 걸어 읽는 범위를 조회 기간 + 30일로 묶었다. 하한은 1000-01-01 아래로 내리지 않는다.
+- 인덱스: 기존 `idx_schedules_source_date (source, schedule_date)`는 `source`가 앞이라 출처 조건이 없는 목록 조회에 쓰이지 않는다(이 변경 전에도 같았다). 목록 조회용 `idx_schedules_date (schedule_date)`를 더했다. MySQL `EXPLAIN`은 이 서버에 MySQL이 없어 확인하지 못했다.
+- DB: `end_date date not null default (schedule_date)`. 기존 DB는 `docs/schema/migrations/2026-12-04-schedule-end-date.sql`(컬럼 추가 → 기존 행 `end_date = schedule_date` → NOT NULL·기본값 → 인덱스)을 새 앱 배포 전에 적용한다. 기본값은 SQL 적용 뒤 새 앱으로 바뀌기 전까지 이전 앱이 `end_date` 없이 넣는 행(04:10 나이스 동기화, 관리자 등록)도 하루짜리로 저장되게 하려고 넣었다. 테스트 DB(H2, `create-drop`)는 엔티티에서 테이블을 만들어 이 SQL을 쓰지 않는다. 배포 DDL과 변경 스크립트는 `ScheduleSchemaMySqlTest`(Testcontainers, CI에서만)가 확인한다.
+
 ### 구현하면서 정한 것 (자습 감독, #27)
 - 날짜 하나에 자습 감독 정보 하나다(`study_supervisors.supervision_date` unique `uk_study_supervisors_supervision_date`). id는 그 날짜 정보의 id이고, 층별 배정은 `study_supervisor_assignments`에 따로 둔다.
 - `floor`는 명세 예시대로 2~4층만 받는다. 다른 값은 `400 INVALID_INPUT`. 실제 층이 정해지면 `StudySupervisor.FLOORS`와 `StudySupervisorAssignmentRequest`의 범위 상수만 고치면 된다.
