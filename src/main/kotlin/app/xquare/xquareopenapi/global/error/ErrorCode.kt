@@ -53,6 +53,8 @@ enum class ErrorCode(
     SUPERVISION_ALREADY_EXISTS(HttpStatus.CONFLICT, "해당 날짜의 자습 감독 정보가 이미 존재합니다."),
     NOTICE_NOT_FOUND(HttpStatus.NOT_FOUND, "이미 삭제되었거나 존재하지 않는 공지입니다."),
     CONCURRENT_UPDATE(HttpStatus.CONFLICT, "동시에 수정되어 처리하지 못했습니다. 다시 시도해 주세요."),
-    TIMETABLE_UNAVAILABLE(HttpStatus.BAD_GATEWAY, "나이스에서 시간표를 가져오지 못했습니다. 잠시 후 다시 시도해 주세요."),
+    // 502·504가 아니라 503이다. 서버 앞의 Cloudflare는 origin이 보낸 502·504를 자기 오류 페이지(text/plain "error code: 502")로 바꿔
+    // 이 JSON이 클라이언트에 가지 않는다(바꾸지 않는 설정은 Enterprise 전용). 503은 origin 응답을 그대로 전달한다. 외부 원천 장애를 알리는 오류 코드를 새로 만들 때도 503을 쓴다.
+    TIMETABLE_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "나이스에서 시간표를 가져오지 못했습니다. 잠시 후 다시 시도해 주세요."),
     API_USAGE_LOG_NOT_FOUND(HttpStatus.NOT_FOUND, "존재하지 않는 API 사용 기록입니다."),
 }
