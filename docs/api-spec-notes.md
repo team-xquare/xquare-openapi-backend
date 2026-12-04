@@ -65,6 +65,12 @@
 - 인증 토큰은 사용자를 찾은 뒤, 비밀번호를 바꾸기 전에 Redis `GETDEL`로 원자적으로 소비함. 같은 토큰으로 동시에 요청하면 하나만 지나가고 나머지는 `403 EMAIL_NOT_VERIFIED`. 소비한 뒤 리프레시 토큰 삭제·DB 커밋이 실패해 롤백돼도 토큰은 되살리지 않음(1회성 우선, OTP부터 다시). 회원가입처럼 커밋 뒤에 지우면 동시 요청 두 개가 모두 통과하고, 커밋 뒤 삭제 실패 시 토큰이 남아 재사용될 수 있어 바꿈(PR #42 리뷰).
 - 사용자 조회는 토큰의 이메일과 `users.email`의 정확한 일치(`findByEmail`). 가입이 토큰 이메일과 요청 이메일의 일치를 요구하므로 저장된 값과 토큰 값의 형식이 같음.
 
+### 구현하면서 정한 것 (로그아웃)
+- 두 명세서에 API 정의가 없어 `POST /auth/logout`(액세스 토큰 필요, USER·ADMIN)으로 정함. 요청 본문은 없고 사용자 id는 액세스 토큰의 `sub`에서 꺼냄. 성공 응답은 `200 {"message": "로그아웃되었습니다."}`.
+- Redis `refresh_token:{userId}`를 지워 재발급을 막음. 로그아웃 뒤 그 리프레시 토큰으로 재발급하면 기존과 같은 `401 INVALID_REFRESH_TOKEN`. 이미 지워졌거나 발급된 적이 없어도 `200`(멱등). 사용자당 리프레시 토큰이 하나라 다른 기기에서 로그인한 세션도 함께 재발급할 수 없게 됨.
+- 한계: 액세스 토큰은 상태를 저장하지 않는 JWT라 로그아웃해도 이미 발급된 액세스 토큰은 만료(최대 1시간)까지 유효함. 블랙리스트(`jti` 저장)는 만들지 않았고, 필요하면 후속 작업으로 함.
+- Redis 장애면 `500 INTERNAL_SERVER_ERROR`(다른 Redis 장애와 같음). 토큰이 없거나 유효하지 않으면 `401 INVALID_TOKEN`. API 사용 기록은 `auth` 경로라 다른 인증 API처럼 남음.
+
 ### 구현하면서 정한 것 (내 정보, OPN-66)
 - 두 명세서에 API 정의가 없어 경로를 `GET /users/me`로 정함. 사용자 id는 요청으로 받지 않고 액세스 토큰의 `sub`에서 꺼냄. 권한은 USER·ADMIN·SCHEDULE_MANAGER 모두.
 - 응답 필드는 `User`에 있는 값 중 비밀번호 해시를 뺀 `id`, `username`, `name`, `studentNumber`, `email`, `role`.
@@ -96,7 +102,7 @@
 - 분야 신청 구분(`application_type`): 프로젝트에 신청 기록이 하나도 없을 때 들어온 요청의 분야는 `FIRST`, 그 뒤 요청의 분야는 `ADDITIONAL`. 신청할 때 정하고 반려 후 재신청해도 바꾸지 않는다(관리자 목록의 "첫 신청 / 분야 추가")
 - 반려된 분야는 다시 신청할 수 있다(`REJECTED` → 처음 신청할 때와 같은 상태, 반려 사유·처리 기록 초기화, 사용 목적은 새 값)
 - 기존 사용자당 키 1개 구조(`api_keys`, `api_key_applications`, `/api-keys`, `/api-key-applications`)는 새 구조로 대체하고 지웠다. 스테이징에도 데이터가 없어 이관하지 않는다
-- 키 체인 조회 API(학생·교직원·동아리·자습 감독·일정 `GET`·`HEAD`)는 관리자 웹용으로 ADMIN 액세스 토큰(`Authorization: Bearer`)도 분야 승인과 상관없이 받는다(12/2). USER 토큰·잘못되거나 만료된 토큰만 보내면 키가 없는 것과 같게 `401 INVALID_API_KEY`(키 체인의 기존 응답 유지, 토큰이 유효한지 드러내지 않음). 유효한 ADMIN 토큰과 키가 함께 오면 토큰으로 인증하고 키는 보지 않으며, 사용 기록에는 관리자 user_id만 남고 프로젝트·키 접두사는 비고 단계는 경로대로다
+- 키 체인 조회 API(학생·교직원·동아리·자습 감독·일정 `GET`·`HEAD`)는 관리자 웹용으로 ADMIN 액세스 토큰(`Authorization: Bearer`)도 분야 승인과 상관없이 받는다(12/2). USER 토큰·잘못되거나 만료된 토큰만 보내면 키가 없는 것과 같게 `401 INVALID_API_KEY`(키 체인의 기존 응답 유지, 토큰이 유효한지 드러내지 않음). 유효한 ADMIN 토큰과 키가 함께 오면 토큰으로 인증하고 키는 보지 않으며, 사용 기록에는 관리자 user_id만 남고 프로젝트·키 접두사는 비고 단계는 경로대로다. 만료된 ADMIN 토큰도 이 경로에서는 `INVALID_TOKEN`이 아니라 `401 INVALID_API_KEY`이므로, 프론트는 이 경로에서 Bearer 토큰을 보냈는데 `401 INVALID_API_KEY`가 오면 토큰 만료로 보고 재발급(`POST /auth/reissue`)한다
 
 ### 구현하면서 정한 것
 - 테이블: `api_projects`(프로젝트 = 키 1개, `key_hash`는 첫 분야 신청 전 null), `api_project_fields`(프로젝트의 분야별 사용 목적·구분·신청·승인 상태). 스키마는 `docs/schema/api_projects.sql`, 기존 DB 변경은 `docs/schema/migrations/2026-11-28-project-structure.sql`
@@ -260,11 +266,12 @@
 ### 구현하면서 정한 것 (시간표, OPN-69)
 - 노션 명세에 시간표 API가 없다(일정 API 설명이 "시간표는 컴시간 알리미"라고만 적음). 컴시간 알리미는 공식 API가 없어서, 공식 API인 나이스 고등학교시간표(`hisTimetable`)를 쓰는 `GET /timetables`를 새로 만들었다. YAML에 추가했다.
 - 파라미터: `grade`(1~3), `classNum`(1~9) 필수, `date` 선택. `date`가 속한 주(월~일)를 준다. 생략하면 오늘(서울 시간). 범위는 학번 규칙과 같다. 어기거나 형식이 틀리면 `400 INVALID_INPUT`.
-- `date`는 서울 시간 오늘의 1년 전부터 1년 뒤까지(양 끝 포함)만 받는다. 벗어나면 나이스를 부르기 전에 `400 INVALID_INPUT`(1000-01-01~9999-12-31 밖이면 "date: 1000-01-01부터 9999-12-31까지의 날짜여야 합니다."). 이전에는 범위가 없어서 `+10000-01-01` 같은 값이 나이스 호출 중 예외로 `502 TIMETABLE_UNAVAILABLE`이 됐고, 키 없는 공개 경로로 날짜를 바꿔 가며 나이스를 계속 부를 수 있었다. 1년으로 정한 이유: 학년도 하나를 넘겨 다음 학기 시간표까지 볼 수 있으면서, 서로 다른 캐시 키(학년 3 x 반 9 x 주 106개 = 2,862개)가 한 시점에 10분 캐시로 묶이므로, 순차 호출이라면 나이스 호출 수가 그 수를 넘지 않는다. 같은 키의 동시 요청과 나이스 실패 중의 재호출(실패는 캐시하지 않는다)은 묶이지 않는다. 키별 동시 조회 합치기와 나이스 동시 호출 제한은 후속이다. 나이스 실패는 그대로 `502`다.
+- `date`는 서울 시간 오늘의 1년 전부터 1년 뒤까지(양 끝 포함)만 받는다. 벗어나면 나이스를 부르기 전에 `400 INVALID_INPUT`(1000-01-01~9999-12-31 밖이면 "date: 1000-01-01부터 9999-12-31까지의 날짜여야 합니다."). 이전에는 범위가 없어서 `+10000-01-01` 같은 값이 나이스 호출 중 예외로 `502 TIMETABLE_UNAVAILABLE`이 됐고, 키 없는 공개 경로로 날짜를 바꿔 가며 나이스를 계속 부를 수 있었다. 1년으로 정한 이유: 학년도 하나를 넘겨 다음 학기 시간표까지 볼 수 있으면서, 서로 다른 캐시 키(학년 3 x 반 9 x 주 106개 = 2,862개)가 한 시점에 10분 캐시로 묶이므로, 순차 호출이라면 나이스 호출 수가 그 수를 넘지 않는다. 같은 키의 동시 요청과 나이스 실패 중의 재호출(실패는 캐시하지 않는다)은 묶이지 않는다. 키별 동시 조회 합치기와 나이스 동시 호출 제한은 후속이다. 나이스 실패는 `503`이다(아래, 12/4 전에는 `502`).
 - 응답: `grade`, `classNum`, `startDate`(월), `finishDate`(일), `days`(수업 있는 날만 날짜 순, 각 날짜의 `periods`는 교시 순 `{period, subject}`). `subject`는 나이스 `ITRT_CNTNT`를 앞뒤 공백만 지워 그대로 준다.
 - 권한: 공개(PUBLIC). 12/1부터 `SecurityConfig`에서 `GET`·`HEAD /timetables`를 `permitAll`로 열어 토큰·키 없이 조회된다(처음에는 USER(로그인만)였다). 일정·자습 감독·동아리 조회와 달리 키 체인에 넣지 않는다. 일정은 교내 단계라 `X-API-Key`(SCHEDULE 승인)가 필요하고 JWT만으로는 `401 INVALID_API_KEY`다.
 - 저장하지 않고 요청 때 나이스에서 가져와 같은 (학년, 반, 주)는 10분 동안 서버 메모리에 둔다. DB에 저장하면 테이블·동기화 범위·삭제 규칙이 생기는데 조회 전용이고 관리자가 고칠 일이 없어서다. 캐시는 4096개가 차면 만료된 것부터 지우고, 그래도 차 있으면 통째로 비운다(범위가 시간에 따라 밀려 지난 주 키가 남을 때만 닿는다). 인스턴스마다 따로이고 재시작하면 비워진다.
-- 나이스 호출이 실패하면(오류 결과 코드, 형식 이상(`list_total_count`가 없거나 정수가 아님, 행의 날짜·교시·과목이 없거나 비었거나 읽을 수 없음), `list_total_count`보다 적게 받음, 네트워크 오류, `NEIS_API_KEY` 없음) `502 TIMETABLE_UNAVAILABLE`. 실패는 캐시하지 않는다. 데이터 없음(`INFO-200`)은 빈 `days`로 200.
+- 나이스 호출이 실패하면(오류 결과 코드, 형식 이상(`list_total_count`가 없거나 정수가 아님, 행의 날짜·교시·과목이 없거나 비었거나 읽을 수 없음), `list_total_count`보다 적게 받음, 네트워크 오류, `NEIS_API_KEY` 없음) `503 TIMETABLE_UNAVAILABLE`. 실패는 캐시하지 않는다. 데이터 없음(`INFO-200`)은 빈 `days`로 200.
+- 상태 코드를 `502`에서 `503`으로 바꿨다(OPN-168). 스테이징에서 `GET /timetables`가 `502`에 `content-type: text/plain`, 본문 `error code: 502`로 왔다. 서버에 `NEIS_API_KEY`가 없어 앱이 `502 TIMETABLE_UNAVAILABLE` JSON을 냈고, 서버 앞의 Cloudflare가 origin의 502를 자기 오류 페이지로 바꿨다. Cloudflare는 origin의 502·504를 자기 페이지로 바꾸며(https://developers.cloudflare.com/support/troubleshooting/http-status-codes/cloudflare-5xx-errors/error-502-504/), 바꾸지 않는 설정(Origin Error Page Pass-thru)은 Enterprise 요금제 전용이다(https://developers.cloudflare.com/api/resources/zones/subresources/settings/). 503은 origin 응답이 그대로 간다(https://developers.cloudflare.com/support/troubleshooting/http-status-codes/cloudflare-5xx-errors/error-503/). 그래서 프론트가 `{code, message}`를 받도록 `503`으로 했다. 업무 코드·메시지는 그대로다. `Retry-After` 헤더는 넣지 않았다.
 - 나이스 설정(`NeisProperties`, `NeisApiException`, `neisRestClient`)은 급식(#24)의 것을 그대로 쓴다.
 
 # 급식·동아리·공지

@@ -5,7 +5,7 @@ info:
   description: |-
     노션 "xquare open API"의 API 명세서와 기능 명세서를 합쳐 만든 명세입니다. 두 명세서가 다르면 API 명세서를 따랐습니다.
 
-    권한: `security: []`인 API는 인증 없이 호출할 수 있습니다. `apiKeyAuth`인 조회 API는 `X-API-Key: <apiKey>`가 필요합니다(`x-required-role: API_KEY`). 관리자 웹용으로 ADMIN 액세스 토큰(`bearerAuth`)도 분야와 상관없이 받고, 학생회·자치부 웹용으로 SCHEDULE_MANAGER 토큰은 일정 조회(`GET /schedules`, `GET /schedules/{scheduleId}`)에서만 받습니다. USER 토큰과 일정 외 경로의 SCHEDULE_MANAGER 토큰은 키가 없는 것과 같아 `401 INVALID_API_KEY`입니다. 유효한 ADMIN 토큰과 키가 함께 오면 토큰으로 인증하고 키는 보지 않습니다. API 키는 프로젝트마다 하나이고, 그 프로젝트에서 승인(`APPROVED`)된 분야(`ApiKeyField`)의 조회 API만 열 수 있습니다. 승인되지 않은 분야면 `403 API_KEY_FIELD_FORBIDDEN`입니다. 나머지는 `Authorization: Bearer <accessToken>`이 필요하며, 필요한 권한은 `x-required-role`(USER, ADMIN)에 적었습니다.
+    권한: `security: []`인 API는 인증 없이 호출할 수 있습니다. `apiKeyAuth`인 조회 API는 `X-API-Key: <apiKey>`가 필요합니다(`x-required-role: API_KEY`). 관리자 웹용으로 ADMIN 액세스 토큰(`bearerAuth`)도 분야와 상관없이 받고, 학생회·자치부 웹용으로 SCHEDULE_MANAGER 토큰은 일정 조회(`GET /schedules`, `GET /schedules/{scheduleId}`)에서만 받습니다. USER 토큰과 일정 외 경로의 SCHEDULE_MANAGER 토큰은 키가 없는 것과 같아 `401 INVALID_API_KEY`입니다. 유효한 ADMIN 토큰과 키가 함께 오면 토큰으로 인증하고 키는 보지 않습니다. 이 경로에서 Bearer 토큰을 보냈는데 `401 INVALID_API_KEY`가 오면 토큰 만료로 보고 재발급(`POST /auth/reissue`)합니다. API 키는 프로젝트마다 하나이고, 그 프로젝트에서 승인(`APPROVED`)된 분야(`ApiKeyField`)의 조회 API만 열 수 있습니다. 승인되지 않은 분야면 `403 API_KEY_FIELD_FORBIDDEN`입니다. 나머지는 `Authorization: Bearer <accessToken>`이 필요하며, 필요한 권한은 `x-required-role`(USER, ADMIN)에 적었습니다.
 tags:
 - name: 인증/인가
 - name: API 키
@@ -253,6 +253,41 @@ paths:
                   value:
                     code: INVALID_REFRESH_TOKEN
                     message: 리프레시 토큰이 없거나 만료 또는 폐기되었습니다. 재로그인이 필요합니다.
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /auth/logout:
+    post:
+      tags:
+      - 인증/인가
+      summary: 로그아웃
+      description: '액세스 토큰의 사용자 id(sub)로 그 사용자의 refreshToken(Redis `refresh_token:{userId}`)을 폐기해 재발급을 막는다. 요청 본문은 없다. 이미 폐기됐거나
+        발급된 적이 없어도 200이다(멱등). 로그아웃 뒤 그 refreshToken으로 재발급하면 401 INVALID_REFRESH_TOKEN이다. 사용자당 refreshToken이 하나라 다른 기기의 세션도
+        함께 재발급할 수 없게 된다. 액세스 토큰은 상태를 저장하지 않으므로(블랙리스트 없음) 이미 발급된 accessToken은 만료(최대 1시간)까지 유효하다(현재 구현 기준).
+        권한: USER, ADMIN.'
+      operationId: logout
+      security:
+      - bearerAuth: []
+      x-required-role: USER
+      responses:
+        '200':
+          description: 로그아웃 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+              example:
+                message: 로그아웃되었습니다.
+        '401':
+          description: '`INVALID_TOKEN`: 액세스 토큰이 없거나 유효하지 않음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                INVALID_TOKEN:
+                  value:
+                    code: INVALID_TOKEN
+                    message: 토큰이 없거나 유효하지 않습니다.
         '500':
           $ref: '#/components/responses/InternalServerError'
   /auth/password/reset:
@@ -2347,8 +2382,8 @@ paths:
                   value:
                     code: INVALID_INPUT
                     message: 'grade: 형식이 올바르지 않습니다.'
-        '502':
-          description: 'TIMETABLE_UNAVAILABLE: 나이스 호출 실패(오류 결과 코드, 응답 형식 이상, 일부만 받은 응답, 네트워크 오류, 서버에 NEIS_API_KEY 없음)'
+        '503':
+          description: 'TIMETABLE_UNAVAILABLE: 나이스 호출 실패(오류 결과 코드, 응답 형식 이상, 일부만 받은 응답, 네트워크 오류, 서버에 NEIS_API_KEY 없음). 이전에는 502였다. 서버 앞의 Cloudflare가 origin의 502를 자기 오류 페이지로 바꿔 이 JSON이 오지 않아서 503으로 바꿨다'
           content:
             application/json:
               schema:

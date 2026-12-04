@@ -71,7 +71,7 @@
 
 | API | 요청 필드 | 성공 응답 필드 | 현재 접근 | 변경 예정 |
 |---|---|---|---|---|
-| `GET /timetables` | `query:grade`, `query:classNum`, `query:date` | `grade`, `classNum`, `startDate`, `finishDate`, `days[].date`, `days[].periods[].period`, `days[].periods[].subject` | JWT 없음, API 키 없음(공개, 502 `TIMETABLE_UNAVAILABLE`일 수 있음) | — |
+| `GET /timetables` | `query:grade`, `query:classNum`, `query:date` | `grade`, `classNum`, `startDate`, `finishDate`, `days[].date`, `days[].periods[].period`, `days[].periods[].subject` | JWT 없음, API 키 없음(공개, 503 `TIMETABLE_UNAVAILABLE`일 수 있음) | — |
 
 ## 자습 감독
 

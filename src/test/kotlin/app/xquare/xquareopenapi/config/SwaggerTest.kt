@@ -70,6 +70,10 @@ class SwaggerTest @Autowired constructor(
             // 학생·교직원 조회 GET은 API 키 인증으로 재정의되므로 여기서 보지 않는다(아래 API 키 테스트가 확인).
             jsonPath("$.paths['/students'].post") { exists() }
             jsonPath("$.paths['/students'].post.security") { doesNotHaveJsonPath() }
+            // 로그아웃은 인증/인가 태그지만 공개 API가 아니라 액세스 토큰이 필요하다.
+            jsonPath("$.paths['/auth/logout'].post") { exists() }
+            jsonPath("$.paths['/auth/logout'].post.security") { doesNotHaveJsonPath() }
+            jsonPath("$.paths['/auth/logout'].post.x-required-role") { value("USER") }
         }
     }
 

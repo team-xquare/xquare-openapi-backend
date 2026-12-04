@@ -18,6 +18,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Import
 import org.springframework.context.annotation.Primary
+import org.springframework.http.MediaType
 import org.springframework.test.context.TestPropertySource
 import org.springframework.test.context.bean.override.mockito.MockitoBean
 import org.springframework.test.web.servlet.MockMvc
@@ -82,14 +83,16 @@ class TimetableTest @Autowired constructor(
     }
 
     @Test
-    fun `나이스에서 가져오지 못하면 502 TIMETABLE_UNAVAILABLE`() {
+    // 502가 아니라 503이다. 서버 앞의 Cloudflare가 origin의 502를 자기 오류 페이지로 바꿔 이 JSON이 프론트에 가지 않는다(OPN-168).
+    fun `나이스에서 가져오지 못하면 503 TIMETABLE_UNAVAILABLE`() {
         val monday = LocalDate.of(2027, 2, 1)
         `when`(neisTimetableClient.fetch(1, 1, monday, monday.plusDays(6))).thenThrow(NeisApiException("ERROR-500", "서버 오류"))
 
         mockMvc.get("/timetables?grade=1&classNum=1&date=2027-02-01") {
             header("Authorization", "Bearer $userToken")
         }.andExpect {
-            status { isBadGateway() }
+            status { isServiceUnavailable() }
+            content { contentTypeCompatibleWith(MediaType.APPLICATION_JSON) }
             jsonPath("$.code") { value("TIMETABLE_UNAVAILABLE") }
             jsonPath("$.message") { value("나이스에서 시간표를 가져오지 못했습니다. 잠시 후 다시 시도해 주세요.") }
         }
@@ -120,7 +123,7 @@ class TimetableTest @Autowired constructor(
 
     // 쿼리 값의 +는 URL에서 공백이 되므로 param()으로 넣는다. 시계는 2026-12-01(서울)로 고정이라 허용 범위는 2025-12-01~2027-12-01이다.
     @Test
-    fun `date가 오늘 앞뒤 1년 밖이면 나이스를 부르지 않고 400 INVALID_INPUT이고 502가 아니다`() {
+    fun `date가 오늘 앞뒤 1년 밖이면 나이스를 부르지 않고 400 INVALID_INPUT이고 TIMETABLE_UNAVAILABLE이 아니다`() {
         listOf("2025-11-30", "2027-12-02", "1500-01-01", "9999-12-31").forEach { date ->
             mockMvc.get("/timetables") {
                 param("grade", "1")
