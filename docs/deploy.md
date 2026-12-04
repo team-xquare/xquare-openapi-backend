@@ -11,7 +11,7 @@
 
 두 서버 모두 배포 폴더는 `/srv/xquare-openapi-backend`이고, 앱은 호스트 8080 포트로 열린다. 외부 도메인에서 이 포트로 보내는 프록시는 이 레포 밖에서 관리한다.
 
-앱 컨테이너는 root가 아니라 전용 사용자(`app`, uid 10001)로 실행된다(`Dockerfile`). 앱이 파일을 쓰지 않으므로 jar 읽기 권한만 있으면 된다. 이미지를 바꾼 뒤 `docker compose exec app id`가 `uid=10001(app)`인지 확인한다.
+앱 컨테이너는 root가 아니라 전용 사용자(`app`, uid 10001)로 실행된다(`Dockerfile`). 앱이 쓰는 파일은 동아리 로고뿐이고(아래 "동아리 로고 파일"), 그 밖에는 jar 읽기 권한만 있으면 된다. 이미지를 바꾼 뒤 `docker compose exec app id`가 `uid=10001(app)`인지 확인한다.
 
 ## 앞단 프록시와 포트 (서버에서 확인할 것)
 
@@ -116,8 +116,19 @@ compose의 모든 서비스가 `restart: unless-stopped`라 서버가 재부팅�
 - `JPA_DDL_AUTO=validate`
 - `CORS_ALLOWED_ORIGINS`: 프론트엔드 origin. 비우면 브라우저의 다른 origin 요청이 모두 막힌다.
 - 선택: `RESEND_API_KEY`, `MAIL_FROM`(없으면 OTP 메일 발송 실패), `NEIS_API_KEY`(없으면 급식·학사일정 동기화를 건너뜀). 그 밖의 키는 `src/main/resources/application.yaml` 참고.
+- `CLUB_LOGO_STORAGE_PATH`는 `.env`가 아니라 `compose.yml`이 넣는다(볼륨 경로와 맞아야 하므로). 위 "동아리 로고 파일" 참고.
 
 `.env`는 커밋하지 않고 서버에만 둔다. 값을 바꾼 뒤에는 `docker compose up -d app`으로 컨테이너를 다시 만들어야 반영된다.
+
+## 동아리 로고 파일
+
+동아리 로고 업로드(`PUT /clubs/{clubId}/logo`)는 이미지를 DB가 아니라 앱 컨테이너의 디스크에 쓴다. 경로는 `club-logo.storage-path`(환경변수 `CLUB_LOGO_STORAGE_PATH`, 기본 `./data/club-logos`)다.
+
+- `compose.yml`이 `CLUB_LOGO_STORAGE_PATH=/app/data/club-logos`를 넣고 그 경로에 이름 있는 볼륨 `club-logo-data`(실제 이름 `xquare-openapi-backend_club-logo-data`)를 붙인다. 볼륨이 없으면 배포로 컨테이너를 다시 만들 때마다 로고 파일이 사라지고, DB의 `clubs.logo_file`만 남아 로고 조회가 404가 된다.
+- 앱은 uid 10001로 돈다. `Dockerfile`이 `/app/data/club-logos`를 `app` 소유로 만들어 두므로, Docker가 빈 볼륨을 처음 붙일 때 이 소유자를 볼륨에 복사해 쓰기가 된다. 볼륨을 직접 만들었거나 호스트 디렉터리(bind mount)로 바꿨다면 소유자를 10001로 맞춘다(`chown -R 10001:10001 <경로>`). 첫 배포 뒤 `docker compose exec app touch /app/data/club-logos/.write-test && docker compose exec app rm /app/data/club-logos/.write-test`로 쓰기를 확인한다. 실패하면 업로드가 500이다.
+- 백업 대상이다. DB(`clubs.logo_file`)와 볼륨이 짝이므로 MySQL 백업과 같은 시점에 볼륨도 백업한다(예: `docker run --rm -v xquare-openapi-backend_club-logo-data:/data -v "$PWD":/backup alpine tar czf /backup/club-logos.tgz -C /data .`).
+- 앞단 프록시의 요청 본문 상한도 확인한다. nginx 기본 `client_max_body_size`는 1MB라, 그대로면 1MB~2MB 로고가 앱에 닿기 전에 프록시의 413(HTML)으로 막힌다. 3MB 이상으로 둔다(앱의 multipart 요청 상한이 3MB). 지금 프록시 설정 값은 확인하지 못했다.
+- 앱 인스턴스가 하나라는 전제다. 인스턴스를 늘리면 로컬 디스크를 공유하지 않으므로 공유 볼륨이나 오브젝트 스토리지로 옮겨야 한다.
 
 ## 스키마
 

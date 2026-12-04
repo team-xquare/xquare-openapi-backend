@@ -11,6 +11,9 @@ data class ClubResponse(
     val id: Long,
     val name: String,
     val logo: String,
+    // 업로드한 로고 이미지 주소(GET /clubs/{id}/logo). 업로드하지 않았으면 null.
+    @field:Schema(description = "업로드한 로고 이미지 주소. 로고가 없으면 null", example = "/clubs/1/logo")
+    val logoUrl: String?,
     val room: ClubRoom,
     // 팀장 학생이 삭제되면 새 팀장을 정할 때까지 null이다.
     val manager: ClubStudentResponse?,
@@ -26,6 +29,7 @@ data class ClubResponse(
                 id = club.id!!,
                 name = club.name,
                 logo = club.logo,
+                logoUrl = club.logoUrl(),
                 room = club.room,
                 manager = if (manager == null) null else ClubStudentResponse.from(manager),
                 member = members.map(ClubStudentResponse::from),

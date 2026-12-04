@@ -5,7 +5,7 @@ info:
   description: |-
     노션 "xquare open API"의 API 명세서와 기능 명세서를 합쳐 만든 명세입니다. 두 명세서가 다르면 API 명세서를 따랐습니다.
 
-    권한: `security: []`인 API는 인증 없이 호출할 수 있습니다. `apiKeyAuth`인 조회 API는 `X-API-Key: <apiKey>`가 필요하고 액세스 토큰으로는 호출할 수 없습니다(`x-required-role: API_KEY`). API 키는 프로젝트마다 하나이고, 그 프로젝트에서 승인(`APPROVED`)된 분야(`ApiKeyField`)의 조회 API만 열 수 있습니다. 승인되지 않은 분야면 `403 API_KEY_FIELD_FORBIDDEN`입니다. 나머지는 `Authorization: Bearer <accessToken>`이 필요하며, 필요한 권한은 `x-required-role`(USER, ADMIN)에 적었습니다.
+    권한: `security: []`인 API는 인증 없이 호출할 수 있습니다(동아리 로고 이미지 `GET /clubs/{clubId}/logo` 포함). `apiKeyAuth`인 조회 API는 `X-API-Key: <apiKey>`가 필요하고 액세스 토큰으로는 호출할 수 없습니다(`x-required-role: API_KEY`). API 키는 프로젝트마다 하나이고, 그 프로젝트에서 승인(`APPROVED`)된 분야(`ApiKeyField`)의 조회 API만 열 수 있습니다. 승인되지 않은 분야면 `403 API_KEY_FIELD_FORBIDDEN`입니다. 나머지는 `Authorization: Bearer <accessToken>`이 필요하며, 필요한 권한은 `x-required-role`(USER, ADMIN)에 적었습니다.
 tags:
 - name: 인증/인가
 - name: API 키
@@ -3499,6 +3499,238 @@ paths:
           $ref: '#/components/responses/ConcurrentUpdate'
         '500':
           $ref: '#/components/responses/InternalServerError'
+  /clubs/{clubId}/logo:
+    get:
+      tags:
+      - 동아리
+      summary: 동아리 로고 조회
+      description: '업로드한 로고 이미지를 그대로 반환한다(Content-Type은 image/png, image/jpeg, image/webp 중 하나). `<img src>`로 쓸 수 있게 API 키·토큰 없이 열려 있다(HEAD도 같다).
+        `Cache-Control: public, max-age=300`과 업로드마다 바뀌는 `ETag`를 준다. `If-None-Match`가 같으면 본문 없이 304. 동아리가 없을 때도 로고가 없을 때와 같은 404다. 권한: 공개(ALL).'
+      operationId: getClubLogo
+      security: []
+      parameters:
+      - name: clubId
+        in: path
+        required: true
+        description: 로고를 조회할 동아리의 id
+        schema:
+          type: integer
+          format: int64
+          example: 1
+      responses:
+        '200':
+          description: 로고 이미지
+          headers:
+            ETag:
+              description: 업로드마다 바뀌는 값
+              schema:
+                type: string
+            Cache-Control:
+              schema:
+                type: string
+                example: max-age=300, public
+          content:
+            image/png:
+              schema:
+                type: string
+                format: binary
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+            image/webp:
+              schema:
+                type: string
+                format: binary
+        '400':
+          $ref: '#/components/responses/InvalidInput'
+        '404':
+          description: '`CLUB_LOGO_NOT_FOUND`: 동아리가 없거나 업로드한 로고가 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                CLUB_LOGO_NOT_FOUND:
+                  value:
+                    code: CLUB_LOGO_NOT_FOUND
+                    message: 등록된 동아리 로고가 없습니다.
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    put:
+      tags:
+      - 동아리
+      summary: 동아리 로고 업로드
+      description: 'multipart/form-data의 `file` 파트로 로고 이미지를 올린다. PNG, JPEG, WEBP만 받고, 형식은 파일 이름·Content-Type이 아니라 파일 앞부분(매직 바이트)으로 판별한다. 2MB(2,097,152바이트)를 넘으면 413.
+        이미 로고가 있으면 교체하고 이전 파일은 지운다. 업로드한 로고는 동아리 조회·목록 응답의 `logoUrl`(`/clubs/{clubId}/logo`)로 받는다. 권한: ADMIN.'
+      operationId: uploadClubLogo
+      security:
+      - bearerAuth: []
+      x-required-role: ADMIN
+      parameters:
+      - name: clubId
+        in: path
+        required: true
+        description: 로고를 올릴 동아리의 id
+        schema:
+          type: integer
+          format: int64
+          example: 1
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+              - file
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: 로고 이미지(PNG, JPEG, WEBP, 2MB 이하)
+      responses:
+        '200':
+          description: 저장됨
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClubLogoResponse'
+              example:
+                logoUrl: /clubs/1/logo
+        '400':
+          description: '`INVALID_CLUB_LOGO`: PNG, JPEG, WEBP가 아니거나 빈 파일; `INVALID_INPUT`: file 파트가 없거나 clubId가 숫자가 아님'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                INVALID_CLUB_LOGO:
+                  value:
+                    code: INVALID_CLUB_LOGO
+                    message: 로고는 PNG, JPEG, WEBP 이미지만 올릴 수 있습니다.
+                INVALID_INPUT:
+                  value:
+                    code: INVALID_INPUT
+                    message: 요청 값이 올바르지 않습니다.
+        '401':
+          description: '`INVALID_TOKEN`: 토큰이 없거나 유효하지 않음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                INVALID_TOKEN:
+                  value:
+                    code: INVALID_TOKEN
+                    message: 토큰이 없거나 유효하지 않습니다.
+        '403':
+          description: '`FORBIDDEN`: ADMIN이 아님'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                FORBIDDEN:
+                  value:
+                    code: FORBIDDEN
+                    message: 권한이 없습니다.
+        '404':
+          description: '`CLUB_NOT_FOUND`: 존재하지 않는 동아리 id'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                CLUB_NOT_FOUND:
+                  value:
+                    code: CLUB_NOT_FOUND
+                    message: 존재하지 않는 동아리입니다.
+        '409':
+          $ref: '#/components/responses/ConcurrentUpdate'
+        '413':
+          description: '`CLUB_LOGO_TOO_LARGE`: 파일이 2MB를 넘음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                CLUB_LOGO_TOO_LARGE:
+                  value:
+                    code: CLUB_LOGO_TOO_LARGE
+                    message: 로고 파일은 2MB 이하여야 합니다.
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    delete:
+      tags:
+      - 동아리
+      summary: 동아리 로고 삭제
+      description: '업로드한 로고를 지운다. 이후 `logoUrl`은 null이고 로고 조회는 404다. 동아리를 삭제해도 로고 파일은 함께 지워진다. 권한: ADMIN.'
+      operationId: deleteClubLogo
+      security:
+      - bearerAuth: []
+      x-required-role: ADMIN
+      parameters:
+      - name: clubId
+        in: path
+        required: true
+        description: 로고를 지울 동아리의 id
+        schema:
+          type: integer
+          format: int64
+          example: 1
+      responses:
+        '200':
+          description: 삭제됨
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+              example:
+                message: 삭제되었습니다.
+        '400':
+          $ref: '#/components/responses/InvalidInput'
+        '401':
+          description: '`INVALID_TOKEN`: 토큰이 없거나 유효하지 않음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                INVALID_TOKEN:
+                  value:
+                    code: INVALID_TOKEN
+                    message: 토큰이 없거나 유효하지 않습니다.
+        '403':
+          description: '`FORBIDDEN`: ADMIN이 아님'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                FORBIDDEN:
+                  value:
+                    code: FORBIDDEN
+                    message: 권한이 없습니다.
+        '404':
+          description: '`CLUB_NOT_FOUND`: 존재하지 않는 동아리 id; `CLUB_LOGO_NOT_FOUND`: 업로드한 로고가 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                CLUB_NOT_FOUND:
+                  value:
+                    code: CLUB_NOT_FOUND
+                    message: 존재하지 않는 동아리입니다.
+                CLUB_LOGO_NOT_FOUND:
+                  value:
+                    code: CLUB_LOGO_NOT_FOUND
+                    message: 등록된 동아리 로고가 없습니다.
+        '409':
+          $ref: '#/components/responses/ConcurrentUpdate'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
   /notices:
     get:
       tags:
@@ -5100,6 +5332,12 @@ components:
           type: string
           description: 동아리 로고
           example: sakjdfk-jfksdajkfjasdkimage.png
+        logoUrl:
+          type:
+          - string
+          - 'null'
+          description: 업로드한 로고 이미지 주소(`GET /clubs/{clubId}/logo`). 로고를 업로드하지 않았으면 null
+          example: /clubs/1/logo
     StudentCreateRequest:
       type: object
       properties:
@@ -5852,6 +6090,12 @@ components:
           maxLength: 255
           description: 동아리 로고 이미지 키. 파일 업로드 API로 업로드한 뒤 반환받은 키(키가 실제로 있는지는 검사하지 않음)
           example: b0c39b24-792f-48cf-9492-ed238ed48486파일1.png
+        logoUrl:
+          type:
+          - string
+          - 'null'
+          description: 업로드한 로고 이미지 주소(`GET /clubs/{clubId}/logo`). 로고를 업로드하지 않았으면 null
+          example: /clubs/5/logo
         room:
           $ref: '#/components/schemas/ClubRoom'
         manager:
@@ -5869,6 +6113,15 @@ components:
           - $ref: '#/components/schemas/ClubTeacher'
           - type: 'null'
           description: 담당 선생님. 지정되지 않았으면 null
+    ClubLogoResponse:
+      type: object
+      required:
+      - logoUrl
+      properties:
+        logoUrl:
+          type: string
+          description: 업로드한 로고 이미지 주소
+          example: /clubs/1/logo
     ClubListResponse:
       type: object
       properties:

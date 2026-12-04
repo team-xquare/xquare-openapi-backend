@@ -66,8 +66,8 @@ class ApiUsageLogConfig {
         ServletListenerRegistrationBean(capture)
 
     companion object {
-        // SecurityConfig에서 permitAll로 여는 공개 조회 경로(급식·시간표). 공개 조회를 추가하면 여기에도 넣는다.
-        private val PUBLIC_READ_PATHS = listOf("/meals", "/meals/*", "/timetables")
+        // SecurityConfig에서 permitAll로 여는 공개 조회 경로(급식·시간표·동아리 로고). 공개 조회를 추가하면 여기에도 넣는다.
+        private val PUBLIC_READ_PATHS = listOf("/meals", "/meals/*", "/timetables", "/clubs/*/logo")
 
         // 사용 기록의 단계: 키 없이 여는 공개 조회는 PUBLIC, 키로 여는 조회는 경로의 분야 단계.
         // 분야 단계는 이름으로 옮겨서, AccessLevel에 값이 늘거나 공개 경로가 키 조회 목록으로 옮겨 가도 그대로 따른다.

@@ -50,6 +50,12 @@ class Club(
     var logo: String = logo
         protected set
 
+    // 업로드한 로고 이미지의 저장 파일 이름(ClubLogoStorage가 만든다). 로고가 없으면 null.
+    // 위의 logo(이미지 키 문자열)와는 별개다. logo는 등록·수정 요청으로 받는 값이고, 이 값은 로고 업로드 API만 바꾼다.
+    @Column(name = "logo_file", length = 100)
+    var logoFile: String? = null
+        protected set
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     var room: ClubRoom = room
@@ -76,6 +82,13 @@ class Club(
         this.manager = manager
         this.teacher = teacher
     }
+
+    fun changeLogoFile(logoFile: String?) {
+        this.logoFile = logoFile
+    }
+
+    // 응답에 내려주는 로고 주소. 로고가 없으면 null.
+    fun logoUrl(): String? = if (logoFile == null) null else "/clubs/$id/logo"
 
     companion object {
         const val ROOM_UNIQUE_CONSTRAINT = "uk_clubs_room"

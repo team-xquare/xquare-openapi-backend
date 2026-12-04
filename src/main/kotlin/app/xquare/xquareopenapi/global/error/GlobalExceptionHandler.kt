@@ -10,6 +10,9 @@ import org.springframework.web.bind.MethodArgumentNotValidException
 import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.RestControllerAdvice
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException
+import org.springframework.web.multipart.MaxUploadSizeExceededException
+import org.springframework.web.multipart.MultipartException
+import org.springframework.web.multipart.support.MissingServletRequestPartException
 
 @RestControllerAdvice
 class GlobalExceptionHandler {
@@ -41,6 +44,17 @@ class GlobalExceptionHandler {
 
     @ExceptionHandler(HttpMessageNotReadableException::class)
     fun handleNotReadableException(e: HttpMessageNotReadableException): ResponseEntity<ErrorResponse> =
+        invalidInput(ErrorCode.INVALID_INPUT.message)
+
+    // spring.servlet.multipart 상한을 넘은 업로드. 파일을 받는 API는 동아리 로고뿐이라 그 에러 코드로 응답한다.
+    // 처리하지 않으면 Spring 기본 본문(413)이 나간다.
+    @ExceptionHandler(MaxUploadSizeExceededException::class)
+    fun handleMaxUploadSize(e: MaxUploadSizeExceededException): ResponseEntity<ErrorResponse> =
+        ResponseEntity.status(ErrorCode.CLUB_LOGO_TOO_LARGE.status).body(ErrorResponse.of(ErrorCode.CLUB_LOGO_TOO_LARGE))
+
+    // multipart 요청에 file 파트가 없거나 본문을 multipart로 읽지 못한 경우다.
+    @ExceptionHandler(MissingServletRequestPartException::class, MultipartException::class)
+    fun handleMultipartException(e: Exception): ResponseEntity<ErrorResponse> =
         invalidInput(ErrorCode.INVALID_INPUT.message)
 
     // 데드락이나 잠금 대기 시간 초과로 DB가 트랜잭션을 되돌린 경우다(CannotAcquireLockException 등).
