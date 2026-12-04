@@ -51,7 +51,7 @@ class TeacherController(
     @Operation(
         operationId = "getTeachers",
         summary = "교직원 전체 조회",
-        description = "이름(정확 일치), 담당 학급, 과목, 교무실(부분 일치) 조건으로 교직원 목록을 등록 순으로 페이지 조회합니다. 인증: API 키(X-API-Key, TEACHER 분야).",
+        description = "이름(부분 일치), 담당 학급, 과목, 교무실(부분 일치) 조건으로 교직원 목록을 등록 순으로 페이지 조회합니다. 인증: API 키(X-API-Key, TEACHER 분야).",
         extensions = [Extension(properties = [ExtensionProperty(name = "required-role", value = "API_KEY")])],
     )
     @ApiResponse(responseCode = "200", description = "교직원 목록")
