@@ -125,6 +125,19 @@ class ScheduleManagerRoleTest @Autowired constructor(
         }
     }
 
+    // /admin/** 규칙: 따로 규칙을 적지 않은 /admin 아래 경로도 관리자만 호출한다(규칙이 없으면 로그인만으로 404까지 간다).
+    @Test
+    fun `규칙이 따로 없는 admin 아래 경로도 USER와 SCHEDULE_MANAGER는 403 FORBIDDEN이다`() {
+        listOf(token(USER_ID, Role.USER), token(SCHEDULE_MANAGER_ID, Role.SCHEDULE_MANAGER)).forEach { token ->
+            listOf("/admin", "/admin/unknown").forEach { path ->
+                mockMvc.get(path) { bearer(token) }.andExpect {
+                    status { isForbidden() }
+                    jsonPath("$.code") { value("FORBIDDEN") }
+                }
+            }
+        }
+    }
+
     // 조회 API는 API 키 체인이 받는다. 키 체인은 ADMIN 토큰과, 일정 조회에서만 SCHEDULE_MANAGER 토큰을 받는다.
     // 일정 외 조회 경로에서 SCHEDULE_MANAGER 토큰은 토큰이 없는 것과 같다.
     @Test

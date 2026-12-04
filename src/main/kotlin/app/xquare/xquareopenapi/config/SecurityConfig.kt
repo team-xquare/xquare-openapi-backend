@@ -144,6 +144,8 @@ class SecurityConfig {
                 authorize("/admin/api-applications/**", hasRole(ADMIN))
                 // 사용자 목록·권한 변경. /admin/users/** 는 /admin/users 자체도 잡는다.
                 authorize("/admin/users/**", hasRole(ADMIN))
+                // 위에 따로 적지 않은 /admin 아래 API도 규칙 없이 USER에게 열리지 않도록 관리자만 호출한다.
+                authorize("/admin/**", hasRole(ADMIN))
                 // 나머지는 로그인만 하면 된다(USER, ADMIN, SCHEDULE_MANAGER). 조회 API는 위의 API 키 체인이 먼저 가져간다.
                 authorize(anyRequest, authenticated)
             }
