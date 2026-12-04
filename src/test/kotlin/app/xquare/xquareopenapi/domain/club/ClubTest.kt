@@ -139,6 +139,41 @@ class ClubTest @Autowired constructor(
     }
 
     @Test
+    fun `로고는 빼거나 null로 보내도 등록되고 응답의 logo는 null이다`() {
+        val first = student(2345)
+        val second = student(2316)
+
+        listOf(
+            """{"name":"가","room":"ROOM_2_1","manager":${first.id},"member":[${first.id}]}""",
+            """{"name":"나","logo":null,"room":"ROOM_2_2","manager":${second.id},"member":[${second.id}]}""",
+        ).forEach { request ->
+            mockMvc.post("/clubs") {
+                bearer(adminToken)
+                json(request)
+            }.andExpect { status { isCreated() } }
+        }
+
+        assertEquals(2, clubRepository.count())
+        clubRepository.findAll().forEach {
+            assertEquals(null, it.logo)
+            mockMvc.get("/clubs/${it.id}") { apiKey() }.andExpect { jsonPath("$.logo") { value(null as Any?) } }
+        }
+    }
+
+    @Test
+    fun `수정에서 로고를 빼면 기존 로고 값이 없어진다`() {
+        val club = club()
+        val manager = club.manager!!.id!!
+
+        mockMvc.patch("/clubs/${club.id}") {
+            bearer(adminToken)
+            json("""{"name":"DMS","room":"ROOM_2_1","manager":$manager,"member":[$manager]}""")
+        }.andExpect { status { isOk() } }
+
+        assertEquals(null, clubRepository.findById(club.id!!).get().logo)
+    }
+
+    @Test
     fun `member에 같은 학생을 여러 번 넣으면 한 번으로 친다`() {
         val manager = student(2345)
         val member = student(2316)

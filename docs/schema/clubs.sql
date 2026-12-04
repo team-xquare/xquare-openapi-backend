@@ -16,7 +16,7 @@
 create table clubs (
     id         bigint       not null auto_increment,
     name       varchar(20)  not null,
-    logo       varchar(255) not null,
+    logo       varchar(255),
     -- 업로드한 로고 이미지의 저장 파일 이름(로고 업로드 API가 만든다). 로고가 없으면 null.
     logo_file  varchar(100),
     room       enum ('ROOM_1_1','ROOM_1_2','ROOM_1_3','ROOM_1_4','ROOM_1_5','ROOM_1_6','ROOM_1_7','ROOM_1_8','ROOM_1_9',
