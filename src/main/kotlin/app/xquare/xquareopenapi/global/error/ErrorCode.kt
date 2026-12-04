@@ -55,4 +55,6 @@ enum class ErrorCode(
     CONCURRENT_UPDATE(HttpStatus.CONFLICT, "동시에 수정되어 처리하지 못했습니다. 다시 시도해 주세요."),
     TIMETABLE_UNAVAILABLE(HttpStatus.BAD_GATEWAY, "나이스에서 시간표를 가져오지 못했습니다. 잠시 후 다시 시도해 주세요."),
     API_USAGE_LOG_NOT_FOUND(HttpStatus.NOT_FOUND, "존재하지 않는 API 사용 기록입니다."),
+    TARGET_USER_NOT_FOUND(HttpStatus.NOT_FOUND, "존재하지 않는 사용자입니다."),
+    CANNOT_CHANGE_OWN_ROLE(HttpStatus.BAD_REQUEST, "자기 자신의 권한은 바꿀 수 없습니다."),
 }

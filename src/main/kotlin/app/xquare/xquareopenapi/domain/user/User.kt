@@ -34,10 +34,18 @@ class User(
     @Column(nullable = false)
     val email: String,
 
+    role: Role = Role.USER,
+) {
+    // 관리자 권한 변경(ChangeUserRoleUseCase)에서만 바꾼다.
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
-    val role: Role = Role.USER,
-) {
+    var role: Role = role
+        protected set
+
+    fun changeRole(newRole: Role) {
+        role = newRole
+    }
+
     // 비밀번호 재설정에서만 바꾼다. 인코딩된 해시만 받는다.
     @Column(nullable = false, length = 60)
     var password: String = password

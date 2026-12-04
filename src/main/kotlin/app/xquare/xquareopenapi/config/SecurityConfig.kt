@@ -110,9 +110,10 @@ class SecurityConfig {
                 authorize(HttpMethod.DELETE, "/teachers/*", hasRole(ADMIN))
                 authorize(HttpMethod.POST, "/meals", hasRole(ADMIN))
                 authorize(HttpMethod.PATCH, "/meals/*", hasRole(ADMIN))
-                authorize(HttpMethod.POST, "/schedules", hasRole(ADMIN))
-                authorize(HttpMethod.PATCH, "/schedules/*", hasRole(ADMIN))
-                authorize(HttpMethod.DELETE, "/schedules/*", hasRole(ADMIN))
+                // 일정 등록·수정·삭제는 학생회·자치부(SCHEDULE_MANAGER)도 할 수 있다. 다른 관리자 API는 ADMIN만이다.
+                authorize(HttpMethod.POST, "/schedules", hasAnyRole(ADMIN, SCHEDULE_MANAGER))
+                authorize(HttpMethod.PATCH, "/schedules/*", hasAnyRole(ADMIN, SCHEDULE_MANAGER))
+                authorize(HttpMethod.DELETE, "/schedules/*", hasAnyRole(ADMIN, SCHEDULE_MANAGER))
                 authorize(HttpMethod.POST, "/clubs", hasRole(ADMIN))
                 authorize(HttpMethod.PATCH, "/clubs/*", hasRole(ADMIN))
                 authorize(HttpMethod.DELETE, "/clubs/*", hasRole(ADMIN))
@@ -128,7 +129,9 @@ class SecurityConfig {
                 authorize("/admin/api-usage-logs/*", hasRole(ADMIN))
                 // 관리자 분야 신청 목록·상세·승인·반려
                 authorize("/admin/api-applications/**", hasRole(ADMIN))
-                // 나머지는 로그인만 하면 된다(USER, ADMIN). 조회 API는 위의 API 키 체인이 먼저 가져간다.
+                // 사용자 목록·권한 변경. /admin/users/** 는 /admin/users 자체도 잡는다.
+                authorize("/admin/users/**", hasRole(ADMIN))
+                // 나머지는 로그인만 하면 된다(USER, ADMIN, SCHEDULE_MANAGER). 조회 API는 위의 API 키 체인이 먼저 가져간다.
                 authorize(anyRequest, authenticated)
             }
             exceptionHandling {
@@ -174,5 +177,8 @@ class SecurityConfig {
             .flatMap { (path, field) ->
                 listOf(HttpMethod.GET, HttpMethod.HEAD).map { PathPatternRequestMatcher.withDefaults().matcher(it, path) to field }
             }
+
+        // PR #85의 companion 변경(ROLE_ADMIN 추가)과 줄이 겹치지 않게 끝에 둔다.
+        private val SCHEDULE_MANAGER = Role.SCHEDULE_MANAGER.name
     }
 }
