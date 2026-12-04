@@ -10,11 +10,11 @@ import org.springframework.data.jpa.repository.Query
 
 interface TeacherRepository : JpaRepository<Teacher, Long> {
 
-    // 명세가 교무실만 부분 일치라고 정해서 이름은 정확히 일치하는 것만 찾는다. office는 escapeLike()를 거친 값이어야 한다.
+    // 이름과 교무실은 부분 일치다(이름은 OPN-172부터, 학생 검색과 같은 방식). name, office는 escapeLike()를 거친 값이어야 한다.
     @Query(
         """
         select t from Teacher t
-        where (:name is null or t.name = :name)
+        where (:name is null or t.name like concat('%', :name, '%') escape '!')
           and (:grade is null or t.grade = :grade)
           and (:classNum is null or t.classNum = :classNum)
           and (:subject is null or t.subject = :subject)

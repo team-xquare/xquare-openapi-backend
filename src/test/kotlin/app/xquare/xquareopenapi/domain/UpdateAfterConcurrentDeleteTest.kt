@@ -1,5 +1,9 @@
 package app.xquare.xquareopenapi.domain
 
+import app.xquare.xquareopenapi.domain.meal.Meal
+import app.xquare.xquareopenapi.domain.meal.MealRepository
+import app.xquare.xquareopenapi.domain.meal.presentation.dto.MealRequest
+import app.xquare.xquareopenapi.domain.meal.usecase.UpdateMealUseCase
 import app.xquare.xquareopenapi.domain.schedule.Schedule
 import app.xquare.xquareopenapi.domain.schedule.ScheduleRepository
 import app.xquare.xquareopenapi.domain.schedule.ScheduleSource
@@ -40,9 +44,11 @@ class UpdateAfterConcurrentDeleteTest @Autowired constructor(
     private val studentRepository: StudentRepository,
     private val teacherRepository: TeacherRepository,
     private val scheduleRepository: ScheduleRepository,
+    private val mealRepository: MealRepository,
     private val updateStudentUseCase: UpdateStudentUseCase,
     private val updateTeacherUseCase: UpdateTeacherUseCase,
     private val updateScheduleUseCase: UpdateScheduleUseCase,
+    private val updateMealUseCase: UpdateMealUseCase,
     private val createStudySupervisorUseCase: CreateStudySupervisorUseCase,
 ) {
 
@@ -85,6 +91,19 @@ class UpdateAfterConcurrentDeleteTest @Autowired constructor(
 
         assertEquals(ErrorCode.SCHEDULE_NOT_FOUND, result)
         assertFalse(scheduleRepository.existsById(id))
+    }
+
+    @Test
+    fun `급식 삭제가 커밋되기 전에 시작한 수정은 삭제가 끝나면 MEAL_NOT_FOUND`() {
+        val id = mealRepository.save(Meal(LocalDate.of(2026, 9, 1), emptyList(), listOf("백미밥"), emptyList(), editedByAdmin = false)).id!!
+
+        val result = updateWhileDeleting(
+            delete = { mealRepository.deleteByIdReturningCount(id) },
+            update = { updateMealUseCase.execute(id, MealRequest(LocalDate.of(2026, 9, 1), emptyList(), listOf("잡곡밥"), emptyList())) },
+        )
+
+        assertEquals(ErrorCode.MEAL_NOT_FOUND, result)
+        assertFalse(mealRepository.existsById(id))
     }
 
     @Test
