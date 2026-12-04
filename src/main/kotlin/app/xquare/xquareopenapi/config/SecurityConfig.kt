@@ -23,6 +23,7 @@ import org.springframework.security.web.SecurityFilterChain
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher
 import org.springframework.security.web.util.matcher.DispatcherTypeRequestMatcher
+import org.springframework.security.web.util.matcher.OrRequestMatcher
 import org.springframework.security.web.util.matcher.RequestMatcher
 import org.springframework.web.cors.CorsConfigurationSource
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource
@@ -34,6 +35,7 @@ class SecurityConfig {
     // 조회 API는 API 키나 ADMIN 액세스 토큰으로 인증한다(관리자 웹의 목록 조회용). USER 토큰은 키가 없는 것과 같아 401 INVALID_API_KEY다.
     // 키가 맞아도 경로의 분야(API_KEY_READ_PATHS)가 승인되지 않았으면 403 API_KEY_FIELD_FORBIDDEN이다. ADMIN 토큰은 분야와 상관없이 통과한다.
     // 유효한 ADMIN 토큰과 키가 함께 오면 토큰으로 인증하고 키는 보지 않는다.
+    // SCHEDULE_MANAGER 토큰은 일정 조회(SCHEDULE 분야 경로)에서만 ADMIN 토큰처럼 받는다(JWT_READ_SCOPED_ROLES). 다른 경로에서는 USER 토큰과 같다.
     @Bean
     @Order(1)
     fun apiKeySecurityFilterChain(
@@ -55,15 +57,19 @@ class SecurityConfig {
             }
             authorizeHttpRequests {
                 API_KEY_READ_ENDPOINTS.forEach { (matcher, field) ->
-                    authorize(matcher, hasAnyAuthority(field.authority, ROLE_ADMIN))
+                    val scoped = JWT_READ_SCOPED_ROLES.filterValues { it == field }.keys.map { "ROLE_${it.name}" }
+                    authorize(matcher, hasAnyAuthority(field.authority, ROLE_ADMIN, *scoped.toTypedArray()))
                 }
             }
             exceptionHandling {
                 authenticationEntryPoint = securityErrorResponder.invalidApiKey
                 accessDeniedHandler = securityErrorResponder.apiKeyFieldForbidden
             }
-            // 토큰 필터가 먼저 돌아 ADMIN 토큰이면 인증하고, 키 필터는 인증되지 않은 요청만 키로 인증한다.
-            addFilterBefore<UsernamePasswordAuthenticationFilter>(JwtAuthenticationFilter(jwtProvider, setOf(Role.ADMIN)))
+            // 토큰 필터가 먼저 돌아 ADMIN 토큰(과 일정 조회의 SCHEDULE_MANAGER 토큰)이면 인증하고, 키 필터는 인증되지 않은 요청만 키로 인증한다.
+            val scopedRoleMatchers = JWT_READ_SCOPED_ROLES.mapValues { (_, field) ->
+                OrRequestMatcher(API_KEY_READ_ENDPOINTS.filter { it.second == field }.map { it.first })
+            }
+            addFilterBefore<UsernamePasswordAuthenticationFilter>(JwtAuthenticationFilter(jwtProvider, setOf(Role.ADMIN), scopedRoleMatchers))
             addFilterAfter<JwtAuthenticationFilter>(
                 ApiKeyAuthenticationFilter(projectRepository, fieldRepository, clock),
             )
@@ -117,9 +123,10 @@ class SecurityConfig {
                 authorize(HttpMethod.POST, "/meals", hasRole(ADMIN))
                 authorize(HttpMethod.PATCH, "/meals/*", hasRole(ADMIN))
                 authorize(HttpMethod.DELETE, "/meals/*", hasRole(ADMIN))
-                authorize(HttpMethod.POST, "/schedules", hasRole(ADMIN))
-                authorize(HttpMethod.PATCH, "/schedules/*", hasRole(ADMIN))
-                authorize(HttpMethod.DELETE, "/schedules/*", hasRole(ADMIN))
+                // 일정 등록·수정·삭제는 학생회·자치부(SCHEDULE_MANAGER)도 할 수 있다. 다른 관리자 API는 ADMIN만이다.
+                authorize(HttpMethod.POST, "/schedules", hasAnyRole(ADMIN, SCHEDULE_MANAGER))
+                authorize(HttpMethod.PATCH, "/schedules/*", hasAnyRole(ADMIN, SCHEDULE_MANAGER))
+                authorize(HttpMethod.DELETE, "/schedules/*", hasAnyRole(ADMIN, SCHEDULE_MANAGER))
                 authorize(HttpMethod.POST, "/clubs", hasRole(ADMIN))
                 authorize(HttpMethod.PATCH, "/clubs/*", hasRole(ADMIN))
                 authorize(HttpMethod.DELETE, "/clubs/*", hasRole(ADMIN))
@@ -135,7 +142,11 @@ class SecurityConfig {
                 authorize("/admin/api-usage-logs/*", hasRole(ADMIN))
                 // 관리자 분야 신청 목록·상세·승인·반려
                 authorize("/admin/api-applications/**", hasRole(ADMIN))
-                // 나머지는 로그인만 하면 된다(USER, ADMIN). 조회 API는 위의 API 키 체인이 먼저 가져간다.
+                // 사용자 목록·권한 변경. /admin/users/** 는 /admin/users 자체도 잡는다.
+                authorize("/admin/users/**", hasRole(ADMIN))
+                // 위에 따로 적지 않은 /admin 아래 API도 규칙 없이 USER에게 열리지 않도록 관리자만 호출한다.
+                authorize("/admin/**", hasRole(ADMIN))
+                // 나머지는 로그인만 하면 된다(USER, ADMIN, SCHEDULE_MANAGER). 조회 API는 위의 API 키 체인이 먼저 가져간다.
                 authorize(anyRequest, authenticated)
             }
             exceptionHandling {
@@ -182,5 +193,11 @@ class SecurityConfig {
             .flatMap { (path, field) ->
                 listOf(HttpMethod.GET, HttpMethod.HEAD).map { PathPatternRequestMatcher.withDefaults().matcher(it, path) to field }
             }
+
+        // PR #85의 companion 변경(ROLE_ADMIN 추가)과 줄이 겹치지 않게 끝에 둔다.
+        private val SCHEDULE_MANAGER = Role.SCHEDULE_MANAGER.name
+
+        // 키 체인에서 ADMIN 외에 토큰으로 받는 권한과 그 권한이 열 수 있는 분야. 학생회·자치부 웹이 키 없이 일정을 조회한다.
+        private val JWT_READ_SCOPED_ROLES: Map<Role, ApiKeyField> = mapOf(Role.SCHEDULE_MANAGER to ApiKeyField.SCHEDULE)
     }
 }
