@@ -434,10 +434,24 @@ class ApplyProjectFieldsTest @Autowired constructor(
     }
 
     @Test
-    fun `동아리는 제한 단계라 신청하면 대기이고 승인 전에는 동아리 조회가 403, 관리자 승인 뒤에는 200이다`() {
+    fun `동아리는 교내 단계라 신청하면 바로 승인되고 키로 동아리 조회가 열린다`() {
         val project = projectRepository.saveProject(userId)
 
         val apiKey = apply(project.id!!, """["CLUB"]""").andExpect {
+            status { isCreated() }
+            jsonPath("$.fields[0].level") { value("SCHOOL") }
+            jsonPath("$.fields[0].status") { value("APPROVED") }
+        }.json()["apiKey"].asString()
+
+        mockMvc.get("/clubs") { header("X-API-Key", apiKey) }.andExpect { status { isOk() } }
+    }
+
+    // 12/1 #80이 동아리로 검사하던 제한 단계 흐름(대기 -> 403 -> 관리자 승인 -> 200)을 12/4 결정 뒤에는 교직원으로 검사한다.
+    @Test
+    fun `교직원은 제한 단계라 신청하면 대기이고 승인 전에는 교직원 조회가 403, 관리자 승인 뒤에는 200이다`() {
+        val project = projectRepository.saveProject(userId)
+
+        val apiKey = apply(project.id!!, """["TEACHER"]""").andExpect {
             status { isCreated() }
             jsonPath("$.fields[0].level") { value("RESTRICTED") }
             jsonPath("$.fields[0].status") { value("PENDING") }
@@ -446,7 +460,7 @@ class ApplyProjectFieldsTest @Autowired constructor(
         val pending = fieldRepository.findAll().single()
         assertNull(pending.decidedAt)
         assertNull(pending.decidedBy)
-        listOf("/clubs", "/clubs/1").forEach { path ->
+        listOf("/teachers", "/teachers/1").forEach { path ->
             mockMvc.get(path) { header("X-API-Key", apiKey) }.andExpect {
                 status { isForbidden() }
                 jsonPath("$.code") { value("API_KEY_FIELD_FORBIDDEN") }
@@ -456,8 +470,7 @@ class ApplyProjectFieldsTest @Autowired constructor(
         pending.approve(adminId = 1L, now = LocalDateTime.now(SEOUL))
         fieldRepository.save(pending)
 
-        mockMvc.get("/clubs") { header("X-API-Key", apiKey) }.andExpect { status { isOk() } }
-        mockMvc.get("/clubs/999") { header("X-API-Key", apiKey) }.andExpect { jsonPath("$.code") { value("CLUB_NOT_FOUND") } }
+        mockMvc.get("/teachers") { header("X-API-Key", apiKey) }.andExpect { status { isOk() } }
     }
 
     @Test
@@ -523,7 +536,7 @@ class ApplyProjectFieldsTest @Autowired constructor(
     }
 
     @Test
-    fun `반려된 동아리를 다시 신청하면 제한 단계라 대기로 돌아가고 반려 기록을 지운다`() {
+    fun `반려된 동아리를 다시 신청하면 교내 단계라 바로 승인되고 반려 기록을 지운다`() {
         val project = projectRepository.saveProject(userId)
         val rejected = fieldRepository.saveField(project.id!!, ApiKeyField.CLUB, ApplicationStatus.REJECTED)
         ReflectionTestUtils.setField(rejected, "rejectReason", "목적이 불분명합니다.")
@@ -533,14 +546,14 @@ class ApplyProjectFieldsTest @Autowired constructor(
 
         apply(project.id!!, """["CLUB"]""").andExpect {
             status { isCreated() }
-            jsonPath("$.fields[0].status") { value("PENDING") }
+            jsonPath("$.fields[0].status") { value("APPROVED") }
         }
 
         val resubmitted = fieldRepository.findAll().single()
-        assertEquals(ApplicationStatus.PENDING, resubmitted.status)
+        assertEquals(ApplicationStatus.APPROVED, resubmitted.status)
         assertNull(resubmitted.rejectReason)
         assertNull(resubmitted.decidedBy)
-        assertNull(resubmitted.decidedAt)
+        assertEquals(resubmitted.appliedAt, resubmitted.decidedAt)
         assertTrue(resubmitted.appliedAt >= before, "${resubmitted.appliedAt}")
     }
 

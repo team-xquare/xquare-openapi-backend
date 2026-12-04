@@ -12,7 +12,7 @@
 - 로그인 JWT: USER/ADMIN이 이용할 수 있습니다. `/users/me`는 해당 JWT의 본인 레코드만 반환합니다.
 - ADMIN JWT: 관리 작업에 필요한 역할. API 키로 관리자 접근을 대신하지 않습니다.
 - 분야 API 키: 해당 분야가 승인된 프로젝트의 `X-API-Key`만 통과합니다(JWT만 보내면 `401 INVALID_API_KEY`, 승인 전 분야는 `403 API_KEY_FIELD_FORBIDDEN`). GET·HEAD 조회에만 적용되며 등록·수정·삭제는 ADMIN JWT입니다.
-- 분야별 신청 단계(OPN-158, 11/30 Figma 디자인 우선, 12/1 결정으로 자습 감독은 교내, 12/1 디자인 기준으로 동아리는 제한): 공개 = 급식·시간표, 교내(디자인의 "중간", 이메일 인증 후 즉시 승인) = 일정·자습 감독, 제한(이메일 인증 후 관리자 승인) = 학생·동아리·교직원. 동아리 응답에 부원 학번·이름이 포함되기 때문입니다. 공개 분야만 신청하면 이메일 인증이 필요 없습니다. 단계는 `ApiKeyField.level` 코드 상수입니다. 접근 열의 괄호는 필요한 분야와 그 단계입니다.
+- 분야별 신청 단계(OPN-158, 11/30 Figma 디자인 우선, 12/1 결정으로 자습 감독은 교내, 12/4 결정으로 동아리는 교내): 공개 = 급식·시간표, 교내(디자인의 "중간", 이메일 인증 후 즉시 승인) = 일정·동아리·자습 감독, 제한(이메일 인증 후 관리자 승인) = 학생·교직원. 동아리는 12/1 #80에서 제한으로 바꿨다가 12/4 다시 교내가 됐습니다. 공개 분야만 신청하면 이메일 인증이 필요 없습니다. 단계는 `ApiKeyField.level` 코드 상수입니다. 접근 열의 괄호는 필요한 분야와 그 단계입니다.
 
 ## 함께 정할 항목
 
@@ -96,9 +96,9 @@
 
 | API | 요청 필드 | 성공 응답 필드 | 현재 접근 | 변경 예정 |
 |---|---|---|---|---|
-| `GET /clubs` | `query:name`, `query:member`, `query:room`, `query:teacher`, `query:page`, `query:size` | `content[].id`, `content[].name`, `content[].logo`, `content[].room`, `content[].manager.id`, `content[].manager.studentNumber`, `content[].manager.name`, `content[].manager`, `content[].member[].id`, `content[].member[].studentNumber`, `content[].member[].name`, `content[].teacher.id`, `content[].teacher.name`, `content[].teacher`, `page`, `size`, `totalCount`, `totalPage` | 분야 API 키 (CLUB, 제한) | — |
+| `GET /clubs` | `query:name`, `query:member`, `query:room`, `query:teacher`, `query:page`, `query:size` | `content[].id`, `content[].name`, `content[].logo`, `content[].room`, `content[].manager.id`, `content[].manager.studentNumber`, `content[].manager.name`, `content[].manager`, `content[].member[].id`, `content[].member[].studentNumber`, `content[].member[].name`, `content[].teacher.id`, `content[].teacher.name`, `content[].teacher`, `page`, `size`, `totalCount`, `totalPage` | 분야 API 키 (CLUB, 교내) | — |
 | `POST /clubs` | `body:name`, `body:logo`, `body:room`, `body:manager`, `body:member[]`, `body:teacher` | `message`, `header:Location` | ADMIN JWT | — |
-| `GET /clubs/{clubId}` | `path:clubId` | `id`, `name`, `logo`, `room`, `manager.id`, `manager.studentNumber`, `manager.name`, `manager`, `member[].id`, `member[].studentNumber`, `member[].name`, `teacher.id`, `teacher.name`, `teacher` | 분야 API 키 (CLUB, 제한) | — |
+| `GET /clubs/{clubId}` | `path:clubId` | `id`, `name`, `logo`, `room`, `manager.id`, `manager.studentNumber`, `manager.name`, `manager`, `member[].id`, `member[].studentNumber`, `member[].name`, `teacher.id`, `teacher.name`, `teacher` | 분야 API 키 (CLUB, 교내) | — |
 | `PATCH /clubs/{clubId}` | `path:clubId`, `body:name`, `body:logo`, `body:manager`, `body:member[]`, `body:room`, `body:teacher` | `message` | ADMIN JWT | — |
 | `DELETE /clubs/{clubId}` | `path:clubId` | `message` | ADMIN JWT | — |
 
