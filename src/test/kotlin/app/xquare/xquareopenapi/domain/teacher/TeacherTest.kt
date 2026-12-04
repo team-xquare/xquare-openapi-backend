@@ -227,13 +227,39 @@ class TeacherTest @Autowired constructor(
     }
 
     @Test
-    fun `이름은 정확히 일치하는 교직원만 찾는다`() {
+    fun `이름은 일부만 같아도 찾는다`() {
         save(name = "홍길동")
         save(name = "홍길동동")
         save(name = "김길동")
+        save(name = "이몽룡")
 
-        expectNames("name=홍길동", "홍길동")
-        expectNames("name=길동")
+        expectNames("name=홍길동", "홍길동", "홍길동동")
+        expectNames("name=길동", "홍길동", "홍길동동", "김길동")
+        expectNames("name=홍", "홍길동", "홍길동동")
+        expectNames("name=동동", "홍길동동")
+        expectNames("name=성춘향")
+        // 학생 검색처럼 빈 값은 거르지 않는다.
+        expectNames("name=", "홍길동", "홍길동동", "김길동", "이몽룡")
+    }
+
+    @Test
+    fun `이름의 %, _, !는 와일드카드가 아닌 글자 그대로 찾는다`() {
+        save(name = "100%선생")
+        save(name = "김_선생")
+        save(name = "!선생")
+        save(name = "김선생")
+
+        // URI 문자열에 %를 넣으면 MockMvc가 다시 인코딩하므로 param으로 넘긴다.
+        listOf("%" to "100%선생", "_" to "김_선생", "!" to "!선생", "김_" to "김_선생", "!선" to "!선생").forEach { (name, expected) ->
+            mockMvc.get("/teachers") {
+                apiKey()
+                param("name", name)
+            }.andExpect {
+                jsonPath("$.content[*].name") { value(contains(expected)) }
+                jsonPath("$.totalCount") { value(1) }
+            }
+        }
+        expectNames("name=선생", "100%선생", "김_선생", "!선생", "김선생")
     }
 
     @Test

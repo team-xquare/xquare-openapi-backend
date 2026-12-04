@@ -1,6 +1,5 @@
 package app.xquare.xquareopenapi.domain.meal.usecase
 
-import app.xquare.xquareopenapi.domain.meal.Meal
 import app.xquare.xquareopenapi.domain.meal.MealRepository
 import app.xquare.xquareopenapi.domain.meal.presentation.dto.MealListResponse
 import app.xquare.xquareopenapi.domain.meal.presentation.dto.MealResponse
@@ -20,7 +19,8 @@ class GetMealsUseCase(
     private val clock: Clock,
 ) {
 
-    // 날짜 순으로 준다. 급식이 없는 날짜와 '급식 없음' 표시는 빠진다.
+    // 날짜 순으로 준다. 급식이 없는 날짜는 빠지고, '급식 없음' 표시는 noMeal=true로 들어간다(totalCount에도 센다).
+    // 관리자 화면이 그날을 '급식 미등록'이 아니라 '급식 없음'으로 보여 주려면 표시 행이 보여야 한다(OPN-172).
     // 기간을 생략하면 기능 명세서대로 이번 달을 보여 주고, 하나만 주면 그 날짜가 속한 달의 1일 또는 말일로 채운다.
     @Transactional(readOnly = true)
     fun execute(request: MealSearchRequest): MealListResponse {
@@ -30,9 +30,7 @@ class GetMealsUseCase(
         if (finishDate.isBefore(startDate) || ChronoUnit.DAYS.between(startDate, finishDate) >= MAX_DAYS) {
             throw XquareException(ErrorCode.INVALID_DATE_RANGE)
         }
-        val meals = mealRepository.findAllByDateBetweenOrderByDateAsc(startDate, finishDate)
-            .filterNot(Meal::isNoMeal)
-            .map(MealResponse::from)
+        val meals = mealRepository.findAllByDateBetweenOrderByDateAsc(startDate, finishDate).map(MealResponse::from)
         return MealListResponse(startDate, finishDate, meals, meals.size)
     }
 

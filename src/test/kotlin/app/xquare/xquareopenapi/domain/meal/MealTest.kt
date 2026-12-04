@@ -24,6 +24,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoSpyBean
 import org.springframework.test.web.servlet.MockHttpServletRequestDsl
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.ResultActionsDsl
+import org.springframework.test.web.servlet.delete
 import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.patch
 import org.springframework.test.web.servlet.post
@@ -199,6 +200,7 @@ class MealTest @Autowired constructor(
             jsonPath("$.breakfast") { value(contains("볶음밥", "미역국", "계란말이")) }
             jsonPath("$.lunch") { value(contains("백미밥", "된장찌개", "잡채")) }
             jsonPath("$.dinner") { value(contains("카레라이스", "김치전")) }
+            jsonPath("$.noMeal") { value(false) }
         }
     }
 
@@ -234,6 +236,7 @@ class MealTest @Autowired constructor(
             jsonPath("$.meals[0].breakfast") { value(contains("볶음밥", "미역국", "계란말이")) }
             jsonPath("$.meals[0].lunch") { value(contains("첫째날")) }
             jsonPath("$.meals[0].dinner") { value(contains("카레라이스", "김치전")) }
+            jsonPath("$.meals[*].noMeal") { value(contains(false, false)) }
             jsonPath("$.totalCount") { value(2) }
         }
     }
@@ -407,10 +410,37 @@ class MealTest @Autowired constructor(
         assertEquals(listOf("백미밥", "된장찌개", "잡채"), mealRepository.findById(meal.id!!).get().lunch)
     }
 
-    // 급식 없음 표시: 세 끼가 모두 빈 행. 관리자가 나이스 급식을 없앨 때 쓴다.
+    // 급식 없음 표시: 세 끼가 모두 빈 행. 관리자가 나이스 급식을 없앨 때 쓴다. 조회에는 noMeal=true로 나온다.
 
     @Test
-    fun `세 끼를 모두 비워 수정하면 급식 없음으로 바뀌어 조회에서 빠지고 단건 조회는 MEAL_NOT_FOUND`() {
+    fun `급식 없음 표시는 목록과 단건 조회에 noMeal=true, 세 끼 빈 배열로 나오고 totalCount에 센다`() {
+        save(date = LocalDate.of(2026, 9, 1))
+        val marker = mealRepository.save(Meal.noMeal(LocalDate.of(2026, 9, 2)))
+        save(date = LocalDate.of(2026, 9, 3))
+
+        mockMvc.get("/meals?startDate=2026-09-01&finishDate=2026-09-30").andExpect {
+            status { isOk() }
+            jsonPath("$.meals[*].date") { value(contains("2026-09-01", "2026-09-02", "2026-09-03")) }
+            jsonPath("$.meals[*].noMeal") { value(contains(false, true, false)) }
+            jsonPath("$.meals[1].id") { value(marker.id!!) }
+            jsonPath("$.meals[1].breakfast") { isEmpty() }
+            jsonPath("$.meals[1].lunch") { isEmpty() }
+            jsonPath("$.meals[1].dinner") { isEmpty() }
+            jsonPath("$.totalCount") { value(3) }
+        }
+        mockMvc.get("/meals/${marker.id}").andExpect {
+            status { isOk() }
+            jsonPath("$.id") { value(marker.id!!) }
+            jsonPath("$.date") { value("2026-09-02") }
+            jsonPath("$.breakfast") { isEmpty() }
+            jsonPath("$.lunch") { isEmpty() }
+            jsonPath("$.dinner") { isEmpty() }
+            jsonPath("$.noMeal") { value(true) }
+        }
+    }
+
+    @Test
+    fun `세 끼를 모두 비워 수정하면 급식 없음으로 바뀌어 목록과 단건 조회에 noMeal=true로 나온다`() {
         val meal = save(date = LocalDate.of(2026, 9, 1), editedByAdmin = false)
         save(date = LocalDate.of(2026, 9, 2))
 
@@ -419,11 +449,15 @@ class MealTest @Autowired constructor(
             json(body(breakfast = "[]", lunch = "[]", dinner = "[]"))
         }.andExpect { status { isOk() } }
 
-        mockMvc.get("/meals/${meal.id}").andExpectMealNotFound()
+        mockMvc.get("/meals/${meal.id}").andExpect {
+            status { isOk() }
+            jsonPath("$.noMeal") { value(true) }
+        }
         mockMvc.get("/meals?startDate=2026-09-01&finishDate=2026-09-30").andExpect {
             status { isOk() }
-            jsonPath("$.meals[*].date") { value(contains("2026-09-02")) }
-            jsonPath("$.totalCount") { value(1) }
+            jsonPath("$.meals[*].date") { value(contains("2026-09-01", "2026-09-02")) }
+            jsonPath("$.meals[*].noMeal") { value(contains(true, false)) }
+            jsonPath("$.totalCount") { value(2) }
         }
         val marked = mealRepository.findById(meal.id!!).get()
         assertTrue(marked.isNoMeal)
@@ -443,7 +477,10 @@ class MealTest @Autowired constructor(
         assertEquals(MealSyncResult(created = 0, updated = 0, skipped = 1), result)
         assertEquals(1, mealRepository.count())
         assertTrue(mealRepository.findById(meal.id!!).get().isNoMeal)
-        mockMvc.get("/meals?startDate=2026-09-01&finishDate=2026-09-30").andExpect { jsonPath("$.totalCount") { value(0) } }
+        mockMvc.get("/meals?startDate=2026-09-01&finishDate=2026-09-30").andExpect {
+            jsonPath("$.meals[*].noMeal") { value(contains(true)) }
+            jsonPath("$.totalCount") { value(1) }
+        }
     }
 
     @Test
@@ -462,14 +499,15 @@ class MealTest @Autowired constructor(
         assertTrue(marker.isNoMeal)
         assertTrue(marker.editedByAdmin)
         mockMvc.get("/meals?startDate=2026-09-01&finishDate=2026-09-30").andExpect {
-            jsonPath("$.meals[*].id") { value(contains(meal.id!!.toInt())) }
-            jsonPath("$.meals[0].date") { value("2026-09-01") }
-            jsonPath("$.totalCount") { value(1) }
+            jsonPath("$.meals[*].id") { value(contains(meal.id!!.toInt(), marker.id!!.toInt())) }
+            jsonPath("$.meals[*].date") { value(contains("2026-09-01", "2026-09-02")) }
+            jsonPath("$.meals[*].noMeal") { value(contains(false, true)) }
+            jsonPath("$.totalCount") { value(2) }
         }
     }
 
     @Test
-    fun `세 끼를 모두 비워 등록하면 급식 없음으로 미리 막아 두고 조회에서는 빠진다`() {
+    fun `세 끼를 모두 비워 등록하면 급식 없음으로 미리 막아 두고 조회에는 noMeal=true로 나온다`() {
         mockMvc.post("/meals") {
             bearer(adminToken)
             json(body(breakfast = "[]", lunch = "[]", dinner = "[]"))
@@ -478,8 +516,15 @@ class MealTest @Autowired constructor(
         val marker = mealRepository.findAll().single()
         assertTrue(marker.isNoMeal)
         assertTrue(marker.editedByAdmin)
-        mockMvc.get("/meals/${marker.id}").andExpectMealNotFound()
-        mockMvc.get("/meals?startDate=2026-09-01&finishDate=2026-09-30").andExpect { jsonPath("$.totalCount") { value(0) } }
+        mockMvc.get("/meals/${marker.id}").andExpect {
+            status { isOk() }
+            jsonPath("$.noMeal") { value(true) }
+        }
+        mockMvc.get("/meals?startDate=2026-09-01&finishDate=2026-09-30").andExpect {
+            jsonPath("$.meals[*].id") { value(contains(marker.id!!.toInt())) }
+            jsonPath("$.meals[*].noMeal") { value(contains(true)) }
+            jsonPath("$.totalCount") { value(1) }
+        }
         assertEquals(
             MealSyncResult(created = 0, updated = 0, skipped = 1),
             syncNeisMealsUseCase.execute(listOf(neisMeal(LocalDate.of(2026, 9, 1)))),
@@ -526,14 +571,99 @@ class MealTest @Autowired constructor(
     }
 
     @Test
-    fun `급식 없음 표시는 수정할 수 없어 MEAL_NOT_FOUND`() {
+    fun `급식 없음 표시도 그 id로 수정할 수 있고 메뉴를 넣으면 급식이 된다`() {
         val marker = mealRepository.save(Meal.noMeal(LocalDate.of(2026, 9, 1)))
 
         mockMvc.patch("/meals/${marker.id}") {
             bearer(adminToken)
             json(body())
-        }.andExpectMealNotFound()
-        assertTrue(mealRepository.findById(marker.id!!).get().isNoMeal)
+        }.andExpect { status { isOk() } }
+
+        val meal = mealRepository.findAll().single()
+        assertEquals(marker.id, meal.id)
+        assertFalse(meal.isNoMeal)
+        assertEquals(listOf("백미밥", "된장찌개", "잡채"), meal.lunch)
+        assertTrue(meal.editedByAdmin)
+        mockMvc.get("/meals/${marker.id}").andExpect { jsonPath("$.noMeal") { value(false) } }
+    }
+
+    @Test
+    fun `급식 없음 표시를 다른 날짜로 옮기면 원래 날짜에도 표시가 남는다`() {
+        val marker = mealRepository.save(Meal.noMeal(LocalDate.of(2026, 9, 1)))
+
+        mockMvc.patch("/meals/${marker.id}") {
+            bearer(adminToken)
+            json(body(date = "2026-09-02"))
+        }.andExpect { status { isOk() } }
+
+        val meals = mealRepository.findAll().sortedBy(Meal::date)
+        assertEquals(listOf(LocalDate.of(2026, 9, 1), LocalDate.of(2026, 9, 2)), meals.map(Meal::date))
+        assertTrue(meals[0].isNoMeal)
+        assertEquals(marker.id, meals[1].id)
+        assertEquals(listOf("백미밥", "된장찌개", "잡채"), meals[1].lunch)
+    }
+
+    // 삭제
+
+    @Test
+    fun `삭제하면 본문 없이 204이고 다시 조회하면 MEAL_NOT_FOUND`() {
+        val meal = save(date = LocalDate.of(2026, 9, 1))
+        val other = save(date = LocalDate.of(2026, 9, 2))
+
+        mockMvc.delete("/meals/${meal.id}") {
+            bearer(adminToken)
+        }.andExpect {
+            status { isNoContent() }
+            content { string("") }
+        }
+
+        assertFalse(mealRepository.existsById(meal.id!!))
+        assertTrue(mealRepository.existsById(other.id!!))
+        mockMvc.get("/meals/${meal.id}").andExpectMealNotFound()
+        mockMvc.delete("/meals/${meal.id}") { bearer(adminToken) }.andExpectMealNotFound()
+    }
+
+    @Test
+    fun `없는 급식을 삭제하면 MEAL_NOT_FOUND, id가 숫자가 아니면 INVALID_INPUT`() {
+        mockMvc.delete("/meals/999") { bearer(adminToken) }.andExpectMealNotFound()
+        mockMvc.delete("/meals/abc") { bearer(adminToken) }.andExpect {
+            status { isBadRequest() }
+            jsonPath("$.code") { value("INVALID_INPUT") }
+        }
+    }
+
+    @Test
+    fun `나이스에서 온 급식을 삭제하면 다음 나이스 동기화가 그 날짜를 다시 만든다`() {
+        val meal = save(date = LocalDate.of(2026, 9, 1), editedByAdmin = false)
+
+        mockMvc.delete("/meals/${meal.id}") { bearer(adminToken) }.andExpect { status { isNoContent() } }
+        val result = syncNeisMealsUseCase.execute(listOf(neisMeal(LocalDate.of(2026, 9, 1))))
+
+        assertEquals(MealSyncResult(created = 1, updated = 0, skipped = 0), result)
+        val recreated = mealRepository.findAll().single()
+        assertEquals(LocalDate.of(2026, 9, 1), recreated.date)
+        assertEquals(listOf("나이스밥"), recreated.lunch)
+        assertFalse(recreated.editedByAdmin)
+    }
+
+    @Test
+    fun `급식 없음 표시를 삭제하면 다음 나이스 동기화가 그 날짜를 나이스 급식으로 되돌린다`() {
+        val marker = mealRepository.save(Meal.noMeal(LocalDate.of(2026, 9, 1)))
+        // 표시가 있는 동안에는 동기화가 그 날짜를 건너뛴다.
+        assertEquals(
+            MealSyncResult(created = 0, updated = 0, skipped = 1),
+            syncNeisMealsUseCase.execute(listOf(neisMeal(LocalDate.of(2026, 9, 1)))),
+        )
+
+        mockMvc.delete("/meals/${marker.id}") { bearer(adminToken) }.andExpect { status { isNoContent() } }
+        val result = syncNeisMealsUseCase.execute(listOf(neisMeal(LocalDate.of(2026, 9, 1))))
+
+        assertEquals(MealSyncResult(created = 1, updated = 0, skipped = 0), result)
+        mockMvc.get("/meals?startDate=2026-09-01&finishDate=2026-09-30").andExpect {
+            jsonPath("$.meals[*].lunch[0]") { value(contains("나이스밥")) }
+            jsonPath("$.meals[*].noMeal") { value(contains(false)) }
+            jsonPath("$.totalCount") { value(1) }
+        }
     }
 
     // 권한
@@ -556,27 +686,31 @@ class MealTest @Autowired constructor(
     }
 
     @Test
-    fun `토큰 없이 등록, 수정하면 INVALID_TOKEN`() {
+    fun `토큰 없이 등록, 수정, 삭제하면 INVALID_TOKEN`() {
         val meal = save()
 
         listOf(
             mockMvc.post("/meals") { json(body(date = "2026-09-02")) },
             mockMvc.patch("/meals/${meal.id}") { json(body()) },
+            mockMvc.delete("/meals/${meal.id}"),
+            mockMvc.delete("/meals/${meal.id}") { bearer("invalid-token") },
         ).forEach {
             it.andExpect {
                 status { isUnauthorized() }
                 jsonPath("$.code") { value("INVALID_TOKEN") }
             }
         }
+        assertTrue(mealRepository.existsById(meal.id!!))
     }
 
     @Test
-    fun `USER는 등록, 수정을 할 수 없다`() {
+    fun `USER는 등록, 수정, 삭제를 할 수 없다`() {
         val meal = save()
 
         listOf(
             mockMvc.post("/meals") { bearer(userToken); json(body(date = "2026-09-02")) },
             mockMvc.patch("/meals/${meal.id}") { bearer(userToken); json(body(lunch = """["바뀜"]""")) },
+            mockMvc.delete("/meals/${meal.id}") { bearer(userToken) },
         ).forEach {
             it.andExpect {
                 status { isForbidden() }

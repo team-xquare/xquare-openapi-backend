@@ -116,6 +116,7 @@ class SecurityConfig {
                 authorize(HttpMethod.DELETE, "/teachers/*", hasRole(ADMIN))
                 authorize(HttpMethod.POST, "/meals", hasRole(ADMIN))
                 authorize(HttpMethod.PATCH, "/meals/*", hasRole(ADMIN))
+                authorize(HttpMethod.DELETE, "/meals/*", hasRole(ADMIN))
                 authorize(HttpMethod.POST, "/schedules", hasRole(ADMIN))
                 authorize(HttpMethod.PATCH, "/schedules/*", hasRole(ADMIN))
                 authorize(HttpMethod.DELETE, "/schedules/*", hasRole(ADMIN))

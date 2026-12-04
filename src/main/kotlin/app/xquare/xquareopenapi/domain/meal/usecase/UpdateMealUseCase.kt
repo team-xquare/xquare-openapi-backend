@@ -7,7 +7,6 @@ import app.xquare.xquareopenapi.global.error.ErrorCode
 import app.xquare.xquareopenapi.global.error.XquareException
 import app.xquare.xquareopenapi.global.error.violates
 import org.springframework.dao.DataIntegrityViolationException
-import org.springframework.data.repository.findByIdOrNull
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 
@@ -17,10 +16,11 @@ class UpdateMealUseCase(
 ) {
 
     // 수정한 급식은 이후 나이스 동기화가 덮어쓰지 않는다. 세 끼를 모두 비우면 '급식 없음' 표시가 된다.
-    // '급식 없음' 표시는 없는 급식으로 본다. 그 id는 수정할 수 없고(404), 그 날짜로는 옮길 수 있다.
+    // '급식 없음' 표시도 조회에 noMeal=true로 나오는 행이라 그 id로 수정할 수 있다(메뉴를 넣으면 급식이 된다). 그 날짜로 옮기면 표시를 지우고 옮긴다.
     @Transactional
     fun execute(mealId: Long, request: MealRequest) {
-        val meal = mealRepository.findByIdOrNull(mealId)?.takeUnless(Meal::isNoMeal) ?: throw XquareException(ErrorCode.MEAL_NOT_FOUND)
+        // 잠그고 읽는다. 읽은 뒤 삭제 API가 먼저 커밋하면 UPDATE가 0행이 되어 500이 나므로, 삭제가 끝난 뒤에는 null을 받아 404로 바꾼다.
+        val meal = mealRepository.findByIdForUpdate(mealId) ?: throw XquareException(ErrorCode.MEAL_NOT_FOUND)
         val originalDate = meal.date
         val moved = request.date != originalDate
         // 커밋할 때 반영하면 unique 제약 위반이 이 메서드 밖에서 나므로, 단계마다 반영해 409로 바꾼다.
