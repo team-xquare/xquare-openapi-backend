@@ -255,6 +255,41 @@ paths:
                     message: 리프레시 토큰이 없거나 만료 또는 폐기되었습니다. 재로그인이 필요합니다.
         '500':
           $ref: '#/components/responses/InternalServerError'
+  /auth/logout:
+    post:
+      tags:
+      - 인증/인가
+      summary: 로그아웃
+      description: '액세스 토큰의 사용자 id(sub)로 그 사용자의 refreshToken(Redis `refresh_token:{userId}`)을 폐기해 재발급을 막는다. 요청 본문은 없다. 이미 폐기됐거나
+        발급된 적이 없어도 200이다(멱등). 로그아웃 뒤 그 refreshToken으로 재발급하면 401 INVALID_REFRESH_TOKEN이다. 사용자당 refreshToken이 하나라 다른 기기의 세션도
+        함께 재발급할 수 없게 된다. 액세스 토큰은 상태를 저장하지 않으므로(블랙리스트 없음) 이미 발급된 accessToken은 만료(최대 1시간)까지 유효하다(현재 구현 기준).
+        권한: USER, ADMIN.'
+      operationId: logout
+      security:
+      - bearerAuth: []
+      x-required-role: USER
+      responses:
+        '200':
+          description: 로그아웃 성공
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+              example:
+                message: 로그아웃되었습니다.
+        '401':
+          description: '`INVALID_TOKEN`: 액세스 토큰이 없거나 유효하지 않음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                INVALID_TOKEN:
+                  value:
+                    code: INVALID_TOKEN
+                    message: 토큰이 없거나 유효하지 않습니다.
+        '500':
+          $ref: '#/components/responses/InternalServerError'
   /auth/password/reset:
     post:
       tags:
