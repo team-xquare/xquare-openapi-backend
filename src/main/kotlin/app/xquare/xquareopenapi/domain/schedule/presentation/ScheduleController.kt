@@ -54,7 +54,8 @@ class ScheduleController(
     @Operation(
         operationId = "createSchedule",
         summary = "일정 등록",
-        description = "학교 학사 일정을 등록합니다(source=SCHOOL). 권한: ADMIN.",
+        description = "학교 학사 일정을 등록합니다(source=SCHOOL). endDate(종료일)는 선택이고 생략하면 date와 같은 날입니다. " +
+            "endDate가 date보다 이르거나 기간이 date를 포함해 31일을 넘으면 400 INVALID_INPUT입니다. 권한: ADMIN.",
         extensions = [Extension(properties = [ExtensionProperty(name = "required-role", value = "ADMIN")])],
     )
     @ApiResponse(
@@ -77,9 +78,11 @@ class ScheduleController(
         operationId = "listSchedules",
         tags = ["일정"],
         summary = "학사 일정 목록 조회",
-        description = "시작일과 종료일을 포함해 최대 ${MAX_DAYS}일의 학사 일정을 날짜 오름차순, 같은 날짜는 id 오름차순으로 반환한다. " +
+        description = "시작일과 종료일을 포함해 최대 ${MAX_DAYS}일의 조회 기간과 하루라도 겹치는 학사 일정(일정 시작일 <= finishDate, 일정 종료일 >= startDate)을 " +
+            "일정 시작일 오름차순, 같은 날짜는 id 오름차순으로 반환한다. 조회 기간 전에 시작해 기간 안에서 끝나는 일정도 포함한다. " +
             "결과가 없으면 빈 배열이다. NEIS와 SCHOOL 일정을 모두 반환하며 ${MAX_RESULTS}건을 넘으면 " +
-            "일부 목록 대신 400을 반환한다. 기간을 나눠 조회할 수 있지만 하루에 ${MAX_RESULTS}건을 넘는 날짜는 목록으로 조회할 수 없다. 권한: API 키(SCHEDULE 분야 승인).",
+            "일부 목록 대신 400을 반환한다. 기간을 나눠 조회할 수 있지만(여러 날에 걸친 일정은 겹치는 기간마다 나온다) 하루에 ${MAX_RESULTS}건을 넘는 날짜는 목록으로 조회할 수 없다. " +
+            "권한: API 키(SCHEDULE 분야 승인).",
         security = [SecurityRequirement(name = "apiKeyAuth")],
         extensions = [Extension(properties = [ExtensionProperty(name = "required-role", value = "API_KEY")])],
     )
@@ -120,7 +123,8 @@ class ScheduleController(
     @Operation(
         operationId = "updateSchedule",
         summary = "일정 수정",
-        description = "학교에서 직접 입력한 일정(source=SCHOOL)만 수정할 수 있습니다. 나이스 일정은 409 NEIS_SCHEDULE_NOT_EDITABLE을 반환합니다. 권한: ADMIN.",
+        description = "학교에서 직접 입력한 일정(source=SCHOOL)만 수정할 수 있습니다. 나이스 일정은 409 NEIS_SCHEDULE_NOT_EDITABLE을 반환합니다. " +
+            "등록과 같은 필드로 통째로 바꾸므로 endDate를 생략하면 하루짜리 일정(endDate = date)이 됩니다. 권한: ADMIN.",
         extensions = [Extension(properties = [ExtensionProperty(name = "required-role", value = "ADMIN")])],
     )
     @ApiResponse(responseCode = "200", description = "수정됨")

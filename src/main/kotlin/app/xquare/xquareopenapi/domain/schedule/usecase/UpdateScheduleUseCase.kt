@@ -19,6 +19,7 @@ class UpdateScheduleUseCase(
     fun execute(scheduleId: Long, request: ScheduleRequest) {
         val schedule = scheduleRepository.findByIdForUpdate(scheduleId) ?: throw XquareException(ErrorCode.SCHEDULE_NOT_FOUND)
         if (schedule.source == ScheduleSource.NEIS) throw XquareException(ErrorCode.NEIS_SCHEDULE_NOT_EDITABLE)
-        schedule.update(request.date, request.title, request.content)
+        // endDate를 생략하면 하루짜리 일정으로 바뀐다(통째로 바꾸는 수정이라 기존 종료일을 남기지 않는다).
+        schedule.update(request.date, request.resolvedEndDate, request.title, request.content)
     }
 }

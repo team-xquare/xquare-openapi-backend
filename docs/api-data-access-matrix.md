@@ -61,10 +61,10 @@
 
 | API | 요청 필드 | 성공 응답 필드 | 현재 접근 | 변경 예정 |
 |---|---|---|---|---|
-| `POST /schedules` | `body:date`, `body:title`, `body:content` | `message`, `header:Location` | ADMIN JWT | — |
-| `GET /schedules` | `query:startDate`, `query:finishDate` | `[].id`, `[].date`, `[].title`, `[].content`, `[].source` | 분야 API 키 (SCHEDULE, 교내) | — |
-| `GET /schedules/{scheduleId}` | `path:scheduleId` | `id`, `date`, `title`, `content`, `source` | 분야 API 키 (SCHEDULE, 교내) | — |
-| `PATCH /schedules/{scheduleId}` | `path:scheduleId`, `body:date`, `body:title`, `body:content` | `message` | ADMIN JWT | — |
+| `POST /schedules` | `body:date`, `body:endDate`, `body:title`, `body:content` | `message`, `header:Location` | ADMIN JWT | — |
+| `GET /schedules` | `query:startDate`, `query:finishDate` | `[].id`, `[].date`, `[].endDate`, `[].title`, `[].content`, `[].source` | 분야 API 키 (SCHEDULE, 교내) | — |
+| `GET /schedules/{scheduleId}` | `path:scheduleId` | `id`, `date`, `endDate`, `title`, `content`, `source` | 분야 API 키 (SCHEDULE, 교내) | — |
+| `PATCH /schedules/{scheduleId}` | `path:scheduleId`, `body:date`, `body:endDate`, `body:title`, `body:content` | `message` | ADMIN JWT | — |
 | `DELETE /schedules/{scheduleId}` | `path:scheduleId` | `message` | ADMIN JWT | — |
 
 ## 시간표
