@@ -71,6 +71,22 @@ class ScheduleSchemaMySqlTest @Autowired constructor(
                 rs.getObject(1, LocalDate::class.java) to rs.getObject(2, LocalDate::class.java)
             },
         )
+
+        // 이전 앱은 end_date를 몰라 날짜를 고쳐도 end_date가 옛 날짜로 남는다. 뒤로 옮긴 행(9/5 → 9/12)과 앞으로 옮긴 행(9/1 → 8/28) 둘 다
+        // 변경 스크립트 끝의 확인 쿼리가 잡고, 머리말의 재동기화(새 앱이 뜨기 직전에 실행)가 하루짜리로 되돌린다. 두 쿼리는 그 파일의 문장 그대로다.
+        jdbc.update("update schedules set schedule_date = '2026-09-12' where title = '체육대회'")
+        jdbc.update("update schedules set schedule_date = '2026-08-28' where title = '개학'")
+        val invalidRows = "select count(*) from schedules where end_date is null or end_date <> schedule_date"
+        assertEquals(2, jdbc.queryForObject(invalidRows, Int::class.java))
+        jdbc.update("update schedules set end_date = schedule_date where end_date <> schedule_date")
+        assertEquals(0, jdbc.queryForObject(invalidRows, Int::class.java))
+        assertEquals(
+            listOf(day(8, 28) to day(8, 28), day(9, 12) to day(9, 12)),
+            jdbc.query("select schedule_date, end_date from schedules order by id") { rs, _ ->
+                rs.getObject(1, LocalDate::class.java) to rs.getObject(2, LocalDate::class.java)
+            },
+        )
+
         val migrated = createTable(jdbc)
         jdbc.execute("drop table schedules")
         run(jdbc, "docs/schema/schedules.sql")
