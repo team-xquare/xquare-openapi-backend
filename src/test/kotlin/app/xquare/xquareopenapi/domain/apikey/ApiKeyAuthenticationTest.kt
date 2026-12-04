@@ -95,7 +95,7 @@ class ApiKeyAuthenticationTest @Autowired constructor(
     }
 
     @Test
-    fun `승인된 분야 키로 동아리, 자습 감독, 일정을 조회하고 다른 교내 분야는 승인돼야 열린다`() {
+    fun `승인된 동아리·자습 감독은 열리고 승인되지 않은 일정은 403`() {
         saveApiKey(projectRepository, fieldRepository, 2L, KEY, ApiKeyField.CLUB, ApiKeyField.STUDY_SUPERVISOR)
 
         mockMvc.get("/clubs") { header("X-API-Key", KEY) }.andExpect { status { isOk() } }
