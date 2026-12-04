@@ -5597,8 +5597,10 @@ components:
           description: 동아리 이름
           example: DMS
         logo:
-          type: string
-          description: 동아리를 만들거나 수정할 때 받은 자유 문자열(이전 방식의 로고 값). 로고 업로드 API와 관계없고, 업로드한 이미지는 `logoUrl`로 받는다
+          type:
+          - string
+          - 'null'
+          description: 동아리를 만들거나 수정할 때 받은 자유 문자열(이전 방식의 로고 값, 없으면 null). 로고 업로드 API와 관계없고, 업로드한 이미지는 `logoUrl`로 받는다
           example: sakjdfk-jfksdajkfjasdkimage.png
         logoUrl:
           type:
@@ -6385,9 +6387,11 @@ components:
           type: string
           example: DMS
         logo: &id020
-          type: string
+          type:
+          - string
+          - 'null'
           maxLength: 255
-          description: 이전 방식의 로고 값(자유 문자열, 그대로 저장하고 돌려줌). 로고 이미지 업로드(`PUT /clubs/{clubId}/logo`)는 이 값을 쓰지도 바꾸지도 않으며, 업로드한 이미지는 `logoUrl`로 받는다
+          description: 이전 방식의 로고 값(자유 문자열, 그대로 저장하고 돌려줌). 등록·수정에서 생략하거나 null이면 null. 로고 이미지 업로드(`PUT /clubs/{clubId}/logo`)는 이 값을 쓰지도 바꾸지도 않으며, 업로드한 이미지는 `logoUrl`로 받는다
           example: b0c39b24-792f-48cf-9492-ed238ed48486파일1.png
         logoUrl:
           type:
@@ -6448,7 +6452,6 @@ components:
       type: object
       required:
       - name
-      - logo
       - room
       - manager
       - member
@@ -6492,7 +6495,6 @@ components:
       description: 등록과 같은 필드를 모두 받아 통째로 바꾼다
       required:
       - name
-      - logo
       - room
       - manager
       - member

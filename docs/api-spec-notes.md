@@ -347,7 +347,7 @@
 
 ### 구현하면서 정한 것 (동아리, #25)
 - `room` 값: 명세에 예시(`ROOM_2_1`, `ROOM_2_2`)만 있어서 같은 형식 `ROOM_{층}_{실 번호}`로 1~5층, 1~9실(45개)을 뒀다. 목록에 없는 값은 `400 INVALID_INPUT`. DB `clubs.room` 컬럼은 MySQL enum이라(`docs/schema/clubs.sql`) 값을 더하거나 바꾸면 `ClubRoom`과 함께 `ALTER TABLE`로 컬럼 목록도 맞춰야 한다. 이미 저장된 값을 지우거나 이름을 바꾸면 그 행을 읽을 때 500이 나므로, 운영 데이터가 생기기 전에 실제 실 목록을 확정해야 한다.
-- 등록·수정 요청의 `name`, `logo`, `room`, `manager`, `member`는 필수이고 `teacher`만 생략·null 가능. `name`은 1~20자, `logo`는 1~255자, `member`는 최대 50개. 어기면 `400 INVALID_INPUT`. `member`에 null이 섞여도 `400 INVALID_INPUT`.
+- 등록·수정 요청의 `name`, `room`, `manager`, `member`는 필수이고 `logo`와 `teacher`는 생략·null 가능(수정에서 빼면 기존 값이 없어짐). `name`은 1~20자, `logo`는 보낼 때 1~255자(공백만은 불가), `member`는 최대 50개. 어기면 `400 INVALID_INPUT`. `member`에 null이 섞여도 `400 INVALID_INPUT`.
 - 동아리 이름 중복은 막지 않는다. 명세에 에러 코드가 없다.
 - `logo`는 자유 문자열로 받아 그대로 저장한다(키가 실제로 있는지 보지 않음). 로고 이미지는 별도 업로드 API(`PUT /clubs/{clubId}/logo`, #92)로 올리고 `logoUrl`로 받으며, 이 API는 `logo`를 쓰지도 바꾸지도 않는다.
 - `member`에 같은 id가 여러 번 있으면 한 번으로 친다. 빈 목록은 팀장이 없으므로 `400 MANAGER_NOT_IN_MEMBER`.

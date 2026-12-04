@@ -6,11 +6,11 @@ import app.xquare.xquareopenapi.domain.student.Student
 import app.xquare.xquareopenapi.domain.teacher.Teacher
 import io.swagger.v3.oas.annotations.media.Schema
 
-@Schema(requiredProperties = ["id", "name", "logo", "room", "member"])
+@Schema(requiredProperties = ["id", "name", "room", "member"])
 data class ClubResponse(
     val id: Long,
     val name: String,
-    val logo: String,
+    val logo: String?,
     // 업로드한 로고 이미지 주소(GET /clubs/{id}/logo). 업로드하지 않았으면 null.
     @field:Schema(description = "업로드한 로고 이미지 주소. 로고가 없으면 null", example = "/clubs/1/logo")
     val logoUrl: String?,
