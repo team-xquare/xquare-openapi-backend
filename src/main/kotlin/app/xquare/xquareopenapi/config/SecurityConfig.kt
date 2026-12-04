@@ -108,10 +108,13 @@ class SecurityConfig {
                 authorize(HttpMethod.GET, "/meals/*", permitAll)
                 // 시간표 조회도 공개(PUBLIC) 단계라 키·토큰 없이 연다.
                 authorize(HttpMethod.GET, "/timetables", permitAll)
+                // 동아리 로고 이미지는 <img src>로 불러야 해서 키·토큰 없이 연다. 키 체인의 "/clubs/*"는 한 세그먼트만 맞아서 이 경로를 가져가지 않는다.
+                authorize(HttpMethod.GET, "/clubs/*/logo", permitAll)
                 // Spring MVC가 GET 매핑에 자동으로 붙이는 HEAD도 공개 GET과 같이 연다.
                 authorize(HttpMethod.HEAD, "/meals", permitAll)
                 authorize(HttpMethod.HEAD, "/meals/*", permitAll)
                 authorize(HttpMethod.HEAD, "/timetables", permitAll)
+                authorize(HttpMethod.HEAD, "/clubs/*/logo", permitAll)
                 // 처리되지 않은 오류는 /error로 포워드된다. 이걸 막으면 415·500 같은 원래 응답이 전부 401로 바뀐다.
                 authorize(DispatcherTypeRequestMatcher(DispatcherType.ERROR), permitAll)
                 authorize(HttpMethod.POST, "/students", hasRole(ADMIN))
@@ -130,6 +133,8 @@ class SecurityConfig {
                 authorize(HttpMethod.POST, "/clubs", hasRole(ADMIN))
                 authorize(HttpMethod.PATCH, "/clubs/*", hasRole(ADMIN))
                 authorize(HttpMethod.DELETE, "/clubs/*", hasRole(ADMIN))
+                authorize(HttpMethod.PUT, "/clubs/*/logo", hasRole(ADMIN))
+                authorize(HttpMethod.DELETE, "/clubs/*/logo", hasRole(ADMIN))
                 authorize(HttpMethod.POST, "/study-supervisors", hasRole(ADMIN))
                 authorize(HttpMethod.PATCH, "/study-supervisors/*", hasRole(ADMIN))
                 authorize(HttpMethod.DELETE, "/study-supervisors/*", hasRole(ADMIN))

@@ -41,3 +41,6 @@ out/
 
 ### env ###
 *.env
+
+### 로컬 실행 시 동아리 로고 파일(club-logo.storage-path 기본값) ###
+/data/

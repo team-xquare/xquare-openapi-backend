@@ -10,6 +10,9 @@ import org.springframework.web.bind.MethodArgumentNotValidException
 import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.RestControllerAdvice
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException
+import org.springframework.web.multipart.MaxUploadSizeExceededException
+import org.springframework.web.multipart.MultipartException
+import org.springframework.web.multipart.support.MissingServletRequestPartException
 
 @RestControllerAdvice
 class GlobalExceptionHandler {
@@ -42,6 +45,25 @@ class GlobalExceptionHandler {
     @ExceptionHandler(HttpMessageNotReadableException::class)
     fun handleNotReadableException(e: HttpMessageNotReadableException): ResponseEntity<ErrorResponse> =
         invalidInput(ErrorCode.INVALID_INPUT.message)
+
+    // spring.servlet.multipart 상한을 넘은 업로드. 파일을 받는 API는 동아리 로고뿐이라 그 에러 코드로 응답한다.
+    // 처리하지 않으면 Spring 기본 본문(413)이 나간다.
+    @ExceptionHandler(MaxUploadSizeExceededException::class)
+    fun handleMaxUploadSize(e: MaxUploadSizeExceededException): ResponseEntity<ErrorResponse> =
+        ResponseEntity.status(ErrorCode.CLUB_LOGO_TOO_LARGE.status).body(ErrorResponse.of(ErrorCode.CLUB_LOGO_TOO_LARGE))
+
+    // multipart 요청에 file 파트가 없는 경우다.
+    @ExceptionHandler(MissingServletRequestPartException::class)
+    fun handleMissingPartException(e: MissingServletRequestPartException): ResponseEntity<ErrorResponse> =
+        invalidInput(ErrorCode.INVALID_INPUT.message)
+
+    // 본문을 multipart로 읽지 못한 경우다. 깨진 요청 외에 임시 업로드 디렉터리가 없거나 디스크가 찬 서버 쪽 원인도
+    // 같은 예외로 감싸여 오므로, 400으로 응답하되 원인을 찾을 수 있게 로그를 남긴다.
+    @ExceptionHandler(MultipartException::class)
+    fun handleMultipartException(e: MultipartException): ResponseEntity<ErrorResponse> {
+        log.warn("multipart 파싱 실패", e)
+        return invalidInput(ErrorCode.INVALID_INPUT.message)
+    }
 
     // 데드락이나 잠금 대기 시간 초과로 DB가 트랜잭션을 되돌린 경우다(CannotAcquireLockException 등).
     // 다시 보내면 처리되는 실패라 형식 없는 500 대신 409로 알려 준다.

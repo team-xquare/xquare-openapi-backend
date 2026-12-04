@@ -26,6 +26,10 @@ interface ClubRepository : JpaRepository<Club, Long>, JpaSpecificationExecutor<C
     @Query("select c from Club c where c.id = :id")
     fun findByIdForUpdate(id: Long): Club?
 
+    // 로고 조회가 쓴다. 동아리가 없거나 로고가 없으면 null이다.
+    @Query("select c.logoFile from Club c where c.id = :id")
+    fun findLogoFileById(id: Long): String?
+
     // exceptId는 수정 중인 동아리 id다. 자기 자신이 쓰던 교실·교직원은 겹친 것으로 보지 않는다. 등록이면 null.
     @Query("select count(c) > 0 from Club c where c.room = :room and (:exceptId is null or c.id <> :exceptId)")
     fun existsByRoomExcept(room: ClubRoom, exceptId: Long?): Boolean

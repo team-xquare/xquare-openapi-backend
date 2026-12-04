@@ -10,6 +10,10 @@ spring:
     open-in-view: false
     hibernate:
       ddl-auto: create-drop
+  servlet:
+    multipart:
+      max-file-size: 2MB
+      max-request-size: 3MB
 
 # main과 같은 기본값. ForwardedHeadersTest가 환경변수 이름으로 바꿔 끼워 본다.
 server:
@@ -26,6 +30,10 @@ jwt:
 
 api-usage-log:
   queue-capacity: 256
+
+# 로고 테스트(ClubLogoTest)는 클래스마다 새 임시 디렉터리로 바꿔 끼운다. 그 밖의 컨텍스트가 쓰는 기본값이다.
+club-logo:
+  storage-path: ${java.io.tmpdir}/xquare-openapi-test/club-logos
 
 cors:
   allowed-origins: http://localhost:3000

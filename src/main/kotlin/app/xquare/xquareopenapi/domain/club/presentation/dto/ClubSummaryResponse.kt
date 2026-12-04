@@ -9,9 +9,11 @@ data class ClubSummaryResponse(
     val id: Long,
     val name: String,
     val logo: String,
+    @field:Schema(description = "업로드한 로고 이미지 주소. 로고가 없으면 null", example = "/clubs/1/logo")
+    val logoUrl: String?,
 ) {
     companion object {
         fun from(club: Club?): ClubSummaryResponse? =
-            if (club == null) null else ClubSummaryResponse(club.id!!, club.name, club.logo)
+            if (club == null) null else ClubSummaryResponse(club.id!!, club.name, club.logo, club.logoUrl())
     }
 }

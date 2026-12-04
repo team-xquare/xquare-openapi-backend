@@ -41,9 +41,9 @@
 
 | API | 요청 필드 | 성공 응답 필드 | 현재 접근 | 변경 예정 |
 |---|---|---|---|---|
-| `GET /students` | `query:name`, `query:grade`, `query:classNum`, `query:page`, `query:size` | `content[].id`, `content[].studentNumber`, `content[].grade`, `content[].classNum`, `content[].number`, `content[].name`, `content[].birthDate`, `content[].email`, `content[].club.id`, `content[].club.name`, `content[].club.logo`, `page`, `size`, `totalCount`, `totalPage` | 분야 API 키 (STUDENT, 제한) | — |
+| `GET /students` | `query:name`, `query:grade`, `query:classNum`, `query:page`, `query:size` | `content[].id`, `content[].studentNumber`, `content[].grade`, `content[].classNum`, `content[].number`, `content[].name`, `content[].birthDate`, `content[].email`, `content[].club.id`, `content[].club.name`, `content[].club.logo`, `content[].club.logoUrl`, `page`, `size`, `totalCount`, `totalPage` | 분야 API 키 (STUDENT, 제한) | — |
 | `POST /students` | `body:studentNumber`, `body:name`, `body:birthDate`, `body:email` | `message`, `header:Location` | ADMIN JWT | — |
-| `GET /students/{studentId}` | `path:studentId` | `id`, `studentNumber`, `grade`, `classNum`, `number`, `name`, `birthDate`, `email`, `club.id`, `club.name`, `club.logo` | 분야 API 키 (STUDENT, 제한) | — |
+| `GET /students/{studentId}` | `path:studentId` | `id`, `studentNumber`, `grade`, `classNum`, `number`, `name`, `birthDate`, `email`, `club.id`, `club.name`, `club.logo`, `club.logoUrl` | 분야 API 키 (STUDENT, 제한) | — |
 | `PATCH /students/{studentId}` | `path:studentId`, `body:studentNumber`, `body:name`, `body:birthDate`, `body:email` | `message` | ADMIN JWT | — |
 | `DELETE /students/{studentId}` | `path:studentId` | `message` | ADMIN JWT | — |
 
@@ -51,9 +51,9 @@
 
 | API | 요청 필드 | 성공 응답 필드 | 현재 접근 | 변경 예정 |
 |---|---|---|---|---|
-| `GET /teachers` | `query:name`, `query:grade`, `query:classNum`, `query:subject`, `query:office`, `query:page`, `query:size` | `content[].id`, `content[].name`, `content[].grade`, `content[].classNum`, `content[].subject`, `content[].office`, `content[].isManager`, `content[].position`, `content[].club.id`, `content[].club.name`, `content[].club.logo`, `page`, `size`, `totalCount`, `totalPage` | 분야 API 키 (TEACHER, 제한) | — |
+| `GET /teachers` | `query:name`, `query:grade`, `query:classNum`, `query:subject`, `query:office`, `query:page`, `query:size` | `content[].id`, `content[].name`, `content[].grade`, `content[].classNum`, `content[].subject`, `content[].office`, `content[].isManager`, `content[].position`, `content[].club.id`, `content[].club.name`, `content[].club.logo`, `content[].club.logoUrl`, `page`, `size`, `totalCount`, `totalPage` | 분야 API 키 (TEACHER, 제한) | — |
 | `POST /teachers` | `body:name`, `body:grade`, `body:classNum`, `body:subject`, `body:office`, `body:isManager`, `body:position` | `message`, `header:Location` | ADMIN JWT | — |
-| `GET /teachers/{teacherId}` | `path:teacherId` | `id`, `name`, `grade`, `classNum`, `subject`, `office`, `isManager`, `position`, `club.id`, `club.name`, `club.logo` | 분야 API 키 (TEACHER, 제한) | — |
+| `GET /teachers/{teacherId}` | `path:teacherId` | `id`, `name`, `grade`, `classNum`, `subject`, `office`, `isManager`, `position`, `club.id`, `club.name`, `club.logo`, `club.logoUrl` | 분야 API 키 (TEACHER, 제한) | — |
 | `PATCH /teachers/{teacherId}` | `path:teacherId`, `body:name`, `body:grade`, `body:classNum`, `body:subject`, `body:office`, `body:isManager`, `body:position` | `message` | ADMIN JWT | — |
 | `DELETE /teachers/{teacherId}` | `path:teacherId` | `message` | ADMIN JWT | — |
 
@@ -97,11 +97,14 @@
 
 | API | 요청 필드 | 성공 응답 필드 | 현재 접근 | 변경 예정 |
 |---|---|---|---|---|
-| `GET /clubs` | `query:name`, `query:member`, `query:room`, `query:teacher`, `query:page`, `query:size` | `content[].id`, `content[].name`, `content[].logo`, `content[].room`, `content[].manager.id`, `content[].manager.studentNumber`, `content[].manager.name`, `content[].manager`, `content[].member[].id`, `content[].member[].studentNumber`, `content[].member[].name`, `content[].teacher.id`, `content[].teacher.name`, `content[].teacher`, `page`, `size`, `totalCount`, `totalPage` | 분야 API 키 (CLUB, 교내) | — |
+| `GET /clubs` | `query:name`, `query:member`, `query:room`, `query:teacher`, `query:page`, `query:size` | `content[].id`, `content[].name`, `content[].logo`, `content[].logoUrl`, `content[].room`, `content[].manager.id`, `content[].manager.studentNumber`, `content[].manager.name`, `content[].manager`, `content[].member[].id`, `content[].member[].studentNumber`, `content[].member[].name`, `content[].teacher.id`, `content[].teacher.name`, `content[].teacher`, `page`, `size`, `totalCount`, `totalPage` | 분야 API 키 (CLUB, 교내) | — |
 | `POST /clubs` | `body:name`, `body:logo`, `body:room`, `body:manager`, `body:member[]`, `body:teacher` | `message`, `header:Location` | ADMIN JWT | — |
-| `GET /clubs/{clubId}` | `path:clubId` | `id`, `name`, `logo`, `room`, `manager.id`, `manager.studentNumber`, `manager.name`, `manager`, `member[].id`, `member[].studentNumber`, `member[].name`, `teacher.id`, `teacher.name`, `teacher` | 분야 API 키 (CLUB, 교내) | — |
+| `GET /clubs/{clubId}` | `path:clubId` | `id`, `name`, `logo`, `logoUrl`, `room`, `manager.id`, `manager.studentNumber`, `manager.name`, `manager`, `member[].id`, `member[].studentNumber`, `member[].name`, `teacher.id`, `teacher.name`, `teacher` | 분야 API 키 (CLUB, 교내) | — |
 | `PATCH /clubs/{clubId}` | `path:clubId`, `body:name`, `body:logo`, `body:manager`, `body:member[]`, `body:room`, `body:teacher` | `message` | ADMIN JWT | — |
 | `DELETE /clubs/{clubId}` | `path:clubId` | `message` | ADMIN JWT | — |
+| `PUT /clubs/{clubId}/logo` | `path:clubId`, `multipart:file` | `logoUrl` | ADMIN JWT | — |
+| `GET /clubs/{clubId}/logo` | `path:clubId`, `header:If-None-Match` | 로고 이미지 바이트, `header:Content-Type`, `header:ETag`, `header:Cache-Control` | JWT 없음, API 키 없음(공개, `<img src>`용. HEAD도 같음) | — |
+| `DELETE /clubs/{clubId}/logo` | `path:clubId` | `message` | ADMIN JWT | — |
 
 ## 공지
 

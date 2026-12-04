@@ -28,8 +28,8 @@ class SwaggerConfig {
                     .description(
                         "XQUARE Open API 백엔드 명세입니다.\n\n" +
                             "인증 방식:\n" +
-                            "- `security: []`: 인증 없이 호출할 수 있는 공개 API (`/auth/**`, `GET /meals`, `GET /meals/{mealId}`, `GET /timetables`)\n" +
-                            "- `apiKeyAuth`: `X-API-Key: <apiKey>` 헤더가 필요한 조회 API (`GET /students/**`, `GET /teachers/**`, `GET /clubs/**`, `GET /study-supervisors`, `GET /study-supervisors/day`, `GET /schedules/**`). 관리자 웹용으로 ADMIN 액세스 토큰(`bearerAuth`)도 분야와 상관없이 받고, SCHEDULE_MANAGER 토큰은 `GET /schedules/**`에서만 받습니다(USER 토큰과 다른 경로의 SCHEDULE_MANAGER 토큰은 `401 INVALID_API_KEY`, 둘 다 오면 유효한 ADMIN 토큰 우선). 이 경로에서 Bearer 토큰을 보냈는데 `401 INVALID_API_KEY`가 오면 토큰 만료로 보고 재발급(`POST /auth/reissue`)합니다. 승인되지 않은 분야면 `403 API_KEY_FIELD_FORBIDDEN`, 만료된 키면 `401 API_KEY_EXPIRED`입니다.\n" +
+                            "- `security: []`: 인증 없이 호출할 수 있는 공개 API (`/auth/**`, `GET /meals`, `GET /meals/{mealId}`, `GET /timetables`, `GET /clubs/{clubId}/logo`)\n" +
+                            "- `apiKeyAuth`: `X-API-Key: <apiKey>` 헤더가 필요한 조회 API (`GET /students/**`, `GET /teachers/**`, `GET /clubs`, `GET /clubs/{clubId}`, `GET /study-supervisors`, `GET /study-supervisors/day`, `GET /schedules/**`). 관리자 웹용으로 ADMIN 액세스 토큰(`bearerAuth`)도 분야와 상관없이 받고, SCHEDULE_MANAGER 토큰은 `GET /schedules/**`에서만 받습니다(USER 토큰과 다른 경로의 SCHEDULE_MANAGER 토큰은 `401 INVALID_API_KEY`, 둘 다 오면 유효한 ADMIN 토큰 우선). 이 경로에서 Bearer 토큰을 보냈는데 `401 INVALID_API_KEY`가 오면 토큰 만료로 보고 재발급(`POST /auth/reissue`)합니다. 승인되지 않은 분야면 `403 API_KEY_FIELD_FORBIDDEN`, 만료된 키면 `401 API_KEY_EXPIRED`입니다.\n" +
                             "- `bearerAuth`: `Authorization: Bearer <accessToken>` 헤더가 필요한 API. 필요한 권한(`USER`, `ADMIN`)은 각 API의 `x-required-role`을 참고하세요.",
                     ),
             )

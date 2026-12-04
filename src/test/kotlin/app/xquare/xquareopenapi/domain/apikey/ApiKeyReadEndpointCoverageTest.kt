@@ -63,6 +63,8 @@ class ApiKeyReadEndpointCoverageTest @Autowired constructor(
             "/notices/{noticeId}",
             // 시간표는 공개(PUBLIC) 단계라 키·토큰 없이 연다(명세 #57).
             "/timetables",
+            // 동아리 로고 이미지. <img src>는 헤더를 보낼 수 없어서 키·토큰 없이 연다.
+            "/clubs/{clubId}/logo",
             // 관리자 API 사용 기록 조회(#55). ADMIN 액세스 토큰으로 연다.
             "/admin/api-usage-logs",
             "/admin/api-usage-logs/{logId}",
