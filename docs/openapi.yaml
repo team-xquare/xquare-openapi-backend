@@ -5,7 +5,9 @@ info:
   description: |-
     노션 "xquare open API"의 API 명세서와 기능 명세서를 합쳐 만든 명세입니다. 두 명세서가 다르면 API 명세서를 따랐습니다.
 
-    권한: `security: []`인 API는 인증 없이 호출할 수 있습니다. `apiKeyAuth`인 조회 API는 `X-API-Key: <apiKey>`가 필요하고 액세스 토큰으로는 호출할 수 없습니다(`x-required-role: API_KEY`). API 키는 프로젝트마다 하나이고, 그 프로젝트에서 승인(`APPROVED`)된 분야(`ApiKeyField`)의 조회 API만 열 수 있습니다. 승인되지 않은 분야면 `403 API_KEY_FIELD_FORBIDDEN`입니다. 나머지는 `Authorization: Bearer <accessToken>`이 필요하며, 필요한 권한은 `x-required-role`(USER, SCHEDULE_MANAGER, ADMIN)에 적었습니다. USER는 로그인한 모든 사용자, SCHEDULE_MANAGER는 SCHEDULE_MANAGER와 ADMIN(일정 등록·수정·삭제), ADMIN은 ADMIN만입니다. SCHEDULE_MANAGER(학생회·자치부)는 일정 쓰기 외에는 USER와 같습니다. 권한은 액세스 토큰의 `role`로 판단하므로, 권한을 바꿔도 이미 발급된 액세스 토큰은 만료(1시간)까지 이전 권한입니다.
+    역할: `x-required-role`의 값은 USER, SCHEDULE_MANAGER, ADMIN, API_KEY입니다. USER는 로그인한 모든 사용자, SCHEDULE_MANAGER는 SCHEDULE_MANAGER와 ADMIN(일정 등록·수정·삭제), ADMIN은 ADMIN만입니다. SCHEDULE_MANAGER(학생회·자치부)는 일정 쓰기 외에는 USER와 같습니다. 권한은 액세스 토큰의 `role`로 판단하므로, 권한을 바꿔도 이미 발급된 액세스 토큰은 만료(1시간)까지 이전 권한입니다.
+
+    권한: `security: []`인 API는 인증 없이 호출할 수 있습니다. `apiKeyAuth`인 조회 API는 `X-API-Key: <apiKey>`가 필요하고 액세스 토큰으로는 호출할 수 없습니다(`x-required-role: API_KEY`). API 키는 프로젝트마다 하나이고, 그 프로젝트에서 승인(`APPROVED`)된 분야(`ApiKeyField`)의 조회 API만 열 수 있습니다. 승인되지 않은 분야면 `403 API_KEY_FIELD_FORBIDDEN`입니다. 나머지는 `Authorization: Bearer <accessToken>`이 필요하며, 필요한 권한은 `x-required-role`(USER, ADMIN)에 적었습니다.
 tags:
 - name: 인증/인가
 - name: API 키
