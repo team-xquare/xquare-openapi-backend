@@ -66,10 +66,58 @@ class ScheduleTest @Autowired constructor(
             val schedule = scheduleRepository.findAll().single()
             assertEquals("/schedules/${schedule.id}", response.getHeader("Location"))
             assertEquals(LocalDate.of(2026, 9, 5), schedule.date)
+            // endDate를 생략하면 하루짜리 일정이다.
+            assertEquals(LocalDate.of(2026, 9, 5), schedule.endDate)
             assertEquals("체육대회", schedule.title)
             assertEquals("우천 시 9월 12일로 순연", schedule.content)
             assertEquals(ScheduleSource.SCHOOL, schedule.source)
         }
+    }
+
+    @Test
+    fun `endDate를 주면 여러 날 일정으로 저장하고, null이나 date와 같은 날이면 하루짜리다`() {
+        listOf(
+            body(date = "2026-09-05", title = "수학여행", endDate = "2026-09-07") to LocalDate.of(2026, 9, 7),
+            """{"date":"2026-09-05","title":"하루","endDate":null}""" to LocalDate.of(2026, 9, 5),
+            body(date = "2026-09-05", title = "같은 날", endDate = "2026-09-05") to LocalDate.of(2026, 9, 5),
+        ).forEach { (request, expectedEndDate) ->
+            val location = mockMvc.post("/schedules") {
+                bearer(adminToken)
+                json(request)
+            }.andExpect { status { isCreated() } }.andReturn().response.getHeader("Location")!!
+
+            mockMvc.get(location) { apiKey() }.andExpect {
+                status { isOk() }
+                jsonPath("$.date") { value("2026-09-05") }
+                jsonPath("$.endDate") { value(expectedEndDate.toString()) }
+            }
+        }
+    }
+
+    @Test
+    fun `기간은 date를 포함해 31일까지 받고 종료일이 시작일보다 이르면 INVALID_INPUT`() {
+        // 9월 5일부터 31일째는 10월 5일이다.
+        mockMvc.post("/schedules") {
+            bearer(adminToken)
+            json(body(date = "2026-09-05", endDate = "2026-10-05"))
+        }.andExpect { status { isCreated() } }
+        assertEquals(LocalDate.of(2026, 10, 5), scheduleRepository.findAll().single().endDate)
+
+        listOf(
+            body(date = "2026-09-05", endDate = "2026-10-06") to "withinMaxSpan: 일정 기간은 date를 포함해 31일까지입니다.",
+            body(date = "2026-09-05", endDate = "2026-09-04") to "endDateNotBeforeDate: endDate는 date와 같거나 그 뒤여야 합니다.",
+            body(date = "2026-09-05", endDate = "2025-09-05") to "endDateNotBeforeDate: endDate는 date와 같거나 그 뒤여야 합니다.",
+        ).forEach { (invalid, expectedMessage) ->
+            mockMvc.post("/schedules") {
+                bearer(adminToken)
+                json(invalid)
+            }.andExpect {
+                status { isBadRequest() }
+                jsonPath("$.code") { value("INVALID_INPUT") }
+                jsonPath("$.message") { value(expectedMessage) }
+            }
+        }
+        assertEquals(1, scheduleRepository.count())
     }
 
     @Test
@@ -133,6 +181,7 @@ class ScheduleTest @Autowired constructor(
             status { isOk() }
             jsonPath("$.id") { value(schedule.id!!) }
             jsonPath("$.date") { value("2026-09-05") }
+            jsonPath("$.endDate") { value("2026-09-05") }
             jsonPath("$.title") { value("체육대회") }
             jsonPath("$.content") { value("우천 시 순연") }
             jsonPath("$.source") { value("SCHOOL") }
@@ -200,9 +249,34 @@ class ScheduleTest @Autowired constructor(
 
         val updated = scheduleRepository.findById(schedule.id!!).get()
         assertEquals(LocalDate.of(2026, 9, 12), updated.date)
+        assertEquals(LocalDate.of(2026, 9, 12), updated.endDate)
         assertEquals("체육대회(순연)", updated.title)
         assertNull(updated.content)
         assertEquals(ScheduleSource.SCHOOL, updated.source)
+    }
+
+    @Test
+    fun `수정에서 endDate를 바꾸고, 생략하면 하루짜리로 돌아간다`() {
+        val schedule = save()
+
+        mockMvc.patch("/schedules/${schedule.id}") {
+            bearer(adminToken)
+            json(body(date = "2026-09-07", endDate = "2026-09-09"))
+        }.andExpect { status { isOk() } }
+        scheduleRepository.findById(schedule.id!!).get().let {
+            assertEquals(LocalDate.of(2026, 9, 7), it.date)
+            assertEquals(LocalDate.of(2026, 9, 9), it.endDate)
+        }
+
+        // 통째로 바꾸는 수정이라 endDate를 생략하면 기존 종료일을 남기지 않는다.
+        mockMvc.patch("/schedules/${schedule.id}") {
+            bearer(adminToken)
+            json(body(date = "2026-09-08"))
+        }.andExpect { status { isOk() } }
+        scheduleRepository.findById(schedule.id!!).get().let {
+            assertEquals(LocalDate.of(2026, 9, 8), it.date)
+            assertEquals(LocalDate.of(2026, 9, 8), it.endDate)
+        }
     }
 
     @Test
@@ -331,6 +405,9 @@ class ScheduleTest @Autowired constructor(
         """{"title":"체육대회"}""" to "요청 값이 올바르지 않습니다.",
         """{"date":"2026-09-05"}""" to "요청 값이 올바르지 않습니다.",
         """{"date":"2026-09-05","title":null}""" to "요청 값이 올바르지 않습니다.",
+        body(endDate = "2026-09-04") to "endDateNotBeforeDate",
+        body(endDate = "2026-10-06") to "withinMaxSpan",
+        body(endDate = "2026-13-01") to "요청 값이 올바르지 않습니다.",
     )
 
     private fun save(content: String? = null, source: ScheduleSource = ScheduleSource.SCHOOL) =
@@ -363,11 +440,12 @@ class ScheduleTest @Autowired constructor(
         content = body
     }
 
-    private fun body(date: String = "2026-09-05", title: String = "체육대회", content: String? = null) =
-        if (content == null) {
-            """{"date":"$date","title":"$title"}"""
-        } else {
-            """{"date":"$date","title":"$title","content":"$content"}"""
+    private fun body(date: String = "2026-09-05", title: String = "체육대회", content: String? = null, endDate: String? = null) =
+        buildString {
+            append("""{"date":"$date","title":"$title"""")
+            if (content != null) append(""","content":"$content"""")
+            if (endDate != null) append(""","endDate":"$endDate"""")
+            append("}")
         }
 
     companion object {

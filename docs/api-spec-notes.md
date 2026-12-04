@@ -86,16 +86,16 @@
 - 접근 단계: 공개(`PUBLIC`, 조회는 키 없이도 열림, 분야 신청은 즉시 승인) · 교내(`SCHOOL`, 신청 즉시 자동 승인) · 제한(`RESTRICTED`, 관리자 승인 후). 단계는 분야에 붙은 코드 상수(`ApiKeyField.level`)
   - 공개: 급식 `MEAL`(`/meals`, `/meals/{mealId}`), 시간표 `TIMETABLE`(`/timetables`, OPN-129). 조회는 키 없이도 열려 있어 `SecurityConfig`의 키 체인에 넣지 않는다. 신청해 두면 프로젝트가 쓰는 분야로 기록되는 용도다. 기록되는 것은 신청 행이고 호출이 아니다: 공개 조회는 키 체인 밖이라 `X-API-Key`를 붙여 불러도 키 필터가 돌지 않아 사용 기록에 프로젝트·키 접두사가 남지 않는다(급식과 같은 기존 설계)
   - 시간표 분야 추가는 `api_project_fields.field` enum을 바꾸므로 `docs/schema/migrations/2026-12-01-timetable-field.sql`을 앱 배포 전에 스테이징·운영에 먼저 적용한다. `ddl-auto: validate`는 enum 값 목록을 비교하지 않아 빠뜨려도 앱은 기동하고 TIMETABLE 신청만 500이 되므로, 기동 성공으로 적용 여부를 판단하지 않는다. 롤백은 이전 앱으로 되돌리기 직전에 TIMETABLE 행을 백업 후 지운다(스크립트 주석 참고). 사용 기록의 분야 필터에서 `TIMETABLE`은 `/timetables` 템플릿이다
-  - 교내: 일정 `SCHEDULE`, 자습 감독 `STUDY_SUPERVISOR` (디자인의 "중간")
-  - 제한: 동아리 `CLUB`, 교직원 `TEACHER`, 학생 `STUDENT`
+  - 교내: 일정 `SCHEDULE`, 동아리 `CLUB`, 자습 감독 `STUDY_SUPERVISOR` (디자인의 "중간")
+  - 제한: 교직원 `TEACHER`, 학생 `STUDENT`
   - 동아리·자습 감독 단계는 11/30 성준이 Figma 디자인을 11/25 명세보다 우선하기로 해 바꿨다(OPN-158). 이전에는 동아리 제한, 자습 감독 교내였다
   - 12/1 남우현 결정으로 자습 감독은 다시 교내다(이메일 인증 후 즉시 승인).
-  - 12/1 디자인 기준(Figma 175:1871)으로 동아리는 제한(동아리 응답에 부원 학번·이름 포함)이다. 이미 자동 승인된 동아리 신청은 `docs/schema/migrations/2026-12-01-club-restricted.sql`로 대기로 되돌린다(앱 배포로 이전 인스턴스가 모두 내려간 뒤 적용, 관리자가 직접 승인한 행은 그대로). 배포 전 동아리 호출의 사용 기록은 `access_level`이 `SCHOOL`로 남으므로, 노출 기간에 누가 동아리 응답을 받았는지는 단계 필터가 아니라 분야=CLUB(경로 `/clubs`, `/clubs/{clubId}`)와 상태 200으로 조회한다
+  - 12/1 디자인 기준(Figma 175:1871)으로 #80에서 동아리를 제한으로 바꿨다가, 12/4 남우현 결정으로 다시 교내다(이메일 인증 후 즉시 승인). `docs/schema/migrations/2026-12-01-club-restricted.sql`은 적용하지 않는다. 12/1~12/4 사이 동아리 호출의 사용 기록은 `access_level`이 `RESTRICTED`로 남으므로 동아리 호출은 단계 필터가 아니라 분야=CLUB(경로 `/clubs`, `/clubs/{clubId}`)로 조회한다
 - 분야 신청(`POST /projects/{id}/fields`)의 이메일 인증(OPN-158, 디자인 우선): 요청의 분야가 **모두 공개**(`MEAL`·`TIMETABLE`)면 `emailVerifiedToken` 없이 통과하고, 교내·제한 분야가 하나라도 있으면 필수다. 토큰이 필요한데 없으면 새 오류 코드를 만들지 않고 기존 `403 EMAIL_NOT_VERIFIED`를 쓴다(토큰이 틀렸을 때와 같은 코드라 클라이언트가 이미 처리한다). 공개 분야만 신청할 때 보낸 토큰은 쓰지도 지우지도 않는다. 보냈는데 공백뿐이면 `400 INVALID_INPUT`
 - 같은 요청의 선택 필드 `serviceUrl`(OPN-158): 있으면 프로젝트의 서비스 URL을 바꾸고 없으면 기존 값을 둔다(지우려면 `PATCH /projects/{id}`). 형식·길이 검증은 `ProjectServiceUrl.kt`의 `@ServiceUrl`과 길이 상수를 프로젝트 생성·수정과 공유한다. 출력 가능한 ASCII만 받고 `java.net.URI`로 읽어 스킴 http·https, 호스트 필수, 사용자 정보 금지를 확인한다(#69 보안 리뷰: `https://xquare.app@다른-호스트`나 방향 전환 문자로 관리자가 보는 주소를 속이는 것을 막음). 신청이 실패하면(이미 신청한 분야 등) 같은 트랜잭션이라 URL도 바뀌지 않는다
 - 공개 분야 신청도 사용 목적(`purpose`)은 필수로 둔다(OPN-158): 디자인의 공개 신청서에 "사용 내용" 칸이 있고, `api_project_fields.purpose`가 not null이며 관리자 신청 목록·내 프로젝트가 항상 목적을 보여 주기 때문이다
-- 반려된 동아리 신청을 다시 신청하면 새 규칙(동아리는 제한)대로 대기로 돌아가 관리자 승인을 기다린다. 반려 사유·처리 기록은 지워지고 처리 시각은 비워진다
-- 이미 있는 신청 행의 상태는 단계 변경으로 바꾸지 않는다(OPN-158). 승인된 자습 감독은 그대로 승인, 대기 중인 동아리는 그대로 대기이고 관리자가 처리한다. 단계는 코드 상수라 단계 변경 자체의 스키마 변경은 없다(동아리를 제한으로 되돌릴 때 자동 승인 행만 마이그레이션으로 대기로 되돌린다). 12/1 결정 뒤 대기 중인 자습 감독 신청도 그대로 대기라 관리자가 승인하거나 `update api_project_fields set status='APPROVED', decided_at=now() where field='STUDY_SUPERVISOR' and status='PENDING'`로 처리한다
+- 반려된 동아리 신청을 다시 신청하면 새 규칙(12/4부터 동아리는 교내)대로 바로 승인된다(OPN-158). 반려 사유·처리 기록은 지워지고 처리 시각은 재신청 시각이다
+- 이미 있는 신청 행의 상태는 단계 변경으로 바꾸지 않는다(OPN-158). 승인된 자습 감독은 그대로 승인, 대기 중인 동아리는 그대로 대기이고 관리자가 처리한다. 단계는 코드 상수라 단계 변경 자체의 스키마 변경은 없다. 12/1 결정 뒤 대기 중인 자습 감독 신청도 그대로 대기라 관리자가 승인하거나 `update api_project_fields set status='APPROVED', decided_at = convert_tz(utc_timestamp(6), '+00:00', '+09:00') where field='STUDY_SUPERVISOR' and status='PENDING'`로 처리한다. 12/4 결정 뒤 대기 중인 동아리 신청도 같은 방식(`update api_project_fields set status='APPROVED', decided_at = convert_tz(utc_timestamp(6), '+00:00', '+09:00') where field='CLUB' and status='PENDING'`)으로 처리한다
 - 키는 프로젝트의 **첫 분야 신청** 때 단계와 상관없이 발급하고 그 응답에 원문을 준다(11/27 태스크: "첫 분야 신청 때 키 발급, 제한 분야도 바로 발급, 승인 전 호출은 403"). 승인 전(대기·반려) 분야의 조회는 `403 API_KEY_FIELD_FORBIDDEN`
 - 프로젝트는 이름만으로 만든다(11/27 태스크: "빈 프로젝트 만들기"). 분야·사용 목적·이메일 인증은 분야 신청에서 받는다
 - 사용 목적은 분야마다 저장한다(`api_project_fields.purpose`). 예전에는 프로젝트당 1개(`api_projects.purpose`)였다
@@ -242,6 +242,15 @@
   - 결과 코드가 `INFO-000`·`INFO-200`이 아니거나, 형식이 다르거나, `list_total_count`가 없거나 정수가 아니거나 받은 행 수와 다르거나(키 없이 부른 샘플 응답 포함), 요청한 달 밖의 날짜가 하나라도 있으면 그 달은 아무것도 바꾸지 않고 경고 로그만 남긴다. 덜 받았거나 요청과 다른 목록으로 지우면 안 되기 때문이다(#43 리뷰). 빈 목록으로 그 달을 지우는 것은 `INFO-200`, 건수 0과 빈 `row`, 행사명이 모두 빈 행을 받았을 때뿐이다.
   - 행사명은 100자, 내용은 1000자를 넘으면 잘라서 저장한다(컬럼 길이). 나이스 행사명 길이 제한은 확인 못 함.
   - 주말 휴업일(`토요휴업일` 등)도 나이스가 주면 그대로 일정으로 저장한다. 걸러낼지는 정하지 않았다.
+
+### 구현하면서 정한 것 (일정 종료일, OPN-171)
+- 일정에 종료일 `endDate`를 더했다. `date`는 시작일이다. 등록·수정 요청의 `endDate`는 선택이고, 생략하거나 null이면 `date`와 같은 날(하루짜리)로 저장한다. 수정은 통째로 바꾸므로 `endDate`를 생략하면 기존 종료일을 남기지 않고 하루짜리가 된다.
+- `endDate`가 `date`보다 이르면 `400 INVALID_INPUT`(`endDateNotBeforeDate: endDate는 date와 같거나 그 뒤여야 합니다.`), 기간이 `date`를 포함해 31일을 넘으면 `400 INVALID_INPUT`(`withinMaxSpan: 일정 기간은 date를 포함해 31일까지입니다.`). 기존 `INVALID_DATE_RANGE`는 메시지가 "조회 기간이 올바르지 않습니다."라 요청 본문 검증에 맞지 않아 쓰지 않고, 다른 본문 검증(교직원의 학년·반 짝 검사 등)과 같은 `INVALID_INPUT`으로 했다. 31일 상한은 `Schedule.MAX_SPAN_DAYS`다.
+- 응답(목록·단건)에 `endDate`를 항상 넣는다. 하루짜리 일정과 나이스 일정은 `date`와 같다. 나이스 동기화는 하루짜리로 만들고, (날짜, 행사명)으로 같은 일정을 찾는 방식은 그대로다.
+- 목록 조회는 조회 기간과 하루라도 겹치는 일정을 모두 준다(`date <= finishDate`이고 `endDate >= startDate`). 정렬은 시작일, 같은 시작일은 id 순. 조회 기간을 나눠 부르면 여러 날에 걸친 일정은 겹치는 기간마다 나온다. 500건 상한은 겹치는 일정 수 기준이다.
+- 쿼리는 `schedule_date between (startDate - 30일) and finishDate and end_date >= startDate`다. 종료일이 시작일로부터 30일 안이라 그보다 먼저 시작한 일정은 겹칠 수 없어서, 시작일 하한을 걸어 읽는 범위를 조회 기간 + 30일로 묶었다. 하한은 1000-01-01 아래로 내리지 않는다.
+- 인덱스: 기존 `idx_schedules_source_date (source, schedule_date)`는 `source`가 앞이라 출처 조건이 없는 목록 조회에 쓰이지 않는다(이 변경 전에도 같았다). 목록 조회용 `idx_schedules_date (schedule_date)`를 더했다. MySQL `EXPLAIN`은 이 서버에 MySQL이 없어 확인하지 못했다.
+- DB: `end_date date not null default (schedule_date)`. 기존 DB는 `docs/schema/migrations/2026-12-04-schedule-end-date.sql`(컬럼 추가 → 기존 행 `end_date = schedule_date` → NOT NULL·기본값 → 인덱스)을 새 앱 배포 전에 적용한다. 기본값은 SQL 적용 뒤 새 앱으로 바뀌기 전까지 이전 앱이 `end_date` 없이 넣는 행(04:10 나이스 동기화, 관리자 등록)도 하루짜리로 저장되게 하려고 넣었다. 테스트 DB(H2, `create-drop`)는 엔티티에서 테이블을 만들어 이 SQL을 쓰지 않는다. 배포 DDL과 변경 스크립트는 `ScheduleSchemaMySqlTest`(Testcontainers, CI에서만)가 확인한다.
 
 ### 구현하면서 정한 것 (자습 감독, #27)
 - 날짜 하나에 자습 감독 정보 하나다(`study_supervisors.supervision_date` unique `uk_study_supervisors_supervision_date`). id는 그 날짜 정보의 id이고, 층별 배정은 `study_supervisor_assignments`에 따로 둔다.

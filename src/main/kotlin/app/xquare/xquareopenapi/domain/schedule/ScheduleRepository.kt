@@ -10,7 +10,19 @@ import java.time.LocalDate
 
 interface ScheduleRepository : JpaRepository<Schedule, Long> {
 
-    fun findAllByDateBetweenOrderByDateAscIdAsc(
+    // 조회 기간 [startDate, finishDate]와 하루라도 겹치는 일정(시작일 <= finishDate, 종료일 >= startDate)을 시작일, id 순으로 읽는다.
+    // earliestStart는 startDate에서 (Schedule.MAX_SPAN_DAYS - 1)일 전이다. 종료일은 시작일로부터 그 안이라 더 먼저 시작한 일정은 겹칠 수 없다.
+    // 이 하한으로 schedule_date를 닫힌 범위로 걸어, 지난 일정이 쌓여도 읽는 범위가 조회 기간 + 30일을 넘지 않는다.
+    @Query(
+        """
+        select s from Schedule s
+        where s.date between :earliestStart and :finishDate
+          and s.endDate >= :startDate
+        order by s.date asc, s.id asc
+        """,
+    )
+    fun findAllOverlapping(
+        earliestStart: LocalDate,
         startDate: LocalDate,
         finishDate: LocalDate,
         limit: Limit,

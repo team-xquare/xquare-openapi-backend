@@ -1,3 +1,7 @@
+-- [적용하지 않는다] 12/4 결정(남우현)으로 동아리는 다시 교내다. 이 파일은 12/1 #80 이력으로만 남긴다.
+-- 이미 적용했다면 대기로 되돌린 동아리 행을 관리자가 승인하거나 아래 롤백 또는
+-- update api_project_fields set status='APPROVED', decided_at = convert_tz(utc_timestamp(6), '+00:00', '+09:00') where field='CLUB' and status='PENDING' 로 승인한다.
+--
 -- 동아리 CLUB 분야를 교내에서 제한 단계로 되돌린다(12/1 디자인 기준). 2026-12-01-timetable-field.sql 다음에 적용한다.
 -- 스키마는 바뀌지 않는다. 교내 단계였던 동안 신청과 동시에 자동 승인된 동아리 행만 대기(PENDING)로 되돌린다.
 --

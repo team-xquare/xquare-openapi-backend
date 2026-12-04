@@ -94,15 +94,15 @@ class ApiProjectRepositoryMySqlTest @Autowired constructor(
         val rawKey = project.issueKey(NOW)
         projectRepository.saveAndFlush(project)
         val other = projectRepository.saveAndFlush(project(3L, "다른 프로젝트"))
-        fieldRepository.saveAndFlush(ApiProjectField(project.id!!, ApiKeyField.STUDY_SUPERVISOR, "테스트 목적", ApplicationType.FIRST, NOW))
+        fieldRepository.saveAndFlush(ApiProjectField(project.id!!, ApiKeyField.CLUB, "테스트 목적", ApplicationType.FIRST, NOW))
         fieldRepository.saveAndFlush(ApiProjectField(project.id!!, ApiKeyField.STUDENT, "테스트 목적", ApplicationType.FIRST, NOW))
         fieldRepository.saveAndFlush(ApiProjectField(other.id!!, ApiKeyField.SCHEDULE, "테스트 목적", ApplicationType.FIRST, NOW))
 
         assertEquals(project.id, projectRepository.findByKeyHash(ApiKeySecret.hash(rawKey))?.id)
-        assertEquals(listOf(ApiKeyField.STUDY_SUPERVISOR), fieldRepository.findFieldsByProjectIdAndStatus(project.id!!, ApplicationStatus.APPROVED))
+        assertEquals(listOf(ApiKeyField.CLUB), fieldRepository.findFieldsByProjectIdAndStatus(project.id!!, ApplicationStatus.APPROVED))
         assertEquals(listOf(ApiKeyField.STUDENT), fieldRepository.findFieldsByProjectIdAndStatus(project.id!!, ApplicationStatus.PENDING))
         assertEquals(
-            listOf(ApiKeyField.STUDY_SUPERVISOR, ApiKeyField.STUDENT),
+            listOf(ApiKeyField.CLUB, ApiKeyField.STUDENT),
             fieldRepository.findAllByProjectIdOrderByIdAsc(project.id!!).map { it.field },
         )
     }

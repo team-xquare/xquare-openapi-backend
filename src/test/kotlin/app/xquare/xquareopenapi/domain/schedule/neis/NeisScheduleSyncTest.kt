@@ -61,6 +61,8 @@ class NeisScheduleSyncTest @Autowired constructor(
         val schedules = scheduleRepository.findAll().sortedBy(Schedule::title)
         assertEquals(listOf("개학식", "입학식"), schedules.map(Schedule::title))
         assertEquals(listOf(LocalDate.of(2026, 3, 3), LocalDate.of(2026, 3, 3)), schedules.map(Schedule::date))
+        // 나이스 일정은 하루짜리다(OPN-171).
+        assertEquals(listOf(LocalDate.of(2026, 3, 3), LocalDate.of(2026, 3, 3)), schedules.map(Schedule::endDate))
         assertEquals(listOf(null, "1학년"), schedules.map(Schedule::content))
         assertEquals(listOf(NEIS, NEIS), schedules.map(Schedule::source))
     }

@@ -73,12 +73,35 @@ class ScheduleListHttpTest @Autowired constructor(
         assertEquals(200, response.statusCode(), response.body())
         val expected = jsonMapper.readTree(
             """[
-              {"id":$first,"date":"2026-09-01","title":"체육대회","content":"학교에서 등록","source":"SCHOOL"},
-              {"id":$second,"date":"2026-09-01","title":"개학","content":null,"source":"NEIS"},
-              {"id":$end,"date":"2026-09-30","title":"마지막 날","content":null,"source":"NEIS"}
+              {"id":$first,"date":"2026-09-01","endDate":"2026-09-01","title":"체육대회","content":"학교에서 등록","source":"SCHOOL"},
+              {"id":$second,"date":"2026-09-01","endDate":"2026-09-01","title":"개학","content":null,"source":"NEIS"},
+              {"id":$end,"date":"2026-09-30","endDate":"2026-09-30","title":"마지막 날","content":null,"source":"NEIS"}
             ]""".trimIndent(),
         )
         assertEquals(expected, jsonMapper.readTree(response.body()))
+    }
+
+    @Test
+    fun `여러 날 일정은 조회 기간과 하루라도 겹치면 시작일 순으로 들어간다`() {
+        // 9월 조회 기준. 기간 앞에서 시작해 9/1에 끝나는 3일 일정, 9/30에 시작해 기간 뒤에 끝나는 3일 일정은 들어간다.
+        val before = save("2026-08-30", "기간 앞에 걸친 일정", endDate = "2026-09-01")
+        val after = save("2026-09-30", "기간 뒤에 걸친 일정", endDate = "2026-10-02")
+        // 31일 일정 중 가장 일찍 시작해 9/1에 끝나는 것(8/2~9/1)도 들어간다. 쿼리의 시작일 하한(조회 시작일 - 30일)이 이 경계다.
+        val longest = save("2026-08-02", "가장 긴 일정", endDate = "2026-09-01")
+        val inside = save("2026-09-10", "기간 안 일정", endDate = "2026-09-12")
+        val spanning = save("2026-08-25", "기간 전체에 걸친 일정", endDate = "2026-09-24")
+        // 하루 차이로 겹치지 않는 일정은 빠진다.
+        save("2026-08-01", "8월 31일에 끝남", endDate = "2026-08-31")
+        save("2026-10-01", "10월 1일에 시작", endDate = "2026-10-03")
+
+        val response = list()
+        assertEquals(200, response.statusCode(), response.body())
+        val body = jsonMapper.readTree(response.body())
+        assertEquals(listOf(longest, spanning, before, inside, after), body.values().map { it.path("id").asLong() })
+        assertEquals(
+            listOf("2026-09-01", "2026-09-24", "2026-09-01", "2026-09-12", "2026-10-02"),
+            body.values().map { it.path("endDate").asString() },
+        )
     }
 
     @Test
@@ -197,8 +220,13 @@ class ScheduleListHttpTest @Autowired constructor(
         assertTrue(error.path("message").asString().isNotBlank())
     }
 
-    private fun save(date: String, title: String, source: ScheduleSource = ScheduleSource.SCHOOL, content: String? = null): Long =
-        scheduleRepository.save(Schedule(LocalDate.parse(date), title, content, source)).id!!
+    private fun save(
+        date: String,
+        title: String,
+        source: ScheduleSource = ScheduleSource.SCHOOL,
+        content: String? = null,
+        endDate: String = date,
+    ): Long = scheduleRepository.save(Schedule(LocalDate.parse(date), title, content, source, endDate = LocalDate.parse(endDate))).id!!
 
     private fun list(query: String = MONTH) = get("/schedules?$query", apiKey = SCHEDULE_KEY)
 
