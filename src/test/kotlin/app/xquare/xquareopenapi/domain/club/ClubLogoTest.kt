@@ -4,6 +4,9 @@ import app.xquare.xquareopenapi.domain.apikey.ApiKeyField
 import app.xquare.xquareopenapi.domain.apikey.ApiProjectFieldRepository
 import app.xquare.xquareopenapi.domain.apikey.ApiProjectRepository
 import app.xquare.xquareopenapi.domain.apikey.saveApiKey
+import app.xquare.xquareopenapi.domain.club.logo.ClubLogoFormat
+import app.xquare.xquareopenapi.domain.club.logo.ClubLogoStorage
+import app.xquare.xquareopenapi.domain.club.usecase.UploadClubLogoUseCase
 import app.xquare.xquareopenapi.domain.student.Student
 import app.xquare.xquareopenapi.domain.student.StudentRepository
 import app.xquare.xquareopenapi.domain.user.Role
@@ -26,6 +29,10 @@ import org.springframework.test.web.servlet.delete
 import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.head
 import org.springframework.test.web.servlet.multipart
+import org.springframework.transaction.PlatformTransactionManager
+import org.springframework.transaction.support.TransactionSynchronization
+import org.springframework.transaction.support.TransactionSynchronizationManager
+import org.springframework.transaction.support.TransactionTemplate
 import java.nio.file.Files
 import java.nio.file.Path
 import java.time.LocalDate
@@ -43,6 +50,9 @@ class ClubLogoTest @Autowired constructor(
     private val studentRepository: StudentRepository,
     private val apiProjectRepository: ApiProjectRepository,
     private val apiProjectFieldRepository: ApiProjectFieldRepository,
+    private val uploadClubLogoUseCase: UploadClubLogoUseCase,
+    private val clubLogoStorage: ClubLogoStorage,
+    private val transactionManager: PlatformTransactionManager,
     jwtProvider: JwtProvider,
 ) {
     private val adminToken = jwtProvider.generateAccessToken(1L, Role.ADMIN)
@@ -106,6 +116,8 @@ class ClubLogoTest @Autowired constructor(
             content { contentType("image/png") }
             header { string("Cache-Control", containsString("max-age=300")) }
             header { string("Cache-Control", containsString("public")) }
+            // 형식 검사는 앞부분 서명만 보므로, 브라우저가 내용을 HTML 등으로 추측해 실행하지 않게 하는 이 헤더가 빠지면 안 된다.
+            header { string("X-Content-Type-Options", "nosniff") }
         }.andReturn().response
 
         assertContentEquals(PNG, response.contentAsByteArray)
@@ -269,6 +281,59 @@ class ClubLogoTest @Autowired constructor(
         storedFiles().forEach(Files::delete)
 
         mockMvc.get("/clubs/${club.id}/logo").andExpectLogoNotFound()
+    }
+
+    @Test
+    fun `첫 업로드가 되돌려지면 새 파일을 지우고 logoFile은 null로 남는다`() {
+        val club = club()
+
+        TransactionTemplate(transactionManager).executeWithoutResult { status ->
+            uploadClubLogoUseCase.execute(club.id!!, MockMultipartFile("file", "logo.png", "image/png", PNG))
+            assertEquals(1, storedFiles().size)
+            status.setRollbackOnly()
+        }
+
+        assertEquals(0, storedFiles().size)
+        assertNull(clubRepository.findLogoFileById(club.id!!))
+    }
+
+    @Test
+    fun `교체가 되돌려지면 새 파일만 지우고 이전 파일과 DB 값은 그대로다`() {
+        val club = club()
+        upload(club.id!!, PNG).andExpect { status { isOk() } }
+        val previous = storedFiles().single()
+
+        TransactionTemplate(transactionManager).executeWithoutResult { status ->
+            uploadClubLogoUseCase.execute(club.id!!, MockMultipartFile("file", "logo.jpg", "image/jpeg", JPEG))
+            assertEquals(2, storedFiles().size)
+            status.setRollbackOnly()
+        }
+
+        assertEquals(previous, storedFiles().single())
+        assertEquals(previous.fileName.toString(), clubRepository.findLogoFileById(club.id!!))
+        assertContentEquals(PNG, mockMvc.get("/clubs/${club.id}/logo").andReturn().response.contentAsByteArray)
+    }
+
+    @Test
+    fun `커밋 결과를 모르면(STATUS_UNKNOWN) 새 파일을 남기고, 되돌려졌을 때만 지운다`() {
+        val unknown = clubLogoStorage.save(1L, PNG, ClubLogoFormat.PNG)
+        val rolledBack = clubLogoStorage.save(1L, PNG, ClubLogoFormat.PNG)
+
+        completeWith(TransactionSynchronization.STATUS_UNKNOWN) { clubLogoStorage.deleteOnRollback(unknown) }
+        completeWith(TransactionSynchronization.STATUS_ROLLED_BACK) { clubLogoStorage.deleteOnRollback(rolledBack) }
+
+        assertEquals(listOf(unknown), storedFiles().map { it.fileName.toString() })
+    }
+
+    // 등록한 동기화 콜백을 주어진 트랜잭션 결과로 실행한다. 실제 DB에서는 STATUS_UNKNOWN을 만들 수 없어 직접 부른다.
+    private fun completeWith(status: Int, register: () -> Unit) {
+        TransactionSynchronizationManager.initSynchronization()
+        try {
+            register()
+            TransactionSynchronizationManager.getSynchronizations().forEach { it.afterCompletion(status) }
+        } finally {
+            TransactionSynchronizationManager.clearSynchronization()
+        }
     }
 
     private fun upload(

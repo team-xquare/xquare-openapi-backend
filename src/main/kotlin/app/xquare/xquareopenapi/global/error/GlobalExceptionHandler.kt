@@ -52,10 +52,18 @@ class GlobalExceptionHandler {
     fun handleMaxUploadSize(e: MaxUploadSizeExceededException): ResponseEntity<ErrorResponse> =
         ResponseEntity.status(ErrorCode.CLUB_LOGO_TOO_LARGE.status).body(ErrorResponse.of(ErrorCode.CLUB_LOGO_TOO_LARGE))
 
-    // multipart 요청에 file 파트가 없거나 본문을 multipart로 읽지 못한 경우다.
-    @ExceptionHandler(MissingServletRequestPartException::class, MultipartException::class)
-    fun handleMultipartException(e: Exception): ResponseEntity<ErrorResponse> =
+    // multipart 요청에 file 파트가 없는 경우다.
+    @ExceptionHandler(MissingServletRequestPartException::class)
+    fun handleMissingPartException(e: MissingServletRequestPartException): ResponseEntity<ErrorResponse> =
         invalidInput(ErrorCode.INVALID_INPUT.message)
+
+    // 본문을 multipart로 읽지 못한 경우다. 깨진 요청 외에 임시 업로드 디렉터리가 없거나 디스크가 찬 서버 쪽 원인도
+    // 같은 예외로 감싸여 오므로, 400으로 응답하되 원인을 찾을 수 있게 로그를 남긴다.
+    @ExceptionHandler(MultipartException::class)
+    fun handleMultipartException(e: MultipartException): ResponseEntity<ErrorResponse> {
+        log.warn("multipart 파싱 실패", e)
+        return invalidInput(ErrorCode.INVALID_INPUT.message)
+    }
 
     // 데드락이나 잠금 대기 시간 초과로 DB가 트랜잭션을 되돌린 경우다(CannotAcquireLockException 등).
     // 다시 보내면 처리되는 실패라 형식 없는 500 대신 409로 알려 준다.

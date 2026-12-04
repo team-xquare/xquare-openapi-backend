@@ -15,6 +15,8 @@ import io.swagger.v3.oas.annotations.media.Schema
 import io.swagger.v3.oas.annotations.responses.ApiResponse
 import io.swagger.v3.oas.annotations.security.SecurityRequirements
 import io.swagger.v3.oas.annotations.tags.Tag
+import org.springframework.core.io.FileSystemResource
+import org.springframework.core.io.Resource
 import org.springframework.http.CacheControl
 import org.springframework.http.MediaType
 import org.springframework.http.ResponseEntity
@@ -78,15 +80,16 @@ class ClubLogoController(
     @ApiResponse(responseCode = "400", description = "INVALID_INPUT", content = [Content(schema = Schema(implementation = ErrorResponse::class))])
     @ApiResponse(responseCode = "404", description = "CLUB_LOGO_NOT_FOUND", content = [Content(schema = Schema(implementation = ErrorResponse::class))])
     @ApiResponse(responseCode = "500", description = "INTERNAL_SERVER_ERROR", content = [Content(schema = Schema(implementation = ErrorResponse::class))])
-    fun getLogo(@Parameter(description = "로고를 조회할 동아리의 id", example = "1") @PathVariable clubId: Long): ResponseEntity<ByteArray> {
+    fun getLogo(@Parameter(description = "로고를 조회할 동아리의 id", example = "1") @PathVariable clubId: Long): ResponseEntity<Resource> {
         val logo = getClubLogoUseCase.execute(clubId)
-        // 주소는 교체해도 같으므로 오래 캐시하지 않는다. ETag는 업로드마다 바뀌는 파일 이름이라,
-        // 캐시가 끝난 뒤 If-None-Match로 다시 물으면 바뀌지 않았을 때 Spring이 본문 없이 304로 응답한다.
+        // 주소는 교체해도 같으므로 오래 캐시하지 않는다. ETag는 업로드마다 바뀌는 파일 이름이다.
+        // If-None-Match가 이 ETag와 같으면 Spring(HttpEntityMethodProcessor)이 본문을 쓰기 전에 304로 끝내므로 파일을 열지 않는다.
+        // 본문은 FileSystemResource라 응답을 쓸 때 디스크에서 버퍼 단위로 흘려보낸다.
         return ResponseEntity.ok()
             .contentType(logo.stored.format.mediaType)
             .cacheControl(CacheControl.maxAge(CACHE_MAX_AGE).cachePublic())
             .eTag(logo.fileName)
-            .body(logo.stored.bytes)
+            .body(FileSystemResource(logo.stored.path))
     }
 
     @DeleteMapping(produces = [MediaType.APPLICATION_JSON_VALUE])
