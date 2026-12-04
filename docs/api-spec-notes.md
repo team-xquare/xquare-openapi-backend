@@ -371,7 +371,8 @@
 ### 구현하면서 정한 것 (권한 분리: 학생회·자치부는 일정만, 12/3)
 - 새 권한 `SCHEDULE_MANAGER`. `GET /users/me`와 관리자 API의 `role`에 이 문자열 그대로 나간다. 이름은 프런트와 확인이 필요하다.
 - 할 수 있는 것: 일정 등록·수정·삭제(`POST /schedules`, `PATCH /schedules/{id}`, `DELETE /schedules/{id}`) + USER가 할 수 있는 모든 것(프로젝트·키, 내 정보, 공지 조회 등). 나이스 일정 수정·삭제는 ADMIN과 같이 `409 NEIS_SCHEDULE_NOT_EDITABLE`.
-- 할 수 없는 것: 학생·교직원·급식·동아리·자습 감독·공지 등록·수정·삭제, `/admin/api-applications/**`, `/admin/api-usage-logs/**`, `/admin/users/**` → `403 FORBIDDEN`. API 키 조회 체인(`/students` 등 GET)도 토큰만으로는 열리지 않는다(`401 INVALID_API_KEY`).
+- 할 수 없는 것: 학생·교직원·급식·동아리·자습 감독·공지 등록·수정·삭제, `/admin/api-applications/**`, `/admin/api-usage-logs/**`, `/admin/users/**` → `403 FORBIDDEN`. 일정 외 API 키 조회 체인(`/students`, `/teachers`, `/clubs`, `/study-supervisors` GET·HEAD)도 토큰만으로는 열리지 않는다(`401 INVALID_API_KEY`). 이때 토큰은 없는 것과 같아서 같이 보낸 키로 인증된다(ADMIN 토큰처럼 키를 건너뛰지 않음).
+- 일정 조회(`GET`·`HEAD /schedules`, `/schedules/{id}`)는 SCHEDULE_MANAGER 토큰만으로 된다(12/4, 학생회·자치부 웹 요청). #85의 키 체인 토큰 인증을 그대로 쓰고, `JwtAuthenticationFilter`의 `scopedRoles`로 이 권한을 `SCHEDULE` 분야 경로에서만 받는다. 권한 검사도 그 경로만 `hasAnyAuthority(분야, ROLE_ADMIN, ROLE_SCHEDULE_MANAGER)`다. 급식·시간표 조회는 원래 공개라 토큰과 상관없이 200이다.
 - 권한 변경 `PATCH /admin/users/{userId}/role` `{ "role": "USER" | "ADMIN" | "SCHEDULE_MANAGER" }` → `200 { id, username, name, email, role }`. ADMIN 전용.
   - 정의되지 않은 값(대소문자 다름, 숫자 순번 포함)·누락·null은 `400 INVALID_INPUT`. Jackson 기본값은 숫자를 enum 순번으로 받아 `1`이 ADMIN이 되므로 `Role`의 `@JsonCreator`로 이름만 받는다.
   - 없는 사용자는 새 코드 `404 TARGET_USER_NOT_FOUND`("존재하지 않는 사용자입니다."). 기존 `USER_NOT_FOUND`는 메시지가 "가입되지 않은 이메일입니다."로 비밀번호 재설정용이라 재사용하지 않았다.

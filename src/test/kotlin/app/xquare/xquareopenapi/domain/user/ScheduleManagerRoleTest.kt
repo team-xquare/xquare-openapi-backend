@@ -1,6 +1,12 @@
 package app.xquare.xquareopenapi.domain.user
 
+import app.xquare.xquareopenapi.domain.apikey.ApiKeyField
+import app.xquare.xquareopenapi.domain.apikey.ApiProjectFieldRepository
+import app.xquare.xquareopenapi.domain.apikey.ApiProjectRepository
+import app.xquare.xquareopenapi.domain.apikey.saveApiKey
+import app.xquare.xquareopenapi.domain.schedule.Schedule
 import app.xquare.xquareopenapi.domain.schedule.ScheduleRepository
+import app.xquare.xquareopenapi.domain.schedule.ScheduleSource
 import app.xquare.xquareopenapi.global.jwt.JwtProvider
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
@@ -13,9 +19,11 @@ import org.springframework.test.web.servlet.MockHttpServletRequestDsl
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.delete
 import org.springframework.test.web.servlet.get
+import org.springframework.test.web.servlet.head
 import org.springframework.test.web.servlet.patch
 import org.springframework.test.web.servlet.post
 import org.springframework.test.web.servlet.request
+import java.time.LocalDate
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
@@ -26,11 +34,15 @@ class ScheduleManagerRoleTest @Autowired constructor(
     private val mockMvc: MockMvc,
     private val userRepository: UserRepository,
     private val scheduleRepository: ScheduleRepository,
+    private val apiProjectRepository: ApiProjectRepository,
+    private val apiProjectFieldRepository: ApiProjectFieldRepository,
     private val jwtProvider: JwtProvider,
 ) {
 
     @AfterEach
     fun tearDown() {
+        apiProjectFieldRepository.deleteAll()
+        apiProjectRepository.deleteAll()
         scheduleRepository.deleteAll()
         userRepository.deleteAll()
     }
@@ -111,16 +123,64 @@ class ScheduleManagerRoleTest @Autowired constructor(
         }
     }
 
-    // 조회 API(학생·교직원 등)는 API 키 체인이 받는다. SCHEDULE_MANAGER 토큰만으로는 열리지 않는다.
-    // PR #85(ADMIN 토큰으로 키 체인 조회 허용)가 합쳐진 뒤에도 ADMIN만 통과해야 하므로 같은 기대값을 유지한다.
+    // 조회 API는 API 키 체인이 받는다. 키 체인은 ADMIN 토큰과, 일정 조회에서만 SCHEDULE_MANAGER 토큰을 받는다.
+    // 일정 외 조회 경로에서 SCHEDULE_MANAGER 토큰은 토큰이 없는 것과 같다.
     @Test
-    fun `SCHEDULE_MANAGER 토큰만으로 학생·교직원 조회는 401 INVALID_API_KEY이다`() {
+    fun `SCHEDULE_MANAGER 토큰만으로 일정 외 키 체인 조회는 GET·HEAD 모두 401 INVALID_API_KEY이다`() {
         val token = token(SCHEDULE_MANAGER_ID, Role.SCHEDULE_MANAGER)
-        listOf("/students", "/students/1", "/teachers", "/teachers/1").forEach { path ->
+        val paths = listOf(
+            "/students", "/students/1", "/teachers", "/teachers/1", "/clubs", "/clubs/1",
+            "/study-supervisors?startDate=2026-09-14&finishDate=2026-09-14", "/study-supervisors/day?date=2026-09-14",
+        )
+        paths.forEach { path ->
             mockMvc.get(path) { bearer(token) }.andExpect {
                 status { isUnauthorized() }
                 jsonPath("$.code") { value("INVALID_API_KEY") }
             }
+            mockMvc.head(path) { bearer(token) }.andExpect { status { isUnauthorized() } }
+        }
+    }
+
+    // 일정 외 경로에서 토큰이 무시되므로, 같이 보낸 키로 인증된다(ADMIN 토큰처럼 키를 건너뛰지 않는다).
+    @Test
+    fun `SCHEDULE_MANAGER 토큰과 학생 키를 같이 보내면 학생 조회는 키로 인증된다`() {
+        saveApiKey(apiProjectRepository, apiProjectFieldRepository, SCHEDULE_MANAGER_ID, RAW_API_KEY, ApiKeyField.STUDENT)
+
+        mockMvc.get("/students") {
+            bearer(token(SCHEDULE_MANAGER_ID, Role.SCHEDULE_MANAGER))
+            header("X-API-Key", RAW_API_KEY)
+        }.andExpect { status { isOk() } }
+    }
+
+    @Test
+    fun `SCHEDULE_MANAGER 토큰만으로 일정 목록·상세를 GET·HEAD로 조회한다`() {
+        val schedule = scheduleRepository.save(Schedule(LocalDate.of(2026, 9, 5), "체육대회", null, ScheduleSource.SCHOOL))
+        val token = token(SCHEDULE_MANAGER_ID, Role.SCHEDULE_MANAGER)
+
+        mockMvc.get("/schedules?startDate=2026-09-01&finishDate=2026-09-30") { bearer(token) }.andExpect {
+            status { isOk() }
+            jsonPath("$.length()") { value(1) }
+            jsonPath("$[0].title") { value("체육대회") }
+        }
+        mockMvc.get("/schedules/${schedule.id}") { bearer(token) }.andExpect {
+            status { isOk() }
+            jsonPath("$.title") { value("체육대회") }
+        }
+        mockMvc.head("/schedules?startDate=2026-09-01&finishDate=2026-09-30") { bearer(token) }.andExpect { status { isOk() } }
+        mockMvc.head("/schedules/${schedule.id}") { bearer(token) }.andExpect { status { isOk() } }
+    }
+
+    @Test
+    fun `USER 토큰만으로 일정 목록·상세는 GET·HEAD 모두 401 INVALID_API_KEY이다`() {
+        val schedule = scheduleRepository.save(Schedule(LocalDate.of(2026, 9, 5), "체육대회", null, ScheduleSource.SCHOOL))
+        val token = token(USER_ID, Role.USER)
+
+        listOf("/schedules?startDate=2026-09-01&finishDate=2026-09-30", "/schedules/${schedule.id}").forEach { path ->
+            mockMvc.get(path) { bearer(token) }.andExpect {
+                status { isUnauthorized() }
+                jsonPath("$.code") { value("INVALID_API_KEY") }
+            }
+            mockMvc.head(path) { bearer(token) }.andExpect { status { isUnauthorized() } }
         }
     }
 
@@ -303,5 +363,6 @@ class ScheduleManagerRoleTest @Autowired constructor(
     private companion object {
         const val USER_ID = 900_001L
         const val SCHEDULE_MANAGER_ID = 900_002L
+        const val RAW_API_KEY = "xq_schedule-manager-test-key"
     }
 }
