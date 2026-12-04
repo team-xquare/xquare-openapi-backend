@@ -31,8 +31,9 @@ import java.time.Clock
 @Configuration
 class SecurityConfig {
 
-    // 조회 API는 API 키로만 인증한다. JWT 필터가 없는 체인을 따로 둬서 토큰이 있어도 키 없이는 401이다.
-    // 키가 맞아도 경로의 분야(API_KEY_READ_PATHS)가 승인되지 않았으면 403 API_KEY_FIELD_FORBIDDEN이다.
+    // 조회 API는 API 키나 ADMIN 액세스 토큰으로 인증한다(관리자 웹의 목록 조회용). USER 토큰은 키가 없는 것과 같아 401 INVALID_API_KEY다.
+    // 키가 맞아도 경로의 분야(API_KEY_READ_PATHS)가 승인되지 않았으면 403 API_KEY_FIELD_FORBIDDEN이다. ADMIN 토큰은 분야와 상관없이 통과한다.
+    // 유효한 ADMIN 토큰과 키가 함께 오면 토큰으로 인증하고 키는 보지 않는다.
     @Bean
     @Order(1)
     fun apiKeySecurityFilterChain(
@@ -40,6 +41,7 @@ class SecurityConfig {
         projectRepository: ApiProjectRepository,
         fieldRepository: ApiProjectFieldRepository,
         clock: Clock,
+        jwtProvider: JwtProvider,
         securityErrorResponder: SecurityErrorResponder,
     ): SecurityFilterChain {
         http {
@@ -52,13 +54,17 @@ class SecurityConfig {
                 sessionCreationPolicy = SessionCreationPolicy.STATELESS
             }
             authorizeHttpRequests {
-                API_KEY_READ_ENDPOINTS.forEach { (matcher, field) -> authorize(matcher, hasAuthority(field.authority)) }
+                API_KEY_READ_ENDPOINTS.forEach { (matcher, field) ->
+                    authorize(matcher, hasAnyAuthority(field.authority, ROLE_ADMIN))
+                }
             }
             exceptionHandling {
                 authenticationEntryPoint = securityErrorResponder.invalidApiKey
                 accessDeniedHandler = securityErrorResponder.apiKeyFieldForbidden
             }
-            addFilterBefore<UsernamePasswordAuthenticationFilter>(
+            // 토큰 필터가 먼저 돌아 ADMIN 토큰이면 인증하고, 키 필터는 인증되지 않은 요청만 키로 인증한다.
+            addFilterBefore<UsernamePasswordAuthenticationFilter>(JwtAuthenticationFilter(jwtProvider, setOf(Role.ADMIN)))
+            addFilterAfter<JwtAuthenticationFilter>(
                 ApiKeyAuthenticationFilter(projectRepository, fieldRepository, clock),
             )
         }
@@ -156,6 +162,7 @@ class SecurityConfig {
 
     companion object {
         private val ADMIN = Role.ADMIN.name
+        private val ROLE_ADMIN = "ROLE_$ADMIN"
 
         // API 키로만 여는 조회 경로와 그 경로를 열 수 있는 분야. SwaggerConfig도 이 목록으로 문서의 인증 방식을 정한다.
         // 조회 API가 새로 생기면 한 줄씩 넣는다. 공개 단계(급식·시간표)는 여기에 넣지 않고 아래 JWT 체인에서 permitAll로 연다.

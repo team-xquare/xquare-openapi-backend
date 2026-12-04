@@ -83,15 +83,16 @@ class SwaggerTest @Autowired constructor(
     }
 
     @Test
-    fun `조회 API의 GET에만 API 키 인증이 걸리고 같은 경로의 다른 메서드는 Bearer 토큰 그대로다`() {
+    fun `조회 API의 GET에만 API 키 또는 Bearer 토큰 인증이 걸리고 같은 경로의 다른 메서드는 Bearer 토큰 그대로다`() {
         mockMvc.get("/v3/api-docs").andExpect {
             listOf(
                 "/students", "/students/{studentId}", "/teachers", "/teachers/{teacherId}",
                 "/clubs", "/clubs/{clubId}", "/study-supervisors", "/study-supervisors/day",
                 "/schedules", "/schedules/{scheduleId}",
             ).forEach { path ->
-                jsonPath("$.paths['$path'].get.security.length()") { value(1) }
+                jsonPath("$.paths['$path'].get.security.length()") { value(2) }
                 jsonPath("$.paths['$path'].get.security[0].apiKeyAuth") { exists() }
+                jsonPath("$.paths['$path'].get.security[1].bearerAuth") { exists() }
             }
             jsonPath("$.paths['/students'].post.security") { doesNotExist() }
             jsonPath("$.paths['/students/{studentId}'].patch.security") { doesNotExist() }

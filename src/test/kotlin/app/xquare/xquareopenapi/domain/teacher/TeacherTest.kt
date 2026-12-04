@@ -467,14 +467,12 @@ class TeacherTest @Autowired constructor(
     }
 
     @Test
-    fun `토큰만으로는 USER든 ADMIN이든 조회할 수 없다`() {
+    fun `USER 토큰만으로는 조회할 수 없다`() {
         val teacher = save()
 
-        listOf(userToken, adminToken).forEach { token ->
-            mockMvc.get("/teachers/${teacher.id}") { bearer(token) }.andExpect {
-                status { isUnauthorized() }
-                jsonPath("$.code") { value("INVALID_API_KEY") }
-            }
+        mockMvc.get("/teachers/${teacher.id}") { bearer(userToken) }.andExpect {
+            status { isUnauthorized() }
+            jsonPath("$.code") { value("INVALID_API_KEY") }
         }
     }
 
