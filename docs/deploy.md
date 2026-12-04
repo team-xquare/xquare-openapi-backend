@@ -63,7 +63,7 @@ SERVER_TOMCAT_REMOTEIP_INTERNAL_PROXIES=<프록시 주소>/32
 
 4번이 끝내 실패해도 앱 로그는 두 워크플로 모두 Actions 로그에 출력하지 않는다. 공개 저장소라 Actions 로그는 누구나 보고, 앱 로그에는 요청의 이메일 같은 값이 섞일 수 있다. 원인은 서버의 배포 폴더에서 `docker compose logs app`으로 본다. non-root 전환 직후 실패라면 로그에서 `Permission denied`나 `AccessDeniedException`을 먼저 찾는다. 스테이징은 로그 대신 마지막 HTTP 코드와 컨테이너 상태(종료 코드, 재시작 횟수, OOM 여부)만 Actions 로그에 남긴다.
 
-스테이징에는 운영 같은 자동 되돌리기가 없다. 실패하면 앱이 내려간 채 남고, 고친 커밋을 `develop`에 올리면 다시 배포된다. 스테이징은 QA용이라 이전 이미지를 유지하는 비용(`:prev` 태그, 배포 폴더 되돌리기)보다 단순함을 택했다. 필요해지면 `deploy-prod.yml`의 되돌리기 단계를 그대로 옮기면 된다.
+스테이징에는 운영 같은 자동 되돌리기가 없다. 실패하면 앱이 내려간 채 남고, 고친 커밋을 `develop`에 올리면 다시 배포된다. DDL이 필요한 PR을 스테이징 DB에 DDL을 넣기 전에 `develop`에 병합해도 이렇게 내려간 채 남는다(아래 "스키마" 절). 스테이징은 QA용이라 이전 이미지를 유지하는 비용(`:prev` 태그, 배포 폴더 되돌리기)보다 단순함을 택했다. 필요해지면 `deploy-prod.yml`의 되돌리기 단계를 그대로 옮기면 된다.
 
 워크플로의 외부 액션(`actions/checkout`, `actions/setup-java`, `gradle/actions/setup-gradle`)은 태그가 아니라 커밋 SHA로 고정하고 옆에 정확한 버전(예: `# v7.0.1`)을 주석으로 둔다. 레포에 Dependabot 설정은 아직 없어 올리기 전까지는 그대로이니 보안 수정이 나오면 직접 올린다. 버전을 올릴 때는 `gh api repos/<owner>/<repo>/git/ref/tags/<tag>`로 SHA를 찾고, `object.type`이 `tag`(annotated tag)이면 `gh api repos/<owner>/<repo>/git/tags/<sha>`로 한 번 더 따라가 커밋 SHA를 쓴다.
 
@@ -87,6 +87,7 @@ SERVER_TOMCAT_REMOTEIP_INTERNAL_PROXIES=<프록시 주소>/32
 
 - 실행을 취소해도 되돌리기 단계는 돈다(`cancelled()` 조건). 다만 취소를 한 번 더 눌러 강제로 끝내거나 되돌리기 도중 끊기면 앱이 내려간 채 남을 수 있으니, 취소한 뒤에는 앱 포트가 401을 주는지 확인하고 아니면 위 명령으로 직접 되돌린다. 실제 취소로 이 동작을 시험하지는 않았다.
 - 컬럼을 지우거나 타입을 바꾸는 DDL을 먼저 실행한 배포라면 이전 이미지는 `ddl-auto: validate`에서 막혀 되돌리기도 실패한다. 이때는 DDL을 되돌리거나 고친 커밋을 다시 배포한다.
+- 컬럼을 더한 배포(예: 일정 `end_date`)는 이전 이미지로 되돌려도 뜨지만, 되돌린 동안 이전 앱이 행을 고치면 새 컬럼이 옛 값으로 남는다(일정 날짜를 고치면 `end_date`가 그대로). 다시 새 앱을 올릴 때는 진짜 여러 날 일정이 이미 있으므로 변경용 DDL 머리말의 재동기화 쿼리를 쓰지 않는다. `end_date < schedule_date`인 행만 확실히 어긋난 것이고, 날짜를 앞당긴 행은 여러 날 일정과 구분되지 않으니 되돌린 동안 고친 일정을 관리자에게 확인해 고친다.
 - `:prev`는 배포 직전에 떠 있던 컨테이너의 이미지다. 직전 배포가 실패해 컨테이너가 재시작을 반복하던 상태였다면 `:prev`도 그 이미지이므로, 이때는 정상 커밋을 다시 배포한다.
 - 실패한 배포의 이미지는 원인 확인용으로 남고 다음 성공 배포 때 지워진다. 실패가 이어지면 이미지가 배포마다 쌓이고 MySQL과 같은 디스크를 쓰므로 `docker system df`로 용량을 확인하고, 원인을 본 뒤 `docker image prune -f`로 지운다.
 
@@ -135,4 +136,4 @@ compose의 모든 서비스가 `restart: unless-stopped`라 서버가 재부팅�
 `ddl-auto: validate`라 앱이 뜨기 전에 테이블이 있어야 한다. 마이그레이션 도구는 없다.
 
 - 운영은 스테이징 DB에서 `mysqldump --no-data`로 뽑은 스키마를 그대로 넣어 만들었다. 새 서버도 같은 방법이 가장 확실하다.
-- 엔티티를 바꾸는 PR은 운영·스테이징 DB에 직접 DDL을 실행해야 한다. 배포만 하면 validate에서 막혀 앱이 뜨지 않는다. 순서는 **DDL 먼저, 그다음 `main` 병합**이다. 변경용 DDL은 `docs/schema/migrations/`에, 테이블별 전체 DDL은 `docs/schema/*.sql`에 있다.
+- 엔티티를 바꾸는 PR은 운영·스테이징 DB에 직접 DDL을 실행해야 한다. 배포만 하면 validate에서 막혀 앱이 뜨지 않는다. 순서는 **DDL 먼저, 그다음 병합**이다. 스테이징은 `develop` push로 배포되므로 스테이징 DB에는 `develop` 병합 직전에, 운영 DB에는 `main` 병합 직전에 넣는다. 스테이징은 자동 되돌리기가 없어서, DDL 없이 `develop`에 병합하면 새 컨테이너가 validate에서 실패해 재시작을 반복하고 DDL을 넣을 때까지 내려간 채 남는다. 변경용 DDL 파일 머리말에 적용 시점이나 배포 직전에 한 번 더 할 일(예: `2026-12-04-schedule-end-date.sql`의 재동기화)이 있으면 그대로 따른다. 변경용 DDL은 `docs/schema/migrations/`에, 테이블별 전체 DDL은 `docs/schema/*.sql`에 있다.

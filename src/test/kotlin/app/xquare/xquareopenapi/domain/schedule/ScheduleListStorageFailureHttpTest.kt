@@ -89,8 +89,11 @@ class ScheduleListStorageFailureHttpTest @Autowired constructor(
     @Test
     fun `유효한 기간의 조회 도중 저장소 접근 실패는 표준 500이다`() {
         doThrow(DataAccessResourceFailureException("synthetic-query-failure")).`when`(schedules)
-            .findAllByDateBetweenOrderByDateAscIdAsc(
-                any(LocalDate::class.java) ?: start, any(LocalDate::class.java) ?: start, any(Limit::class.java) ?: Limit.unlimited(),
+            .findAllOverlapping(
+                any(LocalDate::class.java) ?: start,
+                any(LocalDate::class.java) ?: start,
+                any(LocalDate::class.java) ?: start,
+                any(Limit::class.java) ?: Limit.unlimited(),
             )
         assertError(list(start), 500, ErrorCode.INTERNAL_SERVER_ERROR)
     }
