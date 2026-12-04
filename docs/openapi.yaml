@@ -5432,13 +5432,13 @@ components:
           example: DMS
         logo:
           type: string
-          description: 동아리 로고
+          description: 동아리를 만들거나 수정할 때 받은 자유 문자열(이전 방식의 로고 값). 로고 업로드 API와 관계없고, 업로드한 이미지는 `logoUrl`로 받는다
           example: sakjdfk-jfksdajkfjasdkimage.png
         logoUrl:
           type:
           - string
           - 'null'
-          description: 업로드한 로고 이미지 주소(`GET /clubs/{clubId}/logo`). 로고를 업로드하지 않았으면 null
+          description: 업로드한 로고 이미지 주소(`GET /clubs/{clubId}/logo`). 로고를 업로드하지 않았으면 null. 호스트 없는 경로이므로 API 서버 주소(origin)를 앞에 붙여 쓴다
           example: /clubs/1/logo
     StudentCreateRequest:
       type: object
@@ -6201,13 +6201,13 @@ components:
         logo: &id020
           type: string
           maxLength: 255
-          description: 동아리 로고 이미지 키. 파일 업로드 API로 업로드한 뒤 반환받은 키(키가 실제로 있는지는 검사하지 않음)
+          description: 이전 방식의 로고 값(자유 문자열, 그대로 저장하고 돌려줌). 로고 이미지 업로드(`PUT /clubs/{clubId}/logo`)는 이 값을 쓰지도 바꾸지도 않으며, 업로드한 이미지는 `logoUrl`로 받는다
           example: b0c39b24-792f-48cf-9492-ed238ed48486파일1.png
         logoUrl:
           type:
           - string
           - 'null'
-          description: 업로드한 로고 이미지 주소(`GET /clubs/{clubId}/logo`). 로고를 업로드하지 않았으면 null
+          description: 업로드한 로고 이미지 주소(`GET /clubs/{clubId}/logo`). 로고를 업로드하지 않았으면 null. 호스트 없는 경로이므로 API 서버 주소(origin)를 앞에 붙여 쓴다
           example: /clubs/5/logo
         room:
           $ref: '#/components/schemas/ClubRoom'
@@ -6233,7 +6233,7 @@ components:
       properties:
         logoUrl:
           type: string
-          description: 업로드한 로고 이미지 주소
+          description: 업로드한 로고 이미지 주소. 호스트 없는 경로이므로 API 서버 주소(origin)를 앞에 붙여 쓴다
           example: /clubs/1/logo
     ClubListResponse:
       type: object
