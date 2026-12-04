@@ -2341,8 +2341,8 @@ paths:
                   value:
                     code: INVALID_INPUT
                     message: 'grade: 형식이 올바르지 않습니다.'
-        '502':
-          description: 'TIMETABLE_UNAVAILABLE: 나이스 호출 실패(오류 결과 코드, 응답 형식 이상, 일부만 받은 응답, 네트워크 오류, 서버에 NEIS_API_KEY 없음)'
+        '503':
+          description: 'TIMETABLE_UNAVAILABLE: 나이스 호출 실패(오류 결과 코드, 응답 형식 이상, 일부만 받은 응답, 네트워크 오류, 서버에 NEIS_API_KEY 없음). 이전에는 502였다. 서버 앞의 Cloudflare가 origin의 502를 자기 오류 페이지로 바꿔 이 JSON이 오지 않아서 503으로 바꿨다'
           content:
             application/json:
               schema:
