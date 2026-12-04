@@ -15,8 +15,11 @@ import app.xquare.xquareopenapi.domain.auth.usecase.SendEmailOtpUseCase
 import app.xquare.xquareopenapi.domain.auth.usecase.VerifyEmailOtpUseCase
 import app.xquare.xquareopenapi.domain.auth.presentation.dto.PasswordResetRequest
 import app.xquare.xquareopenapi.domain.auth.usecase.ResetPasswordUseCase
+import app.xquare.xquareopenapi.domain.auth.usecase.LogoutUseCase
 import app.xquare.xquareopenapi.global.error.ErrorResponse
 import io.swagger.v3.oas.annotations.Operation
+import io.swagger.v3.oas.annotations.extensions.Extension
+import io.swagger.v3.oas.annotations.extensions.ExtensionProperty
 import io.swagger.v3.oas.annotations.headers.Header
 import io.swagger.v3.oas.annotations.media.Content
 import io.swagger.v3.oas.annotations.media.Schema
@@ -27,6 +30,7 @@ import jakarta.servlet.http.HttpServletRequest
 import jakarta.validation.Valid
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
+import org.springframework.security.core.annotation.AuthenticationPrincipal
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
@@ -43,6 +47,7 @@ class AuthController(
     private val loginUseCase: LoginUseCase,
     private val reissueUseCase: ReissueUseCase,
     private val resetPasswordUseCase: ResetPasswordUseCase,
+    private val logoutUseCase: LogoutUseCase,
 ) {
 
     @SecurityRequirements
@@ -140,4 +145,19 @@ class AuthController(
     @ApiResponse(responseCode = "500", description = "INTERNAL_SERVER_ERROR", content = [Content(schema = Schema(implementation = ErrorResponse::class))])
     fun resetPassword(@RequestBody @Valid request: PasswordResetRequest): MessageResponse =
         resetPasswordUseCase.execute(request)
+
+    // 공개 경로가 아니라 SecurityConfig의 anyRequest authenticated에 걸린다. principal은 JwtAuthenticationFilter가 넣은 사용자 id다.
+    @PostMapping("/logout", produces = [MediaType.APPLICATION_JSON_VALUE])
+    @Operation(
+        operationId = "logout",
+        summary = "로그아웃",
+        description = "액세스 토큰의 사용자 id(sub)로 그 사용자의 refreshToken을 폐기해 재발급을 막습니다. 이미 폐기됐어도 200입니다. " +
+            "액세스 토큰은 상태를 저장하지 않으므로 만료(최대 1시간)까지 유효합니다. 권한: USER, ADMIN.",
+        extensions = [Extension(properties = [ExtensionProperty(name = "required-role", value = "USER")])],
+    )
+    @ApiResponse(responseCode = "200", description = "로그아웃 성공")
+    @ApiResponse(responseCode = "401", description = "INVALID_TOKEN", content = [Content(schema = Schema(implementation = ErrorResponse::class))])
+    @ApiResponse(responseCode = "500", description = "INTERNAL_SERVER_ERROR", content = [Content(schema = Schema(implementation = ErrorResponse::class))])
+    fun logout(@AuthenticationPrincipal userId: Long): MessageResponse =
+        logoutUseCase.execute(userId)
 }

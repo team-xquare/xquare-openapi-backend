@@ -52,8 +52,10 @@ class Meal(
     var editedByAdmin: Boolean = editedByAdmin
         protected set
 
-    // 세 끼가 모두 비면 '급식 없음' 표시다. 관리자가 나이스 급식을 없애려고 남긴 행이라 조회에서 빼고 없는 급식으로 본다.
+    // 세 끼가 모두 비면 '급식 없음' 표시다. 관리자가 나이스 급식을 없애려고 남긴 행이라 조회에는 noMeal=true로 나오고,
+    // 등록과 날짜 이동은 이 날짜를 비어 있는 날짜로 보고 표시를 새 급식으로 바꾼다.
     // editedByAdmin이 true라서 나이스 동기화가 그 날짜를 다시 만들지 않는다. 나이스 동기화는 세 끼가 모두 빈 날을 저장하지 않는다.
+    // 표시를 삭제 API로 지우면 다음 동기화가 그 날짜의 나이스 급식을 다시 만든다.
     val isNoMeal: Boolean
         get() = breakfast.isEmpty() && lunch.isEmpty() && dinner.isEmpty()
 

@@ -7,7 +7,7 @@ import jakarta.validation.constraints.Max
 import jakarta.validation.constraints.Min
 
 data class TeacherSearchRequest(
-    @field:Parameter(description = "교직원 이름(정확 일치)", example = "홍길동")
+    @field:Parameter(description = "교직원 이름(부분 일치)", example = "길동")
     val name: String? = null,
     @field:Parameter(description = "담당 학급 학년", example = "1")
     val grade: Int? = null,

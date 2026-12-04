@@ -22,7 +22,7 @@ class GetTeachersUseCase(
     fun execute(request: TeacherSearchRequest): PageResponse<TeacherResponse> {
         val pageable = PageRequest.of(request.page, request.size, Sort.by("id"))
         val teachers = teacherRepository.search(
-            request.name,
+            request.name?.escapeLike(),
             request.grade,
             request.classNum,
             request.subject,

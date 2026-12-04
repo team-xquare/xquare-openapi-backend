@@ -6,13 +6,15 @@ import org.springframework.test.util.ReflectionTestUtils
 import java.time.LocalDateTime
 import java.time.ZoneId
 
-// 신청 API를 거치지 않고 프로젝트를 저장소에 바로 만든다. rawKey를 주면 그 키를 발급한 상태로 만든다.
+// 신청 API를 거치지 않고 프로젝트를 저장소에 바로 만든다. rawKey를 주면 그 키를 now에 발급한 상태로 만든다(만료는 now + 60일).
+// now의 기본값은 실제 서울 시각이라 실제 시계(ClockConfig)를 쓰는 테스트에 맞는다. Clock 빈을 고정한 테스트(MutableClockConfig 등)는
+// 키를 발급할 때 그 시각을 넘긴다. 넘기지 않으면 키가 실제 날짜 기준으로 만료되어, 고정 시계로 만료를 따지는 테스트가 실행하는 날짜에 따라 결과가 바뀐다.
 fun ApiProjectRepository.saveProject(
     userId: Long,
     name: String = "테스트 프로젝트",
     rawKey: String? = null,
+    now: LocalDateTime = LocalDateTime.now(SEOUL),
 ): ApiProject {
-    val now = LocalDateTime.now(SEOUL)
     val project = ApiProject(userId, name, now)
     if (rawKey != null) {
         project.issueKey(now)
@@ -32,15 +34,17 @@ fun ApiProjectFieldRepository.saveField(
     return save(projectField)
 }
 
-// rawKey를 발급한 프로젝트에 승인된 분야를 붙여 만든다. 조회 API 테스트가 키로 인증할 때 쓴다.
+// rawKey를 issuedAt에 발급한 프로젝트에 승인된 분야를 붙여 만든다. 조회 API 테스트가 키로 인증할 때 쓴다.
+// issuedAt은 saveProject의 now와 같은 규칙이다. Clock 빈을 고정한 테스트는 그 시각을 이름을 붙여 넘긴다(vararg 뒤라 이름이 필요하다).
 fun saveApiKey(
     projectRepository: ApiProjectRepository,
     fieldRepository: ApiProjectFieldRepository,
     userId: Long,
     rawKey: String,
     vararg approved: ApiKeyField,
+    issuedAt: LocalDateTime = LocalDateTime.now(SEOUL),
 ): ApiProject {
-    val project = projectRepository.saveProject(userId, name = rawKey.take(30), rawKey = rawKey)
+    val project = projectRepository.saveProject(userId, name = rawKey.take(30), rawKey = rawKey, now = issuedAt)
     approved.forEach { fieldRepository.saveField(project.id!!, it) }
     return project
 }
