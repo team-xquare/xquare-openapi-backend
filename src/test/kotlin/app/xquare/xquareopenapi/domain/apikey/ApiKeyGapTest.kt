@@ -122,7 +122,7 @@ class ApiKeyGapTest @Autowired constructor(
 
     @Test
     fun `사용자 행이 지워진 사용자의 토큰으로 재발급하면 EMAIL_NOT_VERIFIED이고 키는 그대로다`() {
-        val project = saveApiKey(projectRepository, fieldRepository, userId, KEY, ApiKeyField.CLUB)
+        val project = saveApiKey(projectRepository, fieldRepository, userId, KEY, ApiKeyField.CLUB, issuedAt = NOW)
         emailVerifiedTokens.tokens[TOKEN] = EMAIL
         userRepository.deleteAll()
 
