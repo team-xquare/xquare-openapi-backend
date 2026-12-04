@@ -32,6 +32,7 @@ class ApiKeyAuthenticationTest @Autowired constructor(
     jwtProvider: JwtProvider,
 ) {
     private val adminToken = jwtProvider.generateAccessToken(1L, Role.ADMIN)
+    private val userToken = jwtProvider.generateAccessToken(3L, Role.USER)
 
     @AfterEach
     fun tearDown() {
@@ -150,10 +151,10 @@ class ApiKeyAuthenticationTest @Autowired constructor(
     }
 
     @Test
-    fun `키가 없거나 어느 프로젝트의 키도 아니면 액세스 토큰이 있어도 INVALID_API_KEY`() {
+    fun `키가 없거나 어느 프로젝트의 키도 아니면 USER 토큰이 있어도 INVALID_API_KEY`() {
         saveApiKey(projectRepository, fieldRepository, 2L, KEY, ApiKeyField.STUDENT)
 
-        mockMvc.get("/students") { header("Authorization", "Bearer $adminToken") }.andExpect {
+        mockMvc.get("/students") { header("Authorization", "Bearer $userToken") }.andExpect {
             status { isUnauthorized() }
             jsonPath("$.code") { value("INVALID_API_KEY") }
         }
@@ -198,12 +199,12 @@ class ApiKeyAuthenticationTest @Autowired constructor(
     }
 
     @Test
-    fun `HEAD 요청도 토큰만으로는 조회할 수 없고 분야가 승인된 키로만 된다`() {
+    fun `HEAD 요청도 USER 토큰만으로는 조회할 수 없고 분야가 승인된 키로만 된다`() {
         saveApiKey(projectRepository, fieldRepository, 2L, KEY, ApiKeyField.STUDENT)
         val student = studentRepository.save(Student(2345, "홍길동", LocalDate.of(2000, 1, 1), "s@dsm.hs.kr"))
 
         listOf("/students", "/students/${student.id}", "/teachers", "/teachers/999").forEach { path ->
-            mockMvc.perform(head(path).header("Authorization", "Bearer $adminToken"))
+            mockMvc.perform(head(path).header("Authorization", "Bearer $userToken"))
                 .andExpect(MockMvcResultMatchers.status().isUnauthorized)
         }
         mockMvc.perform(head("/students/${student.id}").header("X-API-Key", KEY))
@@ -213,15 +214,15 @@ class ApiKeyAuthenticationTest @Autowired constructor(
     }
 
     @Test
-    fun `토큰과 키를 같이 보내도 조회는 키로, 등록은 토큰으로 인증한다`() {
+    fun `USER 토큰과 키를 같이 보내면 조회는 키로, 등록은 토큰으로 인증한다`() {
         saveApiKey(projectRepository, fieldRepository, 2L, KEY, ApiKeyField.STUDENT)
 
         mockMvc.get("/students") {
-            header("Authorization", "Bearer $adminToken")
+            header("Authorization", "Bearer $userToken")
             header("X-API-Key", KEY)
         }.andExpect { status { isOk() } }
         mockMvc.get("/teachers") {
-            header("Authorization", "Bearer $adminToken")
+            header("Authorization", "Bearer $userToken")
             header("X-API-Key", KEY)
         }.andExpect { status { isForbidden() } }
         mockMvc.post("/students") {

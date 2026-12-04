@@ -220,14 +220,14 @@ class ScheduleTest @Autowired constructor(
     }
 
     @Test
-    fun `조회는 API 키로만 하고 키가 없으면 액세스 토큰이 있어도 INVALID_API_KEY`() {
+    fun `조회는 API 키나 ADMIN 토큰으로만 하고 키 없이 USER 토큰만 있으면 INVALID_API_KEY`() {
         val schedule = save()
 
         mockMvc.get("/schedules/${schedule.id}").andExpect {
             status { isUnauthorized() }
             jsonPath("$.code") { value("INVALID_API_KEY") }
         }
-        mockMvc.get("/schedules/${schedule.id}") { bearer(adminToken) }.andExpect {
+        mockMvc.get("/schedules/${schedule.id}") { bearer(userToken) }.andExpect {
             status { isUnauthorized() }
             jsonPath("$.code") { value("INVALID_API_KEY") }
         }

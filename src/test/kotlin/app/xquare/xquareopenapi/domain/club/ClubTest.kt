@@ -928,7 +928,7 @@ class ClubTest @Autowired constructor(
     }
 
     @Test
-    fun `조회는 API 키로만 하고 키가 없으면 액세스 토큰이 있어도 INVALID_API_KEY`() {
+    fun `조회는 API 키나 ADMIN 토큰으로만 하고 키 없이 USER 토큰만 있으면 INVALID_API_KEY`() {
         val club = club()
 
         listOf("/clubs", "/clubs/${club.id}").forEach { path ->
@@ -936,7 +936,7 @@ class ClubTest @Autowired constructor(
                 status { isUnauthorized() }
                 jsonPath("$.code") { value("INVALID_API_KEY") }
             }
-            mockMvc.get(path) { bearer(adminToken) }.andExpect {
+            mockMvc.get(path) { bearer(userToken) }.andExpect {
                 status { isUnauthorized() }
                 jsonPath("$.code") { value("INVALID_API_KEY") }
             }

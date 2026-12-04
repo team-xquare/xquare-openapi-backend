@@ -19,6 +19,7 @@ import java.time.LocalDateTime
 // 만료된 키면 요청에 표시만 남기고 인증하지 않아 같은 entry point가 401 API_KEY_EXPIRED로,
 // 키는 맞지만 경로의 분야가 승인되지 않았으면 access denied handler가 403 API_KEY_FIELD_FORBIDDEN으로 응답한다.
 // 조회 API용 필터 체인에만 들어가므로 키로는 등록·수정·삭제나 키 재발급을 할 수 없다.
+// 앞의 JwtAuthenticationFilter가 ADMIN 액세스 토큰으로 이미 인증했으면 키를 보지 않는다(ADMIN 토큰 우선).
 class ApiKeyAuthenticationFilter(
     private val projectRepository: ApiProjectRepository,
     private val fieldRepository: ApiProjectFieldRepository,
@@ -26,6 +27,10 @@ class ApiKeyAuthenticationFilter(
 ) : OncePerRequestFilter() {
 
     override fun doFilterInternal(request: HttpServletRequest, response: HttpServletResponse, filterChain: FilterChain) {
+        if (SecurityContextHolder.getContext().authentication != null) {
+            filterChain.doFilter(request, response)
+            return
+        }
         // 빈 문자열·공백 헤더는 키가 없는 것과 같게 보고 DB를 조회하지 않는다.
         val rawKey = request.getHeader(HEADER)?.takeIf { it.isNotBlank() }
         val project = rawKey?.let { projectRepository.findByKeyHash(ApiKeySecret.hash(it)) }

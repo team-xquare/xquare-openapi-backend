@@ -503,10 +503,12 @@ class ApiUsageLogHttpTest @Autowired constructor(
         assertCode(send("GET", "/students", apiKey = "xq_not-a-registered-key"), 401, "INVALID_API_KEY")
         assertCode(send("GET", "/schedules?startDate=2026-11-01&finishDate=2026-11-30", apiKey = expiredKey), 401, "API_KEY_EXPIRED")
         assertCode(send("GET", "/schedules/987654321", apiKey = key), 404, "SCHEDULE_NOT_FOUND")
-        // 토큰만 보내면 키 체인이 401로 막고 JWT 필터는 돌지 않아 사용자를 남기지 않는다.
+        // USER 토큰만 보내면 키 체인이 401로 막고, 키 체인의 토큰 필터는 ADMIN만 받으므로 사용자를 남기지 않는다.
         assertCode(send("GET", "/students", jwtProvider.generateAccessToken(9L, Role.USER)), 401, "INVALID_API_KEY")
+        // ADMIN 토큰은 키 없이 통과하고 관리자 user_id만 남는다. 프로젝트·키 접두사는 없고 단계는 경로대로다.
+        assertEquals(200, send("GET", "/students", jwtProvider.generateAccessToken(7L, Role.ADMIN)).statusCode())
 
-        val rows = awaitRows(8)
+        val rows = awaitRows(9)
         fun row(i: Int) = with(rows[i]) {
             listOf(this["route"], this["http_status"], this["project_id"], this["user_id"], this["key_prefix"], this["error_code"], this["access_level"])
         }
@@ -519,6 +521,7 @@ class ApiUsageLogHttpTest @Autowired constructor(
         assertEquals(listOf("UNMAPPED", 401, expiredId, 32L, expiredKey.take(11), "API_KEY_EXPIRED", "SCHOOL"), row(5))
         assertEquals(listOf("/schedules/{scheduleId}", 404, projectId, 31L, prefix, "SCHEDULE_NOT_FOUND", "SCHOOL"), row(6))
         assertEquals(listOf("UNMAPPED", 401, null, null, null, "INVALID_API_KEY", "RESTRICTED"), row(7))
+        assertEquals(listOf("/students", 200, null, 7L, null, null, "RESTRICTED"), row(8))
         val stored = rows.toString()
         for (secret in listOf(key, expiredKey, scheduleOnly, ApiKeySecret.hash(key), "xq_not-a-registered-key", "xq_not-a-r")) {
             assertFalse(secret in stored, secret)
