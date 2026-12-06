@@ -528,11 +528,13 @@ paths:
                   status: APPROVED
                   purpose: 반 단톡방에 학사 일정을 알려 주려고 합니다.
                   rejectReason: null
+                  appliedAt: '2026-11-24T10:00:00+09:00'
                 - field: STUDENT
                   level: RESTRICTED
                   status: REJECTED
                   purpose: 학생 인증에 쓰려고 합니다.
                   rejectReason: 사용 목적에 학생 개인정보가 필요하지 않습니다.
+                  appliedAt: '2026-11-25T09:30:00+09:00'
         '401':
           description: '`INVALID_TOKEN`: 토큰이 없거나 유효하지 않음'
           content:
@@ -4957,6 +4959,7 @@ components:
       - status
       - purpose
       - rejectReason
+      - appliedAt
       properties:
         field:
           $ref: '#/components/schemas/ApiKeyField'
@@ -4974,6 +4977,11 @@ components:
           - 'null'
           description: 반려 사유. 반려가 아니면 null
           example: null
+        appliedAt:
+          type: string
+          format: date-time
+          description: 신청 시각(+09:00). 반려 후 다시 신청하면 다시 신청한 시각
+          example: '2026-11-24T10:00:00+09:00'
     ProjectSummaryResponse:
       type: object
       required:

@@ -42,9 +42,11 @@ data class ProjectFieldResponse(
     val status: ApplicationStatus,
     val purpose: String,
     val rejectReason: String?,
+    // 신청 시각(반려 후 재신청하면 재신청 시각). 한국 시간(+09:00)
+    val appliedAt: OffsetDateTime,
 ) {
     companion object {
         fun from(field: ApiProjectField) =
-            ProjectFieldResponse(field.field, field.field.level, field.status, field.purpose, field.rejectReason)
+            ProjectFieldResponse(field.field, field.field.level, field.status, field.purpose, field.rejectReason, field.appliedAt.withSeoulOffset())
     }
 }
