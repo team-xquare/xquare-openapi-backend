@@ -31,7 +31,7 @@ class GetTimetableUseCase(
     // date가 속한 주(월~일)의 시간표를 준다. date를 생략하면 오늘(서울 시간)이다.
     fun execute(request: TimetableSearchRequest): TimetableResponse {
         val today = LocalDate.now(clock)
-        // 키 없이 열린 경로라 날짜를 바꿔 가며 나이스를 부를 수 있다. 오늘 앞뒤 1년만 받아 서로 다른 캐시 키(= 나이스 호출)의 수를 묶는다.
+        // 공개 분야 키는 이메일 인증 없이 바로 받으므로 날짜를 바꿔 가며 나이스를 부를 수 있다. 오늘 앞뒤 1년만 받아 서로 다른 캐시 키(= 나이스 호출)의 수를 묶는다.
         // 범위 밖 값은 나이스 장애가 아니라 입력 오류이므로 나이스를 부르기 전에 400으로 끝낸다.
         val date = request.date ?: today
         if (date.isBefore(today.minus(ALLOWED_PERIOD)) || date.isAfter(today.plus(ALLOWED_PERIOD))) {

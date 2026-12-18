@@ -1,17 +1,22 @@
 package app.xquare.xquareopenapi.domain.apiusage.usecase
 
 import app.xquare.xquareopenapi.domain.apikey.ApiKeyField
+import app.xquare.xquareopenapi.domain.apikey.ApiProjectRepository
 import app.xquare.xquareopenapi.domain.apiusage.ApiUsageLog
 import app.xquare.xquareopenapi.domain.apiusage.ApiUsageLogRepository
 import app.xquare.xquareopenapi.domain.apiusage.UsageAccessLevel
+import app.xquare.xquareopenapi.domain.apiusage.UsageRouteField
+import app.xquare.xquareopenapi.domain.apiusage.UsageStatusGroup
 import app.xquare.xquareopenapi.domain.apiusage.presentation.API_USAGE_ROUTE_MAX_LENGTH
 import app.xquare.xquareopenapi.domain.apiusage.presentation.ApiUsageLogQuery
 import app.xquare.xquareopenapi.domain.apiusage.presentation.ApiUsageLogResponse
+import app.xquare.xquareopenapi.domain.user.UserRepository
 import app.xquare.xquareopenapi.global.dto.PageResponse
 import app.xquare.xquareopenapi.global.error.ErrorCode
 import app.xquare.xquareopenapi.global.error.XquareException
 import app.xquare.xquareopenapi.global.jpa.escapeLike
 import org.slf4j.LoggerFactory
+import org.springframework.data.domain.Page
 import org.springframework.data.domain.PageRequest
 import org.springframework.data.domain.Sort
 import org.springframework.data.jpa.domain.Specification
@@ -30,6 +35,8 @@ import java.time.temporal.ChronoUnit
 @Service
 class GetApiUsageLogsUseCase(
     private val repository: ApiUsageLogRepository,
+    private val projectRepository: ApiProjectRepository,
+    private val userRepository: UserRepository,
     private val clock: Clock,
     transactionManager: PlatformTransactionManager,
 ) {
@@ -57,9 +64,10 @@ class GetApiUsageLogsUseCase(
             "%${it.escapeLike()}%"
         }
         val fieldValue = request.field
-        val fieldRoutes = if (fieldValue == null) null else routesFor(parseField(fieldValue))
+        val fieldRoutes = if (fieldValue == null) null else UsageRouteField.routesFor(parseField(fieldValue)).map(String::toByteArray)
         val level = request.level?.let { parseLevel(it) }
         val errorCode = request.errorCode?.let { parseErrorCode(it) }
+        val statusGroup = request.statusGroup?.let { parseStatusGroup(it) }
         val start = toStorageBoundary(from)
         val end = toStorageBoundary(to)
         val filters = Specification<ApiUsageLog> { root, _, cb ->
@@ -67,6 +75,12 @@ class GetApiUsageLogsUseCase(
             val conditions = mutableListOf(cb.greaterThanOrEqualTo(time, start), cb.lessThan(time, end))
             request.method?.let { conditions += cb.equal(root.get<String>("method"), it.name) }
             request.status?.let { conditions += cb.equal(root.get<Int>("status"), it) }
+            if (statusGroup != null) {
+                // 상태 열에는 인덱스가 없다. 기간 인덱스(occurred_at, id)로 고른 행에 거는 조건이라 status 필터와 비용이 같다.
+                val status = root.get<Int>("status")
+                conditions += cb.greaterThanOrEqualTo(status, statusGroup.min)
+                statusGroup.max?.let { conditions += cb.lessThanOrEqualTo(status, it) }
+            }
             if (routePattern != null) {
                 val route = root.get<String>("route")
                 conditions += cb.notEqual(route, "UNMAPPED")
@@ -85,14 +99,22 @@ class GetApiUsageLogsUseCase(
         }
         val page = PageRequest.of(request.page, request.size, Sort.by(Sort.Direction.DESC, "occurredAt", "id"))
         return try {
-            requireNotNull(readTransaction.execute {
-                PageResponse.of(repository.findAll(filters, page).map(ApiUsageLogResponse::from))
-            })
+            requireNotNull(readTransaction.execute { PageResponse.of(withNames(repository.findAll(filters, page))) })
         } catch (_: CannotCreateTransactionException) {
             storageUnavailable()
         } catch (_: TransactionSystemException) {
             storageUnavailable()
         }
+    }
+
+    // 페이지의 프로젝트·사용자 이름을 id 목록으로 한 번씩만 읽는다(행마다 조회하지 않음).
+    // 이름은 조회 시점의 값이고, 대상이 없거나 지워졌으면 null이다(상세와 같은 규칙).
+    private fun withNames(logs: Page<ApiUsageLog>): Page<ApiUsageLogResponse> {
+        val projectIds = logs.content.mapNotNull { it.projectId }.toSet()
+        val userIds = logs.content.mapNotNull { it.userId }.toSet()
+        val projectNames = if (projectIds.isEmpty()) emptyMap() else projectRepository.findAllById(projectIds).associate { it.id to it.name }
+        val userNames = if (userIds.isEmpty()) emptyMap() else userRepository.findAllById(userIds).associate { it.id to it.name }
+        return logs.map { ApiUsageLogResponse.of(it, projectNames[it.projectId], userNames[it.userId]) }
     }
 
     private fun parseField(value: String): ApiKeyField = try {
@@ -114,16 +136,11 @@ class GetApiUsageLogsUseCase(
         invalidInput()
     }
 
-    // 인가 매처가 아니라 현행 MVC 템플릿을 열거한다. 미등록 경로는 첫 세그먼트가 같아도 제외한다.
-    private fun routesFor(field: ApiKeyField): List<ByteArray> = when (field) {
-        ApiKeyField.STUDENT -> listOf("/students", "/students/{studentId}")
-        ApiKeyField.TEACHER -> listOf("/teachers", "/teachers/{teacherId}")
-        ApiKeyField.CLUB -> listOf("/clubs", "/clubs/{clubId}")
-        ApiKeyField.SCHEDULE -> listOf("/schedules", "/schedules/{scheduleId}")
-        ApiKeyField.MEAL -> listOf("/meals", "/meals/{mealId}")
-        ApiKeyField.TIMETABLE -> listOf("/timetables")
-        ApiKeyField.STUDY_SUPERVISOR -> listOf("/study-supervisors", "/study-supervisors/day", "/study-supervisors/{studySupervisorId}")
-    }.map(String::toByteArray)
+    private fun parseStatusGroup(value: String): UsageStatusGroup = try {
+        UsageStatusGroup.valueOf(value)
+    } catch (_: IllegalArgumentException) {
+        invalidInput()
+    }
 
     // DATETIME(6)에 저장 가능한 시각만 대상으로 하므로 양 끝을 올려도 [from, to)의 포함 관계가 같다.
     private fun toStorageBoundary(instant: Instant): LocalDateTime {

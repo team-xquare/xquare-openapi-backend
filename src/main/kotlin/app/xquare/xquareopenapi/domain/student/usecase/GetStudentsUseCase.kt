@@ -19,7 +19,10 @@ class GetStudentsUseCase(
     @Transactional(readOnly = true)
     fun execute(request: StudentSearchRequest): PageResponse<StudentResponse> {
         val pageable = PageRequest.of(request.page, request.size, Sort.by("studentNumber"))
-        val students = studentRepository.search(request.name?.escapeLike(), request.grade, request.classNum, pageable)
+        val numbers = request.studentNumberRange()
+        val students = studentRepository.search(
+            request.name?.escapeLike(), request.grade, request.classNum, numbers?.first, numbers?.last, pageable,
+        )
         return PageResponse.of(students.map(StudentResponse::from))
     }
 }

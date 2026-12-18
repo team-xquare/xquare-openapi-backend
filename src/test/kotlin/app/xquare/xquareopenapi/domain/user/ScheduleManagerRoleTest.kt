@@ -110,6 +110,7 @@ class ScheduleManagerRoleTest @Autowired constructor(
             HttpMethod.GET to "/admin/api-applications/1",
             HttpMethod.POST to "/admin/api-applications/1/approve",
             HttpMethod.POST to "/admin/api-applications/1/reject",
+            HttpMethod.POST to "/admin/api-applications/1/revert",
             HttpMethod.GET to "/admin/api-usage-logs",
             HttpMethod.GET to "/admin/api-usage-logs/1",
             HttpMethod.GET to "/admin/users",

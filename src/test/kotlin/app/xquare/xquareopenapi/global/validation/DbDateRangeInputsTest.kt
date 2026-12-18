@@ -57,13 +57,13 @@ class DbDateRangeInputsTest @Autowired constructor(
     @Test
     fun `급식 조회 날짜는 범위 밖이면 400이다`() {
         OUT_OF_RANGE.forEach { date ->
-            mockMvc.get("/meals") { param("startDate", "2026-09-01"); param("finishDate", date) }.expectDateError("finishDate")
-            mockMvc.get("/meals") { param("startDate", date); param("finishDate", "2026-09-01") }.expectDateError("startDate")
+            mockMvc.get("/meals") { admin(); param("startDate", "2026-09-01"); param("finishDate", date) }.expectDateError("finishDate")
+            mockMvc.get("/meals") { admin(); param("startDate", date); param("finishDate", "2026-09-01") }.expectDateError("startDate")
             // 기간 검사(92일)는 통과하는 쌍이다. 날짜 하나만 줘도 그 날짜가 속한 달로 채우므로 막혀야 한다.
-            mockMvc.get("/meals") { param("startDate", date) }.expectDateError("startDate")
+            mockMvc.get("/meals") { admin(); param("startDate", date) }.expectDateError("startDate")
         }
-        mockMvc.get("/meals") { param("startDate", "1000-01-01"); param("finishDate", "1000-01-31") }.andExpect { status { isOk() } }
-        mockMvc.get("/meals") { param("startDate", "9999-12-01"); param("finishDate", "9999-12-31") }.andExpect { status { isOk() } }
+        mockMvc.get("/meals") { admin(); param("startDate", "1000-01-01"); param("finishDate", "1000-01-31") }.andExpect { status { isOk() } }
+        mockMvc.get("/meals") { admin(); param("startDate", "9999-12-01"); param("finishDate", "9999-12-31") }.andExpect { status { isOk() } }
     }
 
     @Test

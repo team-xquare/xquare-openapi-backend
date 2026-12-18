@@ -40,4 +40,8 @@ interface ApiProjectFieldRepository : JpaRepository<ApiProjectField, Long> {
 
     @Query("select f.field from ApiProjectField f where f.projectId = :projectId and f.status = :status")
     fun findFieldsByProjectIdAndStatus(projectId: Long, status: ApplicationStatus): List<ApiKeyField>
+
+    // (project_id, field)는 unique라 많아야 한 행이다. 사용 기록 상세가 신청 상세로 연결할 id만 읽는다.
+    @Query("select f.id from ApiProjectField f where f.projectId = :projectId and f.field = :field")
+    fun findIdByProjectIdAndField(projectId: Long, field: ApiKeyField): Long?
 }

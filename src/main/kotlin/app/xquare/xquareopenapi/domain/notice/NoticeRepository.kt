@@ -15,6 +15,11 @@ interface NoticeRepository : JpaRepository<Notice, Long> {
     @Query("select n from Notice n")
     fun findPage(pageable: Pageable): Page<Notice>
 
+    // 제목 또는 본문 부분 일치. pattern은 escapeLike()를 거친 '%...%' 패턴이다. 본문(최대 4000자)은 인덱스를 쓰지 못해 전체를 훑는다.
+    @EntityGraph(attributePaths = ["author"])
+    @Query("select n from Notice n where n.title like :pattern escape '!' or n.content like :pattern escape '!'")
+    fun searchPage(pattern: String, pageable: Pageable): Page<Notice>
+
     @EntityGraph(attributePaths = ["author"])
     @Query("select n from Notice n where n.id = :id")
     fun findWithAuthorById(id: Long): Notice?

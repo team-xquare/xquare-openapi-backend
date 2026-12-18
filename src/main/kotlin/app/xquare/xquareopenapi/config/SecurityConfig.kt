@@ -103,17 +103,9 @@ class SecurityConfig {
                 authorize(HttpMethod.GET, "/swagger-ui.html", permitAll)
                 authorize(HttpMethod.GET, "/swagger-ui/**", permitAll)
                 authorize(HttpMethod.GET, "/v3/api-docs/**", permitAll)
-                // 급식 조회는 공개(ALL)다. 토큰이 없거나 유효하지 않아도 401 없이 조회된다.
-                authorize(HttpMethod.GET, "/meals", permitAll)
-                authorize(HttpMethod.GET, "/meals/*", permitAll)
-                // 시간표 조회도 공개(PUBLIC) 단계라 키·토큰 없이 연다.
-                authorize(HttpMethod.GET, "/timetables", permitAll)
                 // 동아리 로고 이미지는 <img src>로 불러야 해서 키·토큰 없이 연다. 키 체인의 "/clubs/*"는 한 세그먼트만 맞아서 이 경로를 가져가지 않는다.
                 authorize(HttpMethod.GET, "/clubs/*/logo", permitAll)
                 // Spring MVC가 GET 매핑에 자동으로 붙이는 HEAD도 공개 GET과 같이 연다.
-                authorize(HttpMethod.HEAD, "/meals", permitAll)
-                authorize(HttpMethod.HEAD, "/meals/*", permitAll)
-                authorize(HttpMethod.HEAD, "/timetables", permitAll)
                 authorize(HttpMethod.HEAD, "/clubs/*/logo", permitAll)
                 // 처리되지 않은 오류는 /error로 포워드된다. 이걸 막으면 415·500 같은 원래 응답이 전부 401로 바뀐다.
                 authorize(DispatcherTypeRequestMatcher(DispatcherType.ERROR), permitAll)
@@ -179,7 +171,7 @@ class SecurityConfig {
         private val ROLE_ADMIN = "ROLE_$ADMIN"
 
         // API 키로만 여는 조회 경로와 그 경로를 열 수 있는 분야. SwaggerConfig도 이 목록으로 문서의 인증 방식을 정한다.
-        // 조회 API가 새로 생기면 한 줄씩 넣는다. 공개 단계(급식·시간표)는 여기에 넣지 않고 아래 JWT 체인에서 permitAll로 연다.
+        // 조회 API가 새로 생기면 한 줄씩 넣는다. 공개 단계(급식·시간표)도 신청해 받은 키로만 연다. 분야는 신청과 동시에 승인된다.
         val API_KEY_READ_PATHS: Map<String, ApiKeyField> = linkedMapOf(
             "/students" to ApiKeyField.STUDENT,
             "/students/*" to ApiKeyField.STUDENT,
@@ -191,6 +183,10 @@ class SecurityConfig {
             "/study-supervisors/day" to ApiKeyField.STUDY_SUPERVISOR,
             // 일정 조회 API가 더 생겨도(목록 등) 같은 분야로 열리도록 하위 경로를 모두 잡는다.
             "/schedules/**" to ApiKeyField.SCHEDULE,
+            // 매처가 GET·HEAD만 잡으므로 급식 등록·수정·삭제(POST·PATCH·DELETE)는 JWT 체인의 ADMIN 규칙으로 간다.
+            "/meals" to ApiKeyField.MEAL,
+            "/meals/*" to ApiKeyField.MEAL,
+            "/timetables" to ApiKeyField.TIMETABLE,
         )
 
         // Spring MVC는 GET 매핑에 HEAD도 자동으로 응답하므로 HEAD도 같이 잡는다. 빠지면 토큰만으로 존재 여부가 드러난다.
