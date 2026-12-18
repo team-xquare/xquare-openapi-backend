@@ -6,6 +6,7 @@ import app.xquare.xquareopenapi.domain.apikey.presentation.dto.ApiApplicationSea
 import app.xquare.xquareopenapi.domain.apikey.presentation.dto.ApiApplicationSummaryResponse
 import app.xquare.xquareopenapi.domain.apikey.usecase.DecideApiApplicationUseCase
 import app.xquare.xquareopenapi.domain.apikey.usecase.GetApiApplicationsUseCase
+import app.xquare.xquareopenapi.domain.apikey.usecase.RevertApiApplicationUseCase
 import app.xquare.xquareopenapi.global.dto.PageResponse
 import app.xquare.xquareopenapi.global.error.ErrorResponse
 import io.swagger.v3.oas.annotations.Operation
@@ -36,6 +37,7 @@ import org.springframework.web.bind.annotation.RestController
 class AdminApiApplicationController(
     private val getApiApplicationsUseCase: GetApiApplicationsUseCase,
     private val decideApiApplicationUseCase: DecideApiApplicationUseCase,
+    private val revertApiApplicationUseCase: RevertApiApplicationUseCase,
 ) {
 
     @GetMapping(produces = [MediaType.APPLICATION_JSON_VALUE])
@@ -109,4 +111,27 @@ class AdminApiApplicationController(
         @RequestBody @Valid request: ApiApplicationRejectRequest,
     ): ApiApplicationDetailResponse =
         decideApiApplicationUseCase.reject(adminId, applicationId, request.reason)
+
+    @PostMapping("/{applicationId}/revert", produces = [MediaType.APPLICATION_JSON_VALUE])
+    @Operation(
+        operationId = "revertApiApplication",
+        summary = "관리자 분야 신청 처리 되돌리기",
+        description = "관리자가 승인·반려한 신청을 대기(PENDING)로 되돌리고 처리 기록(decidedAt, decidedBy)과 반려 사유를 지웁니다. 다시 처리할 때는 승인·반려 API를 씁니다. 승인을 되돌리면 그 분야는 다음 요청부터 403 API_KEY_FIELD_FORBIDDEN이며 키는 그대로입니다. 권한: ADMIN.",
+        extensions = [Extension(properties = [ExtensionProperty(name = "required-role", value = "ADMIN")])],
+    )
+    @ApiResponse(responseCode = "200", description = "대기로 되돌림")
+    @ApiResponse(responseCode = "400", description = "INVALID_INPUT", content = [Content(schema = Schema(implementation = ErrorResponse::class))])
+    @ApiResponse(responseCode = "401", description = "INVALID_TOKEN", content = [Content(schema = Schema(implementation = ErrorResponse::class))])
+    @ApiResponse(responseCode = "403", description = "FORBIDDEN", content = [Content(schema = Schema(implementation = ErrorResponse::class))])
+    @ApiResponse(responseCode = "404", description = "APPLICATION_NOT_FOUND", content = [Content(schema = Schema(implementation = ErrorResponse::class))])
+    @ApiResponse(
+        responseCode = "409",
+        description = "APPLICATION_NOT_DECIDED(대기 중) / APPLICATION_NOT_REVERTIBLE(자동 승인)",
+        content = [Content(schema = Schema(implementation = ErrorResponse::class))],
+    )
+    @ApiResponse(responseCode = "500", description = "INTERNAL_SERVER_ERROR", content = [Content(schema = Schema(implementation = ErrorResponse::class))])
+    fun revert(
+        @Parameter(description = "신청 id(api_project_fields.id)", example = "1") @PathVariable applicationId: Long,
+    ): ApiApplicationDetailResponse =
+        revertApiApplicationUseCase.execute(applicationId)
 }

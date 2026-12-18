@@ -436,6 +436,102 @@ class AdminApiApplicationTest @Autowired constructor(
         }
     }
 
+    // 되돌리기
+
+    @Test
+    fun `승인을 되돌리면 대기로 돌아가고 처리 기록을 지우며 그 분야는 다음 요청부터 막히고 키는 그대로다`() {
+        val project = saveApiKey(projectRepository, fieldRepository, userId, KEY, ApiKeyField.CLUB)
+        val application = fieldRepository.saveField(project.id!!, ApiKeyField.STUDENT, ApplicationStatus.PENDING)
+        mockMvc.post("/admin/api-applications/${application.id}/approve") { bearer(adminToken) }.andExpect { status { isOk() } }
+        mockMvc.get("/students") { header("X-API-Key", KEY) }.andExpect { status { isOk() } }
+
+        mockMvc.post("/admin/api-applications/${application.id}/revert") { bearer(adminToken) }.andExpect {
+            status { isOk() }
+            jsonPath("$.applicationId") { value(application.id!!) }
+            jsonPath("$.status") { value("PENDING") }
+            jsonPath("$.decidedAt") { value(nullValue()) }
+            jsonPath("$.decidedBy") { value(nullValue()) }
+            jsonPath("$.rejectReason") { value(nullValue()) }
+            jsonPath("$.purpose") { value("테스트 목적") }
+            jsonPath("$.project.keyIssued") { value(true) }
+            jsonPath("$.project.fields[?(@.field == 'STUDENT')].status") { value(contains("PENDING")) }
+        }
+
+        val reverted = fieldRepository.findById(application.id!!).orElseThrow()
+        assertEquals(ApplicationStatus.PENDING, reverted.status)
+        assertNull(reverted.decidedAt)
+        assertNull(reverted.decidedBy)
+        assertEquals(ApiKeySecret.hash(KEY), projectRepository.findById(project.id!!).orElseThrow().keyHash)
+        // 키 필터는 요청마다 승인된 분야를 읽는다. 되돌린 분야는 막히고 다른 승인 분야는 그대로 열린다.
+        mockMvc.get("/students") { header("X-API-Key", KEY) }.andExpect {
+            status { isForbidden() }
+            jsonPath("$.code") { value("API_KEY_FIELD_FORBIDDEN") }
+        }
+        mockMvc.get("/clubs") { header("X-API-Key", KEY) }.andExpect { status { isOk() } }
+
+        // 되돌린 뒤에는 기존 승인 API로 다시 처리한다.
+        mockMvc.post("/admin/api-applications/${application.id}/approve") { bearer(adminToken) }.andExpect {
+            status { isOk() }
+            jsonPath("$.status") { value("APPROVED") }
+            jsonPath("$.decidedBy") { value(ADMIN_ID) }
+        }
+        mockMvc.get("/students") { header("X-API-Key", KEY) }.andExpect { status { isOk() } }
+    }
+
+    @Test
+    fun `반려를 되돌리면 사유를 지우고 다시 반려하거나 승인할 수 있다`() {
+        val project = projectRepository.saveProject(userId)
+        val application = fieldRepository.saveField(project.id!!, ApiKeyField.TEACHER, ApplicationStatus.PENDING)
+        mockMvc.post("/admin/api-applications/${application.id}/reject") { bearer(adminToken); reason("사유") }.andExpect { status { isOk() } }
+
+        mockMvc.post("/admin/api-applications/${application.id}/revert") { bearer(adminToken) }.andExpect {
+            status { isOk() }
+            jsonPath("$.status") { value("PENDING") }
+            jsonPath("$.rejectReason") { value(nullValue()) }
+            jsonPath("$.decidedAt") { value(nullValue()) }
+            jsonPath("$.decidedBy") { value(nullValue()) }
+        }
+        val reverted = fieldRepository.findById(application.id!!).orElseThrow()
+        assertEquals(ApplicationStatus.PENDING, reverted.status)
+        assertNull(reverted.rejectReason)
+
+        mockMvc.post("/admin/api-applications/${application.id}/reject") { bearer(adminToken); reason("다른 사유") }.andExpect {
+            status { isOk() }
+            jsonPath("$.rejectReason") { value("다른 사유") }
+        }
+    }
+
+    @Test
+    fun `대기 중이면 APPLICATION_NOT_DECIDED, 자동 승인이면 APPLICATION_NOT_REVERTIBLE이고 바꾸지 않는다`() {
+        val project = projectRepository.saveProject(userId)
+        val pending = fieldRepository.saveField(project.id!!, ApiKeyField.STUDENT, ApplicationStatus.PENDING)
+        // 공개·교내 분야는 신청과 동시에 승인되고 처리한 관리자가 없다(decidedBy null).
+        val automatic = fieldRepository.saveField(project.id!!, ApiKeyField.CLUB, ApplicationStatus.APPROVED)
+        assertNull(automatic.decidedBy)
+
+        mockMvc.post("/admin/api-applications/${pending.id}/revert") { bearer(adminToken) }.andExpect {
+            status { isConflict() }
+            jsonPath("$.code") { value("APPLICATION_NOT_DECIDED") }
+            jsonPath("$.message") { value("아직 처리되지 않은 신청입니다.") }
+        }
+        mockMvc.post("/admin/api-applications/${automatic.id}/revert") { bearer(adminToken) }.andExpect {
+            status { isConflict() }
+            jsonPath("$.code") { value("APPLICATION_NOT_REVERTIBLE") }
+            jsonPath("$.message") { value("관리자가 처리하지 않은 신청은 되돌릴 수 없습니다.") }
+        }
+        assertEquals(ApplicationStatus.PENDING, fieldRepository.findById(pending.id!!).orElseThrow().status)
+        assertEquals(ApplicationStatus.APPROVED, fieldRepository.findById(automatic.id!!).orElseThrow().status)
+
+        mockMvc.post("/admin/api-applications/${Long.MAX_VALUE}/revert") { bearer(adminToken) }.andExpect {
+            status { isNotFound() }
+            jsonPath("$.code") { value("APPLICATION_NOT_FOUND") }
+        }
+        mockMvc.post("/admin/api-applications/abc/revert") { bearer(adminToken) }.andExpect {
+            status { isBadRequest() }
+            jsonPath("$.code") { value("INVALID_INPUT") }
+        }
+    }
+
     // 권한
 
     @Test
@@ -447,6 +543,7 @@ class AdminApiApplicationTest @Autowired constructor(
             { token -> mockMvc.get("/admin/api-applications/${application.id}") { token?.let { bearer(it) } } },
             { token -> mockMvc.post("/admin/api-applications/${application.id}/approve") { token?.let { bearer(it) } } },
             { token -> mockMvc.post("/admin/api-applications/${application.id}/reject") { token?.let { bearer(it) }; reason("사유") } },
+            { token -> mockMvc.post("/admin/api-applications/${application.id}/revert") { token?.let { bearer(it) } } },
         )
 
         requests.forEach { request ->
