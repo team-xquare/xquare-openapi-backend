@@ -1,11 +1,14 @@
 package app.xquare.xquareopenapi.domain.apiusage
 
+import app.xquare.xquareopenapi.domain.apikey.ApiProjectRepository
 import app.xquare.xquareopenapi.domain.apiusage.presentation.ApiUsageLogQuery
 import app.xquare.xquareopenapi.domain.apiusage.usecase.GetApiUsageLogsUseCase
 import app.xquare.xquareopenapi.domain.apiusage.usecase.RecordApiUsageUseCase
+import app.xquare.xquareopenapi.domain.user.UserRepository
 import com.zaxxer.hikari.HikariDataSource
 import jakarta.persistence.EntityManager
 import org.junit.jupiter.api.Test
+import org.mockito.Mockito
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase
@@ -62,7 +65,7 @@ class ApiUsageLogMySqlTest @Autowired constructor(
         assertEquals(time, row.occurredAt)
         assertEquals(listOf("POST", "/auth/signup", 415, 7L), listOf(row.method, row.route, row.status, row.durationMs))
 
-        val query = GetApiUsageLogsUseCase(repository, Clock.systemUTC(), transactionManager)
+        val query = usageQuery()
         val at = time.toInstant(ZoneOffset.UTC)
         // 경계가 저장값과 같을 때와 마이크로초 사이일 때 모두 [from, to)를 지킨다.
         assertEquals(listOf(415), query.execute(ApiUsageLogQuery(at, at.plusNanos(100))).content.map { it.status })
@@ -123,7 +126,7 @@ class ApiUsageLogMySqlTest @Autowired constructor(
             listOf(5L, 50L, "xq_ab12cd34", "API_KEY_FIELD_FORBIDDEN", "RESTRICTED"),
             rows[1].let { listOf(it.projectId, it.userId, it.keyPrefix, it.errorCode, it.accessLevel) },
         )
-        val query = GetApiUsageLogsUseCase(repository, Clock.systemUTC(), transactionManager)
+        val query = usageQuery()
         val at = time.toInstant(ZoneOffset.UTC)
         val filtered = query.execute(ApiUsageLogQuery(at, at.plusSeconds(5), level = "RESTRICTED", projectId = 5L, userId = 50L, errorCode = "API_KEY_FIELD_FORBIDDEN"))
         assertEquals(listOf(403), filtered.content.map { it.status })
@@ -137,6 +140,15 @@ class ApiUsageLogMySqlTest @Autowired constructor(
             indexes.sorted(),
         )
     }
+
+    // 이 테스트는 기록 테이블만 만든다(ddl-auto=none). 목록의 이름 조회는 빈 결과를 주는 목으로 대신해 이름은 null이다.
+    private fun usageQuery() = GetApiUsageLogsUseCase(
+        repository,
+        Mockito.mock(ApiProjectRepository::class.java),
+        Mockito.mock(UserRepository::class.java),
+        Clock.systemUTC(),
+        transactionManager,
+    )
 
     companion object {
         @Container
