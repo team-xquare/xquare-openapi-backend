@@ -4,6 +4,7 @@ import app.xquare.xquareopenapi.domain.apikey.ApiKeyField
 import app.xquare.xquareopenapi.domain.apiusage.ApiUsageLog
 import app.xquare.xquareopenapi.domain.apiusage.UsageAccessLevel
 import app.xquare.xquareopenapi.domain.apiusage.UsageHttpMethod
+import app.xquare.xquareopenapi.domain.apiusage.UsageStatusGroup
 import io.swagger.v3.oas.annotations.media.Schema
 import jakarta.validation.constraints.Max
 import jakarta.validation.constraints.Min
@@ -18,6 +19,11 @@ data class ApiUsageLogQuery(
     val method: UsageHttpMethod? = null,
     @field:Min(100) @field:Max(599)
     val status: Int? = null,
+    @field:Schema(
+        description = "상태 묶음. CLIENT_ERROR(400~499), SERVER_ERROR(500~599), ERROR(400 이상). status와 함께 주면 AND로 적용합니다. 빈 값 또는 목록에 없는 값은 400입니다.",
+        implementation = UsageStatusGroup::class,
+    )
+    val statusGroup: String? = null,
     @field:Min(0) @field:Max(1000)
     @field:Schema(defaultValue = "0")
     val page: Int = 0,
@@ -67,8 +73,12 @@ data class ApiUsageLogResponse(
     val durationMs: Long,
     @field:Schema(description = "API 키 호출의 프로젝트 id. 키가 맞지 않거나 키 호출이 아니면 null")
     val projectId: Long?,
+    @field:Schema(description = "프로젝트 이름. 프로젝트가 없거나 삭제됐으면 null")
+    val projectName: String?,
     @field:Schema(description = "호출한 사용자 id. API 키 호출이면 프로젝트 신청자, JWT 호출이면 로그인한 사용자. 알 수 없으면 null")
     val userId: Long?,
+    @field:Schema(description = "userId 사용자의 이름. 없거나 탈퇴했으면 null")
+    val applicantName: String?,
     @field:Schema(description = "API 키 앞 11글자. 키 원문은 저장하지 않는다", maxLength = ApiUsageLog.KEY_PREFIX_MAX_LENGTH, example = "xq_ab12cd34")
     val keyPrefix: String?,
     @field:Schema(description = "오류 응답의 code. 성공이거나 code 없는 응답이면 null", maxLength = ApiUsageLog.ERROR_CODE_MAX_LENGTH)
@@ -77,10 +87,11 @@ data class ApiUsageLogResponse(
     val accessLevel: UsageAccessLevel?,
 ) {
     companion object {
-        fun from(log: ApiUsageLog) = ApiUsageLogResponse(
+        fun of(log: ApiUsageLog, projectName: String?, applicantName: String?) = ApiUsageLogResponse(
             requireNotNull(log.id), log.occurredAt.toInstant(ZoneOffset.UTC), UsageHttpMethod.valueOf(log.method),
             log.route, log.status, log.durationMs,
-            log.projectId, log.userId, log.keyPrefix, log.errorCode, UsageAccessLevel.entries.firstOrNull { it.name == log.accessLevel },
+            log.projectId, projectName, log.userId, applicantName,
+            log.keyPrefix, log.errorCode, UsageAccessLevel.entries.firstOrNull { it.name == log.accessLevel },
         )
     }
 }
@@ -111,14 +122,25 @@ data class ApiUsageLogDetailResponse(
     val errorCode: String?,
     @field:Schema(description = "접근 단계. 공개·분야 조회가 아니면 null")
     val accessLevel: UsageAccessLevel?,
+    @field:Schema(description = "저장된 경로 템플릿으로 정한 분야(목록의 field 필터와 같은 표). 분야 조회 템플릿이 아니면 null")
+    val field: ApiKeyField?,
+    @field:Schema(description = "이 기록의 프로젝트가 이 분야에 낸 활용신청 id(관리자 신청 상세의 applicationId). 프로젝트나 분야가 없거나 신청이 없으면 null")
+    val applicationId: Long?,
 ) {
     companion object {
-        fun of(log: ApiUsageLog, projectName: String?, applicantName: String?, applicantUsername: String?): ApiUsageLogDetailResponse {
-            val summary = ApiUsageLogResponse.from(log)
+        fun of(
+            log: ApiUsageLog,
+            projectName: String?,
+            applicantName: String?,
+            applicantUsername: String?,
+            field: ApiKeyField?,
+            applicationId: Long?,
+        ): ApiUsageLogDetailResponse {
+            val summary = ApiUsageLogResponse.of(log, projectName, applicantName)
             return ApiUsageLogDetailResponse(
                 summary.id, summary.occurredAt, summary.method, summary.route, summary.status, summary.durationMs,
                 summary.projectId, projectName, summary.userId, applicantName, applicantUsername,
-                summary.keyPrefix, summary.errorCode, summary.accessLevel,
+                summary.keyPrefix, summary.errorCode, summary.accessLevel, field, applicationId,
             )
         }
     }

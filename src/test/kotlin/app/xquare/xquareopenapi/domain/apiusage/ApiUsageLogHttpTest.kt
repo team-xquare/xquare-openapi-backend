@@ -1,7 +1,9 @@
 package app.xquare.xquareopenapi.domain.apiusage
 
 import app.xquare.xquareopenapi.domain.apikey.ApiKeySecret
+import app.xquare.xquareopenapi.domain.apikey.ApiProjectRepository
 import app.xquare.xquareopenapi.domain.user.Role
+import app.xquare.xquareopenapi.domain.user.UserRepository
 import app.xquare.xquareopenapi.global.error.ErrorCode
 import app.xquare.xquareopenapi.global.jwt.JwtProvider
 import ch.qos.logback.classic.Logger
@@ -10,6 +12,7 @@ import ch.qos.logback.core.AppenderBase
 import org.junit.jupiter.api.Assertions.assertAll
 import org.junit.jupiter.api.Test
 import org.mockito.ArgumentMatchers.any
+import org.mockito.Mockito
 import org.mockito.Mockito.doAnswer
 import org.mockito.Mockito.doThrow
 import org.slf4j.LoggerFactory
@@ -66,6 +69,12 @@ class ApiUsageLogHttpTest @Autowired constructor(
 
     @MockitoSpyBean
     private lateinit var transactionManager: PlatformTransactionManager
+
+    @MockitoSpyBean
+    private lateinit var projectRepository: ApiProjectRepository
+
+    @MockitoSpyBean
+    private lateinit var userRepository: UserRepository
 
     @LocalServerPort
     private var port = 0
@@ -674,6 +683,122 @@ class ApiUsageLogHttpTest @Autowired constructor(
     }
 
     @Test
+    fun `목록은 페이지의 프로젝트 이름과 사용자 이름을 id 목록으로 한 번씩 읽어 붙이고 없으면 null이다`() {
+        val admin = jwtProvider.generateAccessToken(1L, Role.ADMIN)
+        jdbc.update("delete from api_usage_logs")
+        jdbc.update("delete from api_project_fields")
+        jdbc.update("delete from api_projects")
+        jdbc.update("delete from users where username in ('listowner', 'listother')")
+        val ownerId = seedUser("listowner", "목록주인")
+        val otherId = seedUser("listother", "목록다른")
+        val first = seedProject(ownerId = ownerId, name = "목록 프로젝트 1", rawKey = ApiKeySecret.generate(), fields = emptyList())
+        val second = seedProject(ownerId = otherId, name = "목록 프로젝트 2", rawKey = ApiKeySecret.generate(), fields = emptyList())
+        seedDetail("/students", projectId = first, userId = ownerId, errorCode = null, level = "RESTRICTED", at = "2026-11-15 00:00:05")
+        seedDetail("/students", projectId = first, userId = ownerId, errorCode = null, level = "RESTRICTED", at = "2026-11-15 00:00:04")
+        seedDetail("/clubs", projectId = second, userId = otherId, errorCode = null, level = "SCHOOL", at = "2026-11-15 00:00:03")
+        seedDetail("/notices", projectId = null, userId = otherId, errorCode = null, level = null, at = "2026-11-15 00:00:02")
+        seedDetail("UNMAPPED", projectId = 987654L, userId = 876543L, errorCode = "API_KEY_EXPIRED", level = "SCHOOL", status = 401, at = "2026-11-15 00:00:01")
+        seedRoute("/meals", at = "2026-11-15 00:00:00")
+
+        Mockito.clearInvocations(projectRepository, userRepository)
+        val content = json(send("GET", "$LIST?$SEED_PERIOD", admin)).path("content").values()
+        // 6행이지만 프로젝트·사용자는 id 목록으로 한 번씩만 읽는다(행마다 findById 하지 않음).
+        assertEquals(listOf("findAllById"), lookups(projectRepository))
+        assertEquals(listOf("findAllById"), lookups(userRepository))
+        content.forEach { assertEquals(LIST_FIELDS, it.properties().map { entry -> entry.key }.toSet()) }
+        fun text(node: JsonNode) = if (node.isNull) null else node.asString()
+        assertEquals(
+            listOf(
+                listOf("목록 프로젝트 1", "목록주인"), listOf("목록 프로젝트 1", "목록주인"), listOf("목록 프로젝트 2", "목록다른"),
+                listOf(null, "목록다른"), listOf(null, null), listOf(null, null),
+            ),
+            content.map { listOf(text(it.path("projectName")), text(it.path("applicantName"))) },
+        )
+
+        // 페이지에 id가 없으면 이름 조회를 하지 않는다.
+        Mockito.clearInvocations(projectRepository, userRepository)
+        assertEquals(1, json(send("GET", "$LIST?$SEED_PERIOD&api=meals", admin)).path("totalCount").asInt())
+        assertEquals(emptyList(), lookups(projectRepository))
+        assertEquals(emptyList(), lookups(userRepository))
+        jdbc.update("delete from api_projects")
+        jdbc.update("delete from users where username in ('listowner', 'listother')")
+    }
+
+    @Test
+    fun `상세는 저장된 템플릿의 분야와 그 프로젝트가 그 분야에 낸 신청 id를 돌려준다`() {
+        val admin = jwtProvider.generateAccessToken(1L, Role.ADMIN)
+        jdbc.update("delete from api_usage_logs")
+        jdbc.update("delete from api_project_fields")
+        jdbc.update("delete from api_projects")
+        jdbc.update("delete from users where username = 'fieldowner'")
+        val ownerId = seedUser("fieldowner", "분야주인")
+        val projectId = seedProject(ownerId = ownerId, name = "분야 프로젝트", rawKey = ApiKeySecret.generate(), fields = listOf("STUDENT", "MEAL"))
+        val applications = jdbc.queryForList("select field, id from api_project_fields where project_id = ?", projectId)
+            .associate { it["field"].toString() to (it["id"] as Number).toLong() }
+        // 구현의 표가 아니라 손으로 적은 템플릿 목록(목록 필터 테스트와 같은 값)으로 기대값을 만든다.
+        val classified = linkedMapOf(
+            "/students" to "STUDENT", "/students/{studentId}" to "STUDENT",
+            "/teachers" to "TEACHER", "/teachers/{teacherId}" to "TEACHER",
+            "/clubs" to "CLUB", "/clubs/{clubId}" to "CLUB",
+            "/schedules" to "SCHEDULE", "/schedules/{scheduleId}" to "SCHEDULE",
+            "/study-supervisors" to "STUDY_SUPERVISOR", "/study-supervisors/day" to "STUDY_SUPERVISOR",
+            "/study-supervisors/{studySupervisorId}" to "STUDY_SUPERVISOR",
+            "/meals" to "MEAL", "/meals/{mealId}" to "MEAL", "/timetables" to "TIMETABLE",
+        )
+        val unclassified = listOf("/STUDENTS", "/students-extra", "/students/{studentId}/unknown", "/clubs/{clubId}/logo", "/notices", "UNMAPPED")
+        (classified.keys + unclassified).forEach { seedDetail(it, projectId = projectId, userId = ownerId, errorCode = null, level = null) }
+        seedDetail("/students", projectId = null, userId = ownerId, errorCode = null, level = "RESTRICTED")
+        seedDetail("/students", projectId = 987654L, userId = ownerId, errorCode = null, level = "RESTRICTED")
+        val ids = jdbc.queryForList("select id from api_usage_logs order by id", Long::class.java).map { it!! }
+
+        fun detail(id: Long): Pair<String?, Long?> {
+            val body = json(send("GET", "$LIST/$id", admin))
+            assertEquals(DETAIL_FIELDS, body.properties().map { it.key }.toSet())
+            val field = body.path("field").let { if (it.isNull) null else it.asString() }
+            val applicationId = body.path("applicationId").let { if (it.isNull) null else it.asLong() }
+            return field to applicationId
+        }
+        val expected = classified.values.map { it to applications[it] } + unclassified.map { null to null } +
+            listOf("STUDENT" to null, "STUDENT" to null)
+        assertEquals(expected, ids.map { detail(it) })
+        assertEquals(listOf(true, true), listOf("STUDENT", "MEAL").map { applications[it] != null })
+
+        // 연결한 id로 관리자 신청 상세를 열 수 있다.
+        assertEquals(200, send("GET", "/admin/api-applications/${applications.getValue("STUDENT")}", admin).statusCode())
+        // 신청 행이 지워지면 분야는 그대로이고 신청 id만 null이다.
+        jdbc.update("delete from api_project_fields where id = ?", applications.getValue("STUDENT"))
+        assertEquals("STUDENT" to null, detail(ids[0]))
+        jdbc.update("delete from api_projects")
+        jdbc.update("delete from users where username = 'fieldowner'")
+    }
+
+    @Test
+    fun `상태 묶음은 범위로 거르고 status와 AND로 적용하며 목록에 없는 값은 400이다`() {
+        val admin = jwtProvider.generateAccessToken(1L, Role.ADMIN)
+        jdbc.update("delete from api_usage_logs")
+        val statuses = listOf(200, 304, 399, 400, 404, 499, 500, 503, 599)
+        statuses.forEachIndexed { index, status -> seedRoute("/fixture/$status", at = "2026-11-15 00:00:%02d".format(index), status = status) }
+        fun statusesOf(filter: String) = json(send("GET", "$LIST?$SEED_PERIOD$filter", admin)).path("content").values()
+            .map { it.path("status").asInt() }.sorted()
+        assertEquals(statuses, statusesOf(""))
+        assertEquals(listOf(400, 404, 499), statusesOf("&statusGroup=CLIENT_ERROR"))
+        assertEquals(listOf(500, 503, 599), statusesOf("&statusGroup=SERVER_ERROR"))
+        assertEquals(listOf(400, 404, 499, 500, 503, 599), statusesOf("&statusGroup=ERROR"))
+        assertEquals(listOf(404), statusesOf("&statusGroup=CLIENT_ERROR&status=404"))
+        assertEquals(listOf(503), statusesOf("&statusGroup=ERROR&status=503"))
+        assertEquals(emptyList(), statusesOf("&statusGroup=SERVER_ERROR&status=404"))
+        assertEquals(emptyList(), statusesOf("&statusGroup=CLIENT_ERROR&status=200"))
+        val paged = json(send("GET", "$LIST?$SEED_PERIOD&statusGroup=ERROR&size=4&page=1", admin))
+        assertEquals(listOf(6, 2), listOf(paged.path("totalCount").asInt(), paged.path("content").size()))
+
+        for (invalid in listOf("", "client_error", "4XX", "%20ERROR", "ERROR%20", "CLIENT", "SUCCESS")) {
+            assertCode(send("GET", "$LIST?statusGroup=$invalid", admin), 400, "INVALID_INPUT")
+        }
+        assertCode(send("GET", "$LIST?statusGroup=ERROR"), 401, "INVALID_TOKEN")
+        assertCode(send("GET", "$LIST?statusGroup=ERROR", jwtProvider.generateAccessToken(2L, Role.USER)), 403, "FORBIDDEN")
+    }
+
+    @Test
     fun `저장된 단계가 알 수 없는 값이면 목록과 상세는 단계를 null로 돌려준다`() {
         val admin = jwtProvider.generateAccessToken(1L, Role.ADMIN)
         jdbc.update("delete from api_usage_logs")
@@ -849,6 +974,9 @@ class ApiUsageLogHttpTest @Autowired constructor(
         assertEquals(null, event.throwableProxy)
     }
 
+    // 저장소 위임 목에서 읽기 메서드 호출 이름만 모은다.
+    private fun lookups(repository: Any) = Mockito.mockingDetails(repository).invocations.map { it.method.name }.filter { it.startsWith("find") }
+
     private fun assertCode(response: HttpResponse<String>, status: Int, code: String) {
         assertEquals(status, response.statusCode())
         assertEquals(code, json(response).path("code").asString())
@@ -901,8 +1029,8 @@ class ApiUsageLogHttpTest @Autowired constructor(
         private const val SEED_PERIOD = "from=2026-11-15T00:00:00Z&to=2026-11-16T00:00:00Z"
         private val CLIENT = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build()
         private val METADATA_FIELDS = setOf("id", "occurredAt", "method", "route", "status", "durationMs")
-        private val LIST_FIELDS = METADATA_FIELDS + setOf("projectId", "userId", "keyPrefix", "errorCode", "accessLevel")
-        private val DETAIL_FIELDS = LIST_FIELDS + setOf("projectName", "applicantName", "applicantUsername")
+        private val LIST_FIELDS = METADATA_FIELDS + setOf("projectId", "projectName", "userId", "applicantName", "keyPrefix", "errorCode", "accessLevel")
+        private val DETAIL_FIELDS = LIST_FIELDS + setOf("applicantUsername", "field", "applicationId")
         private val STORAGE_FIELDS = setOf(
             "id", "occurred_at", "http_method", "route", "http_status", "duration_ms",
             "project_id", "user_id", "key_prefix", "error_code", "access_level",

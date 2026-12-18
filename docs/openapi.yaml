@@ -4594,6 +4594,13 @@ paths:
       - name: status
         in: query
         schema: {type: integer, format: int32, minimum: 100, maximum: 599}
+      - name: statusGroup
+        in: query
+        required: false
+        description: '상태 묶음. CLIENT_ERROR(400~499), SERVER_ERROR(500~599), ERROR(400 이상). status와 함께 주면 AND로 적용합니다. 빈 값 또는 목록에 없는 값은 400입니다.'
+        schema:
+          type: string
+          enum: [CLIENT_ERROR, SERVER_ERROR, ERROR]
       - name: api
         in: query
         required: false
@@ -5411,10 +5418,16 @@ components:
           type: [integer, 'null']
           format: int64
           description: 'API 키 호출의 프로젝트 id. 키가 맞지 않거나 키 호출이 아니면 null'
+        projectName:
+          type: [string, 'null']
+          description: '프로젝트의 지금 이름. 프로젝트가 없거나 삭제됐으면 null(상세와 같음)'
         userId:
           type: [integer, 'null']
           format: int64
           description: '호출한 사용자 id. API 키 호출이면 프로젝트 신청자, JWT 호출이면 로그인한 사용자. 알 수 없으면 null'
+        applicantName:
+          type: [string, 'null']
+          description: 'userId 사용자의 이름(users.name). 없거나 탈퇴했으면 null(상세와 같음)'
         keyPrefix:
           type: [string, 'null']
           maxLength: 11
@@ -5468,6 +5481,14 @@ components:
           type: [string, 'null']
           enum: [PUBLIC, SCHOOL, RESTRICTED]
           description: '접근 단계. 급식·시간표 조회는 PUBLIC, 키로 여는 분야 조회는 분야 단계. 그 밖의 호출은 null'
+        field:
+          type: [string, 'null']
+          enum: [STUDENT, TEACHER, CLUB, SCHEDULE, STUDY_SUPERVISOR, MEAL, TIMETABLE]
+          description: '저장된 경로 템플릿으로 정한 분야(목록의 field 필터와 같은 표, 대소문자까지 정확히 일치). 분야 조회 템플릿이 아니면(UNMAPPED, 공지 등) null'
+        applicationId:
+          type: [integer, 'null']
+          format: int64
+          description: '이 기록의 projectId가 이 field에 낸 활용신청 id(GET /admin/api-applications/{applicationId}). projectId나 field가 없거나, 신청이 없거나 지워졌으면 null'
     ErrorResponse:
       type: object
       required:
