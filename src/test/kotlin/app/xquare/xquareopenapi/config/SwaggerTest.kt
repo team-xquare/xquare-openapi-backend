@@ -149,7 +149,7 @@ class SwaggerTest @Autowired constructor(
                 "/teachers" to listOf("name", "grade", "classNum", "subject", "office", "page", "size"),
                 "/clubs" to listOf("name", "member", "room", "teacher", "page", "size"),
                 "/meals" to listOf("startDate", "finishDate"),
-                "/notices" to listOf("page", "size"),
+                "/notices" to listOf("keyword", "page", "size"),
                 "/study-supervisors" to listOf("startDate", "finishDate"),
                 "/study-supervisors/day" to listOf("date"),
                 "/timetables" to listOf("grade", "classNum", "date"),

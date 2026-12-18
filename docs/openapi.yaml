@@ -3858,6 +3858,14 @@ paths:
       - bearerAuth: []
       x-required-role: USER
       parameters:
+      - name: keyword
+        in: query
+        required: false
+        description: '제목 또는 본문 부분 일치 검색(최대 30자). 앞뒤 공백은 지우고, 빈 값이나 공백만이면 거르지 않음. %, _, !는 글자 그대로 비교'
+        schema:
+          type: string
+          maxLength: 30
+          example: 급식
       - *id008
       - *id009
       responses:
@@ -3868,7 +3876,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/NoticeListResponse'
         '400':
-          description: '`INVALID_INPUT`: page 0~21474836·size 1~100 밖, 숫자가 아닌 page·size'
+          description: '`INVALID_INPUT`: page 0~21474836·size 1~100 밖, 숫자가 아닌 page·size, 30자를 넘는 keyword'
           content:
             application/json:
               schema: *id007
