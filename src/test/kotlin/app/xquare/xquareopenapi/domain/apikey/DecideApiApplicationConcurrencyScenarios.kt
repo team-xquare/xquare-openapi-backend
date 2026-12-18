@@ -2,6 +2,7 @@ package app.xquare.xquareopenapi.domain.apikey
 
 import app.xquare.xquareopenapi.domain.apikey.usecase.CancelProjectFieldUseCase
 import app.xquare.xquareopenapi.domain.apikey.usecase.DecideApiApplicationUseCase
+import app.xquare.xquareopenapi.domain.apikey.usecase.RevertApiApplicationUseCase
 import app.xquare.xquareopenapi.global.error.ErrorCode
 import app.xquare.xquareopenapi.global.error.XquareException
 import org.junit.jupiter.api.AfterEach
@@ -21,6 +22,9 @@ abstract class DecideApiApplicationConcurrencyScenarios {
 
     @Autowired
     private lateinit var cancelProjectFieldUseCase: CancelProjectFieldUseCase
+
+    @Autowired
+    private lateinit var revertApiApplicationUseCase: RevertApiApplicationUseCase
 
     @Autowired
     private lateinit var projectRepository: ApiProjectRepository
@@ -93,6 +97,48 @@ abstract class DecideApiApplicationConcurrencyScenarios {
             assertEquals(ErrorCode.APPLICATION_NOT_FOUND, approved)
             assertEquals(null, cancelled)
             assertTrue(remaining.isEmpty())
+        }
+    }
+
+    @RepeatedTest(3)
+    fun `같은 신청을 동시에 되돌리면 하나만 되돌리고 나머지는 APPLICATION_NOT_DECIDED`() {
+        val project = projectRepository.saveProject(2L)
+        val application = fieldRepository.saveField(project.id!!, ApiKeyField.STUDENT, ApplicationStatus.PENDING)
+        decideApiApplicationUseCase.approve(1L, application.id!!)
+
+        val results = concurrently(List(THREADS) { { revertApiApplicationUseCase.execute(application.id!!); Unit } })
+
+        // 잠금 뒤 다시 읽지 않으면 늦은 쪽도 승인 상태를 보고 한 번 더 되돌려 모두 성공한다.
+        assertEquals(1, results.count { it == null }, "$results")
+        assertEquals(THREADS - 1, results.count { it == ErrorCode.APPLICATION_NOT_DECIDED }, "$results")
+        assertEquals(ApplicationStatus.PENDING, fieldRepository.findById(application.id!!).orElseThrow().status)
+    }
+
+    @RepeatedTest(3)
+    fun `되돌리기와 같은 신청의 승인이 겹치면 순서대로 처리되어 상태가 어긋나지 않는다`() {
+        val project = projectRepository.saveProject(2L)
+        val application = fieldRepository.saveField(project.id!!, ApiKeyField.STUDENT, ApplicationStatus.PENDING)
+        decideApiApplicationUseCase.reject(1L, application.id!!, "사유")
+
+        val (reverted, approved) = concurrently(
+            listOf(
+                { revertApiApplicationUseCase.execute(application.id!!); Unit },
+                { decideApiApplicationUseCase.approve(3L, application.id!!); Unit },
+            ),
+        )
+
+        val saved = fieldRepository.findById(application.id!!).orElseThrow()
+        assertEquals(null, reverted)
+        if (approved == null) {
+            // 되돌리기가 먼저 끝났으면 승인은 대기 상태를 보고 승인한다.
+            assertEquals(ApplicationStatus.APPROVED, saved.status)
+            assertEquals(3L, saved.decidedBy)
+            assertEquals(null, saved.rejectReason)
+        } else {
+            // 승인이 먼저 잠갔으면 아직 반려 상태라 거절되고, 그 뒤 되돌리기가 대기로 돌린다.
+            assertEquals(ErrorCode.APPLICATION_ALREADY_DECIDED, approved)
+            assertEquals(ApplicationStatus.PENDING, saved.status)
+            assertEquals(null, saved.decidedBy)
         }
     }
 
