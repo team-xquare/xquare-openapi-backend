@@ -145,7 +145,7 @@ class SwaggerTest @Autowired constructor(
         mockMvc.get("/v3/api-docs").andExpect {
             status { isOk() }
             mapOf(
-                "/students" to listOf("name", "grade", "classNum", "page", "size"),
+                "/students" to listOf("name", "grade", "classNum", "studentNumber", "page", "size"),
                 "/teachers" to listOf("name", "grade", "classNum", "subject", "office", "page", "size"),
                 "/clubs" to listOf("name", "member", "room", "teacher", "page", "size"),
                 "/meals" to listOf("startDate", "finishDate"),
