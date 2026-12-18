@@ -5,11 +5,14 @@ import app.xquare.xquareopenapi.domain.studysupervisor.presentation.dto.StudySup
 import app.xquare.xquareopenapi.domain.studysupervisor.presentation.dto.StudySupervisorRangeResponse
 import app.xquare.xquareopenapi.domain.studysupervisor.presentation.dto.StudySupervisorRequest
 import app.xquare.xquareopenapi.domain.studysupervisor.presentation.dto.StudySupervisorSearchRequest
+import app.xquare.xquareopenapi.domain.studysupervisor.usecase.BulkCreateStudySupervisorsUseCase
 import app.xquare.xquareopenapi.domain.studysupervisor.usecase.CreateStudySupervisorUseCase
 import app.xquare.xquareopenapi.domain.studysupervisor.usecase.DeleteStudySupervisorUseCase
 import app.xquare.xquareopenapi.domain.studysupervisor.usecase.GetStudySupervisorByDayUseCase
 import app.xquare.xquareopenapi.domain.studysupervisor.usecase.GetStudySupervisorsUseCase
 import app.xquare.xquareopenapi.domain.studysupervisor.usecase.UpdateStudySupervisorUseCase
+import app.xquare.xquareopenapi.global.bulk.BulkCreateRequest
+import app.xquare.xquareopenapi.global.bulk.BulkCreateResponse
 import app.xquare.xquareopenapi.global.dto.MessageResponse
 import app.xquare.xquareopenapi.global.error.ErrorResponse
 import io.swagger.v3.oas.annotations.Operation
@@ -23,6 +26,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse
 import io.swagger.v3.oas.annotations.tags.Tag
 import jakarta.validation.Valid
 import org.springdoc.core.annotations.ParameterObject
+import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.DeleteMapping
@@ -44,6 +48,7 @@ import java.net.URI
 class StudySupervisorController(
     private val getStudySupervisorsUseCase: GetStudySupervisorsUseCase,
     private val createStudySupervisorUseCase: CreateStudySupervisorUseCase,
+    private val bulkCreateStudySupervisorsUseCase: BulkCreateStudySupervisorsUseCase,
     private val getStudySupervisorByDayUseCase: GetStudySupervisorByDayUseCase,
     private val updateStudySupervisorUseCase: UpdateStudySupervisorUseCase,
     private val deleteStudySupervisorUseCase: DeleteStudySupervisorUseCase,
@@ -87,6 +92,24 @@ class StudySupervisorController(
         val studySupervisorId = createStudySupervisorUseCase.execute(request)
         return ResponseEntity.created(URI.create("/study-supervisors/$studySupervisorId")).body(MessageResponse("생성되었습니다."))
     }
+
+    @PostMapping("/bulk", produces = [MediaType.APPLICATION_JSON_VALUE])
+    @Operation(
+        operationId = "createStudySupervisorsBulk",
+        summary = "자습 감독 일괄 등록",
+        description = "자습 감독 정보를 한 번에 여러 개(1~500개) 등록하고 등록된 id를 요청 순서대로 반환합니다. 각 항목은 단건 등록 요청과 같고 같은 규칙으로 검사합니다. " +
+            "한 항목이라도 실패하면 아무것도 등록하지 않고, 에러 메시지에 실패한 항목 순서(0부터)를 items[3] 형식으로 붙입니다. 날짜가 DB나 요청 안의 다른 항목과 겹치면 409, 없는 교직원 id가 있으면 404입니다. 권한: ADMIN.",
+        extensions = [Extension(properties = [ExtensionProperty(name = "required-role", value = "ADMIN")])],
+    )
+    @ApiResponse(responseCode = "201", description = "생성됨")
+    @ApiResponse(responseCode = "400", description = "INVALID_INPUT", content = [Content(schema = Schema(implementation = ErrorResponse::class))])
+    @ApiResponse(responseCode = "401", description = "INVALID_TOKEN", content = [Content(schema = Schema(implementation = ErrorResponse::class))])
+    @ApiResponse(responseCode = "403", description = "FORBIDDEN", content = [Content(schema = Schema(implementation = ErrorResponse::class))])
+    @ApiResponse(responseCode = "404", description = "TEACHER_NOT_FOUND", content = [Content(schema = Schema(implementation = ErrorResponse::class))])
+    @ApiResponse(responseCode = "409", description = "SUPERVISION_ALREADY_EXISTS", content = [Content(schema = Schema(implementation = ErrorResponse::class))])
+    @ApiResponse(responseCode = "500", description = "INTERNAL_SERVER_ERROR", content = [Content(schema = Schema(implementation = ErrorResponse::class))])
+    fun createStudySupervisorsBulk(@RequestBody @Valid request: BulkCreateRequest<StudySupervisorRequest>): ResponseEntity<BulkCreateResponse> =
+        ResponseEntity.status(HttpStatus.CREATED).body(BulkCreateResponse(bulkCreateStudySupervisorsUseCase.execute(request.items)))
 
     @GetMapping("/day", produces = [MediaType.APPLICATION_JSON_VALUE])
     @Operation(

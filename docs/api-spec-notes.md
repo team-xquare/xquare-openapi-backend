@@ -405,3 +405,15 @@
 - 사용자 목록 `GET /admin/users?page=&size=`(PageResponse, id 오름차순, page 0~21474836, size 1~100). ADMIN 전용. 권한을 바꿀 대상을 찾는 용도라 검색 조건은 두지 않았다.
 - 관리자 사용자 API는 `/admin/api-usage-logs`처럼 사용 기록에 남기지 않는다(`ApiUsageLogCapture`의 업무 관리자 경로에 넣지 않음).
 - DB: `users.role`은 MySQL enum이라 `docs/schema/migrations/2026-12-04-schedule-manager-role.sql`을 배포 전에 적용한다.
+
+### 구현하면서 정한 것 (일괄 등록: 학생·교직원·급식·자습 감독)
+- 프런트 요청. 엑셀 등에서 옮긴 데이터를 한 번에 넣는 용도다. `POST /students/bulk`, `/teachers/bulk`, `/meals/bulk`, `/study-supervisors/bulk`. ADMIN 전용(`SecurityConfig`에 경로를 따로 적었다. 빠뜨리면 `anyRequest authenticated`로 떨어져 USER도 호출된다).
+- 요청 `{ "items": [ 단건 등록 요청과 같은 객체, ... ] }`. `items`는 1~500개. 각 항목은 단건 등록과 같은 DTO·검증을 쓰고, 항목마다 단건 등록 UseCase를 그대로 호출한다(규칙을 복제하지 않음).
+- 응답 `201 { "ids": [등록된 id, 요청 순서대로] }`. 단건 등록은 `Location` 헤더 하나를 주지만 여러 개는 헤더로 줄 수 없어 본문에 id 목록을 준다.
+- 전부 아니면 전무: 트랜잭션 하나로 처리해 한 항목이라도 실패하면 앞에서 저장한 항목도 되돌린다.
+- 에러 코드는 단건 등록과 같고, 메시지에 실패한 항목 순서(0부터)를 붙인다.
+  - 검증 오류: `400 INVALID_INPUT`, `items[3].name: ...`(Bean Validation 필드 경로).
+  - 그 밖의 에러(`INVALID_STUDENT_NUMBER`, `STUDENT_NUMBER_ALREADY_EXISTS`, `TEACHER_NOT_FOUND` 등): `items[3]: 이미 사용 중인 학번입니다.` 이를 위해 `XquareException`에 메시지를 둘 수 있게 했다(기본은 에러 코드 메시지라 기존 응답은 그대로).
+  - JSON을 읽지 못한 경우(타입 오류, 필수 값 누락으로 Jackson이 실패)는 순서 없이 `요청 값이 올바르지 않습니다.`다.
+- 중복: 학번(학생), 날짜(급식·자습 감독)가 DB나 요청 안의 다른 항목과 겹치면 단건 등록과 같은 409(`STUDENT_NUMBER_ALREADY_EXISTS`, `MEAL_ALREADY_EXISTS`, `SUPERVISION_ALREADY_EXISTS`). 요청 안의 중복은 DB에 쓰기 전에 검사하고 뒤에 나온 항목의 순서를 붙인다. 급식은 '급식 없음' 표시를 새 메뉴로 바꾸는 규칙 때문에, 이 검사가 없으면 같은 날짜가 두 번 올 때 앞 항목을 덮어쓴다. 교직원은 겹치면 안 되는 값이 없다.
+- 급식의 DB '급식 없음' 표시는 단건 등록처럼 새 급식으로 바뀐다(그 행의 id가 `ids`에 들어간다).

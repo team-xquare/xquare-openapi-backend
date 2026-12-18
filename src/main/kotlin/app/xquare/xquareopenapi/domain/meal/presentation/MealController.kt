@@ -4,11 +4,14 @@ import app.xquare.xquareopenapi.domain.meal.presentation.dto.MealListResponse
 import app.xquare.xquareopenapi.domain.meal.presentation.dto.MealRequest
 import app.xquare.xquareopenapi.domain.meal.presentation.dto.MealResponse
 import app.xquare.xquareopenapi.domain.meal.presentation.dto.MealSearchRequest
+import app.xquare.xquareopenapi.domain.meal.usecase.BulkCreateMealsUseCase
 import app.xquare.xquareopenapi.domain.meal.usecase.CreateMealUseCase
 import app.xquare.xquareopenapi.domain.meal.usecase.DeleteMealUseCase
 import app.xquare.xquareopenapi.domain.meal.usecase.GetMealUseCase
 import app.xquare.xquareopenapi.domain.meal.usecase.GetMealsUseCase
 import app.xquare.xquareopenapi.domain.meal.usecase.UpdateMealUseCase
+import app.xquare.xquareopenapi.global.bulk.BulkCreateRequest
+import app.xquare.xquareopenapi.global.bulk.BulkCreateResponse
 import app.xquare.xquareopenapi.global.dto.MessageResponse
 import app.xquare.xquareopenapi.global.error.ErrorResponse
 import io.swagger.v3.oas.annotations.Operation
@@ -23,6 +26,7 @@ import io.swagger.v3.oas.annotations.security.SecurityRequirements
 import io.swagger.v3.oas.annotations.tags.Tag
 import jakarta.validation.Valid
 import org.springdoc.core.annotations.ParameterObject
+import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.DeleteMapping
@@ -43,6 +47,7 @@ import java.net.URI
 class MealController(
     private val getMealsUseCase: GetMealsUseCase,
     private val createMealUseCase: CreateMealUseCase,
+    private val bulkCreateMealsUseCase: BulkCreateMealsUseCase,
     private val getMealUseCase: GetMealUseCase,
     private val updateMealUseCase: UpdateMealUseCase,
     private val deleteMealUseCase: DeleteMealUseCase,
@@ -84,6 +89,23 @@ class MealController(
         val mealId = createMealUseCase.execute(request)
         return ResponseEntity.created(URI.create("/meals/$mealId")).body(MessageResponse("생성되었습니다."))
     }
+
+    @PostMapping("/bulk", produces = [MediaType.APPLICATION_JSON_VALUE])
+    @Operation(
+        operationId = "createMealsBulk",
+        summary = "급식 일괄 등록",
+        description = "급식을 한 번에 여러 개(1~500개) 등록하고 등록된 id를 요청 순서대로 반환합니다. 각 항목은 단건 등록 요청과 같고 같은 규칙으로 검사합니다. " +
+            "한 항목이라도 실패하면 아무것도 등록하지 않고, 에러 메시지에 실패한 항목 순서(0부터)를 items[3] 형식으로 붙입니다. 날짜가 DB의 급식이나 요청 안의 다른 항목과 겹치면 409입니다('급식 없음' 표시는 단건 등록처럼 새 급식으로 바뀝니다). 권한: ADMIN.",
+        extensions = [Extension(properties = [ExtensionProperty(name = "required-role", value = "ADMIN")])],
+    )
+    @ApiResponse(responseCode = "201", description = "생성됨")
+    @ApiResponse(responseCode = "400", description = "INVALID_INPUT", content = [Content(schema = Schema(implementation = ErrorResponse::class))])
+    @ApiResponse(responseCode = "401", description = "INVALID_TOKEN", content = [Content(schema = Schema(implementation = ErrorResponse::class))])
+    @ApiResponse(responseCode = "403", description = "FORBIDDEN", content = [Content(schema = Schema(implementation = ErrorResponse::class))])
+    @ApiResponse(responseCode = "409", description = "MEAL_ALREADY_EXISTS / CONCURRENT_UPDATE", content = [Content(schema = Schema(implementation = ErrorResponse::class))])
+    @ApiResponse(responseCode = "500", description = "INTERNAL_SERVER_ERROR", content = [Content(schema = Schema(implementation = ErrorResponse::class))])
+    fun createMealsBulk(@RequestBody @Valid request: BulkCreateRequest<MealRequest>): ResponseEntity<BulkCreateResponse> =
+        ResponseEntity.status(HttpStatus.CREATED).body(BulkCreateResponse(bulkCreateMealsUseCase.execute(request.items)))
 
     @SecurityRequirements
     @GetMapping("/{mealId}", produces = [MediaType.APPLICATION_JSON_VALUE])

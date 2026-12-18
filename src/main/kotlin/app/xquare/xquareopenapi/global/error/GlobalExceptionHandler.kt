@@ -25,7 +25,7 @@ class GlobalExceptionHandler {
             // Retry-After는 초 단위 정수라 남은 시간을 올림한다. 내림하면 그 시각에 다시 요청해도 아직 막힌다.
             response.header(HttpHeaders.RETRY_AFTER, ((retryAfter.toMillis() + 999) / 1000).toString())
         }
-        return response.body(ErrorResponse.of(e.errorCode))
+        return response.body(ErrorResponse.of(e.errorCode, e.message))
     }
 
     @ExceptionHandler(MethodArgumentNotValidException::class)
