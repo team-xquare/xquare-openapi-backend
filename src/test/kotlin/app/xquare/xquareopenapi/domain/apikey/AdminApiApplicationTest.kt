@@ -198,6 +198,35 @@ class AdminApiApplicationTest @Autowired constructor(
     }
 
     @Test
+    fun `목록은 사용 목적과 반려 사유를 보여 주고 반려가 아니면 사유는 null이다`() {
+        val project = projectRepository.saveProject(userId)
+        val pending = field(project.id!!, ApiKeyField.STUDENT, ApplicationStatus.PENDING, LocalDateTime.of(2026, 11, 24, 9, 0))
+        val rejected = field(project.id!!, ApiKeyField.TEACHER, ApplicationStatus.PENDING, LocalDateTime.of(2026, 11, 24, 10, 0))
+        val stale = field(project.id!!, ApiKeyField.CLUB, ApplicationStatus.APPROVED, LocalDateTime.of(2026, 11, 24, 11, 0))
+        ReflectionTestUtils.setField(pending, "purpose", "학생 명단으로 출결 확인")
+        fieldRepository.save(pending)
+        // 상태와 맞지 않게 사유가 남은 행: 반려가 아니므로 목록에는 사유가 보이지 않아야 한다.
+        ReflectionTestUtils.setField(stale, "rejectReason", "남은 사유")
+        fieldRepository.save(stale)
+        mockMvc.post("/admin/api-applications/${rejected.id}/reject") { bearer(adminToken); reason("교직원 정보가 필요하지 않습니다.") }
+            .andExpect { status { isOk() } }
+
+        mockMvc.get("/admin/api-applications") { bearer(adminToken) }.andExpect {
+            status { isOk() }
+            jsonPath("$.content[*].applicationId") { value(contains(stale.id!!.toInt(), rejected.id!!.toInt(), pending.id!!.toInt())) }
+            jsonPath("$.content[*].purpose") { value(contains("테스트 목적", "테스트 목적", "학생 명단으로 출결 확인")) }
+            jsonPath("$.content[*].status") { value(contains("APPROVED", "REJECTED", "PENDING")) }
+            jsonPath("$.content[0].rejectReason") { value(nullValue()) }
+            jsonPath("$.content[1].rejectReason") { value("교직원 정보가 필요하지 않습니다.") }
+            jsonPath("$.content[2].rejectReason") { value(nullValue()) }
+        }
+        // 목록 항목에 두 키가 null이어도 빠지지 않는다(프론트가 키 존재를 가정).
+        val body = mockMvc.get("/admin/api-applications") { bearer(adminToken) }.andReturn().response.contentAsString
+        assertEquals(3, Regex("\"rejectReason\":").findAll(body).count())
+        assertEquals(3, Regex("\"purpose\":").findAll(body).count())
+    }
+
+    @Test
     fun `목록 조건이 범위를 벗어나거나 없는 값이면 INVALID_INPUT`() {
         listOf(
             "page=-1", "size=0", "size=101", "page=21474837", "status=DONE",

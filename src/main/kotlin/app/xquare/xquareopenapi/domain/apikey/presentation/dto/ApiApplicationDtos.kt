@@ -71,6 +71,10 @@ data class ApiApplicationSummaryResponse(
     val level: AccessLevel,
     val status: ApplicationStatus,
     val applicationType: ApplicationType,
+    // 이 분야를 쓰려는 목적(상세의 purpose와 같은 값)
+    val purpose: String,
+    // 반려 사유. 반려(REJECTED)가 아니면 null
+    val rejectReason: String?,
     val appliedAt: OffsetDateTime,
     val decidedAt: OffsetDateTime?,
 ) {
@@ -85,6 +89,9 @@ data class ApiApplicationSummaryResponse(
             level = field.field.level,
             status = field.status,
             applicationType = field.applicationType,
+            purpose = field.purpose,
+            // 재신청은 사유를 지우지만, 다른 상태에 사유가 남은 행이 있어도 반려일 때만 보여 준다.
+            rejectReason = if (field.status == ApplicationStatus.REJECTED) field.rejectReason else null,
             appliedAt = field.appliedAt.withSeoulOffset(),
             decidedAt = field.decidedAt?.withSeoulOffset(),
         )
