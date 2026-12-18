@@ -190,13 +190,14 @@ DB에는 해시만 두므로 원문은 한 번만 보여 줄 수 있습니다.
     "issuedAt": "2026-11-24T10:00:00+09:00",
     "expiresAt": "2027-01-23T10:00:00+09:00",
     "fields": [
-      { "field": "SCHEDULE", "level": "SCHOOL", "status": "APPROVED", "purpose": "반 단톡방에 매일 일정을 올리려고 합니다.", "rejectReason": null },
-      { "field": "STUDENT", "level": "RESTRICTED", "status": "REJECTED", "purpose": "학번으로 이름을 확인하려고 합니다.", "rejectReason": "사용 목적에 학생 개인정보가 필요하지 않습니다." }
+      { "field": "SCHEDULE", "level": "SCHOOL", "status": "APPROVED", "purpose": "반 단톡방에 매일 일정을 올리려고 합니다.", "rejectReason": null, "appliedAt": "2026-11-24T10:00:00+09:00" },
+      { "field": "STUDENT", "level": "RESTRICTED", "status": "REJECTED", "purpose": "학번으로 이름을 확인하려고 합니다.", "rejectReason": "사용 목적에 학생 개인정보가 필요하지 않습니다.", "appliedAt": "2026-11-25T08:15:00+09:00" }
     ]
   }
 ]
 ```
 - 키 원문은 목록에 내려 주지 않습니다(해시만 저장).
+- `appliedAt`은 분야를 신청한 시각(+09:00)입니다. 반려된 분야를 다시 신청하면 다시 신청한 시각으로 바뀝니다.
 
 ### 관리자
 

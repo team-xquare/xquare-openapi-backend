@@ -85,7 +85,9 @@ class GetMyProjectsTest @Autowired constructor(
         val project = projectRepository.saveProject(USER_ID, name = "급식 알리미")
         ReflectionTestUtils.setField(project, "createdAt", LocalDateTime.of(2026, 11, 24, 9, 30))
         projectRepository.save(project)
-        fieldRepository.saveField(project.id!!, ApiKeyField.STUDENT, ApplicationStatus.PENDING)
+        val field = fieldRepository.saveField(project.id!!, ApiKeyField.STUDENT, ApplicationStatus.PENDING)
+        ReflectionTestUtils.setField(field, "appliedAt", LocalDateTime.of(2026, 11, 25, 8, 15))
+        fieldRepository.save(field)
 
         mockMvc.get("/projects/${project.id}") { header("Authorization", "Bearer $userToken") }.andExpect {
             status { isOk() }
@@ -100,6 +102,11 @@ class GetMyProjectsTest @Autowired constructor(
             jsonPath("$.fields[0].status") { value("PENDING") }
             jsonPath("$.fields[0].purpose") { value("테스트 목적") }
             jsonPath("$.fields[0].rejectReason") { value(nullValue()) }
+            jsonPath("$.fields[0].appliedAt") { value("2026-11-25T08:15:00+09:00") }
+        }
+        // 목록의 분야에도 같은 신청 시각이 있다.
+        mockMvc.get("/projects") { header("Authorization", "Bearer $userToken") }.andExpect {
+            jsonPath("$[0].fields[0].appliedAt") { value("2026-11-25T08:15:00+09:00") }
         }
     }
 

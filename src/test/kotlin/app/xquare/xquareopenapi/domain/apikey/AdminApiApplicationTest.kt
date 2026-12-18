@@ -259,6 +259,7 @@ class AdminApiApplicationTest @Autowired constructor(
             jsonPath("$.project.keyIssued") { value(false) }
             jsonPath("$.project.serviceUrl") { value(nullValue()) }
             jsonPath("$.project.fields[*].field") { value(contains("CLUB", "STUDENT")) }
+            jsonPath("$.project.fields[1].appliedAt") { value("2026-11-24T09:00:00+09:00") }
             jsonPath("$.userId") { value(userId) }
             jsonPath("$.applicant.username") { value("example") }
             jsonPath("$.applicant.name") { value("홍길동") }
