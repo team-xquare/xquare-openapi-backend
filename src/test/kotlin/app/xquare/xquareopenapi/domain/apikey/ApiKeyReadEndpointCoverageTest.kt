@@ -35,12 +35,15 @@ class ApiKeyReadEndpointCoverageTest @Autowired constructor(
     }
 
     @Test
-    fun `공개 분야는 급식과 시간표이고 키 체인(API_KEY_READ_PATHS)의 어떤 경로에도 쓰이지 않는다`() {
+    fun `공개 분야(급식·시간표)도 키 체인(API_KEY_READ_PATHS)으로 조회 경로를 연다`() {
         val publicFields = ApiKeyField.entries.filter { it.level == AccessLevel.PUBLIC }
 
         assertEquals(setOf(ApiKeyField.MEAL, ApiKeyField.TIMETABLE), publicFields.toSet())
-        assertEquals(emptyList(), SecurityConfig.API_KEY_READ_PATHS.filterValues { it in publicFields }.keys.toList())
-        // 실제로 키·토큰 없이 열리는지는 MealTest·TimetableTest가 HTTP로 확인한다.
+        assertEquals(
+            mapOf("/meals" to ApiKeyField.MEAL, "/meals/*" to ApiKeyField.MEAL, "/timetables" to ApiKeyField.TIMETABLE),
+            SecurityConfig.API_KEY_READ_PATHS.filterValues { it in publicFields },
+        )
+        // 키가 없거나 분야가 승인되지 않으면 막히는지는 MealTest·TimetableTest가 HTTP로 확인한다.
     }
 
     companion object {
@@ -53,16 +56,11 @@ class ApiKeyReadEndpointCoverageTest @Autowired constructor(
             "/v3/api-docs",
             "/v3/api-docs.yaml",
             "/v3/api-docs/swagger-config",
-            // 급식 조회는 키 없이 누구나 연다(공개 단계).
-            "/meals",
-            "/meals/{mealId}",
             // 로그인한 본인 정보라 JWT로 연다.
             "/users/me",
             // 공지는 분야가 없는 로그인용 조회라 JWT로 연다.
             "/notices",
             "/notices/{noticeId}",
-            // 시간표는 공개(PUBLIC) 단계라 키·토큰 없이 연다(명세 #57).
-            "/timetables",
             // 동아리 로고 이미지. <img src>는 헤더를 보낼 수 없어서 키·토큰 없이 연다.
             "/clubs/{clubId}/logo",
             // 관리자 API 사용 기록 조회(#55). ADMIN 액세스 토큰으로 연다.

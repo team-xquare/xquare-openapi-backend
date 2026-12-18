@@ -46,9 +46,7 @@ class SwaggerTest @Autowired constructor(
         "post, /auth/email/otp",
         "post, /auth/email/otp/verify",
         "post, /auth/password/reset",
-        "get, /meals",
-        "get, /meals/{mealId}",
-        "get, /timetables",
+        "get, /clubs/{clubId}/logo",
     )
     fun `공개 API는 기본 인증을 빈 배열로 재정의한다`(method: String, path: String) {
         mockMvc.get("/v3/api-docs").andExpect {
@@ -93,6 +91,7 @@ class SwaggerTest @Autowired constructor(
                 "/students", "/students/{studentId}", "/teachers", "/teachers/{teacherId}",
                 "/clubs", "/clubs/{clubId}", "/study-supervisors", "/study-supervisors/day",
                 "/schedules", "/schedules/{scheduleId}",
+                "/meals", "/meals/{mealId}", "/timetables",
             ).forEach { path ->
                 jsonPath("$.paths['$path'].get.security.length()") { value(2) }
                 jsonPath("$.paths['$path'].get.security[0].apiKeyAuth") { exists() }
@@ -102,6 +101,9 @@ class SwaggerTest @Autowired constructor(
             jsonPath("$.paths['/students/{studentId}'].patch.security") { doesNotExist() }
             jsonPath("$.paths['/teachers/{teacherId}'].delete.security") { doesNotExist() }
             jsonPath("$.paths['/clubs'].post.security") { doesNotExist() }
+            jsonPath("$.paths['/meals'].post.security") { doesNotExist() }
+            jsonPath("$.paths['/meals/{mealId}'].patch.security") { doesNotExist() }
+            jsonPath("$.paths['/meals/{mealId}'].delete.security") { doesNotExist() }
             jsonPath("$.paths['/schedules/{scheduleId}'].patch.security") { doesNotExist() }
             jsonPath("$.paths['/study-supervisors/{studySupervisorId}'].delete.security") { doesNotExist() }
             // 프로젝트(키 관리) API는 액세스 토큰으로 연다.

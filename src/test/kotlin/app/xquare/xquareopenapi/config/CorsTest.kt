@@ -36,18 +36,21 @@ class CorsTest @Autowired constructor(
     }
 
     @Test
-    fun `허용한 origin의 브라우저는 공개 조회를 HEAD로도 보낼 수 있다`() {
+    fun `허용한 origin의 브라우저는 키 조회를 HEAD로도 보낼 수 있다`() {
         mockMvc.options("/meals") {
             header("Origin", ALLOWED_ORIGIN)
             header("Access-Control-Request-Method", "HEAD")
+            header("Access-Control-Request-Headers", "X-API-Key")
         }.andExpect {
             status { isOk() }
             header { string("Access-Control-Allow-Methods", containsString("HEAD")) }
+            header { string("Access-Control-Allow-Headers", containsStringIgnoringCase("x-api-key")) }
         }
+        // 키 없이 보낸 HEAD를 API 키 체인이 401로 막아도 브라우저가 응답을 읽을 수 있어야 한다.
         mockMvc.head("/meals?startDate=2026-12-01&finishDate=2026-12-02") {
             header("Origin", ALLOWED_ORIGIN)
         }.andExpect {
-            status { isOk() }
+            status { isUnauthorized() }
             header { string("Access-Control-Allow-Origin", ALLOWED_ORIGIN) }
         }
     }

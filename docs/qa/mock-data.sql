@@ -97,10 +97,10 @@ insert into api_project_fields (project_id, field, purpose, application_type, st
 -- 5) 사용 기록 (관리자 사용 기록 화면: 성공·401·403·만료·공개 호출, 단계 필터)
 --    앱이 실제로 남기는 조합만 넣는다. 키 인증 단계에서 막힌 401·403은 컨트롤러에 닿지 않아 route가 'UNMAPPED'이고,
 --    access_level은 요청 경로의 분야 단계다. 학생 인증 봇의 403 두 건은 학생 조회(제한)와 동아리 조회(교내, 12/4 결정)다.
---    급식은 API 키 필터를 타지 않는 공개 경로라 X-API-Key를 붙여도 project_id·key_prefix가 남지 않는다.
+--    급식·시간표도 12/18부터 키 조회라 키로 부르면 project_id·key_prefix가 남고 단계는 PUBLIC이다. ADMIN 토큰으로 부르면 관리자 user_id만 남는다.
 set @utc = utc_timestamp(6);
 insert into api_usage_logs (occurred_at, http_method, route, http_status, duration_ms, project_id, user_id, key_prefix, error_code, access_level) values
-    (@utc - interval 50 minute, 'GET', '/meals', 200, 12, null, @u1, null, null, 'PUBLIC'),
+    (@utc - interval 50 minute, 'GET', '/meals', 200, 12, @p1, @u1, 'xq_lVPO', null, 'PUBLIC'),
     (@utc - interval 45 minute, 'GET', '/schedules', 200, 18, @p1, @u1, 'xq_lVPO', null, 'SCHOOL'),
     (@utc - interval 40 minute, 'GET', '/schedules/{scheduleId}', 404, 9, @p1, @u1, 'xq_lVPO', 'SCHEDULE_NOT_FOUND', 'SCHOOL'),
     (@utc - interval 35 minute, 'GET', 'UNMAPPED', 403, 6, @p2, @u1, 'xq_gsHI', 'API_KEY_FIELD_FORBIDDEN', 'RESTRICTED'),
@@ -111,7 +111,7 @@ insert into api_usage_logs (occurred_at, http_method, route, http_status, durati
     (@utc - interval 10 minute, 'GET', 'UNMAPPED', 401, 4, @p5, @u4, 'xq_v0CL', 'API_KEY_EXPIRED', 'SCHOOL'),
     (@utc - interval 8 minute, 'POST', '/projects/{projectId}/fields', 201, 40, null, @u3, null, null, null),
     (@utc - interval 5 minute, 'POST', '/admin/api-applications/{applicationId}/approve', 200, 27, null, @admin, null, null, null),
-    (@utc - interval 2 minute, 'GET', '/timetables', 200, 210, null, @u1, null, null, 'PUBLIC');
+    (@utc - interval 2 minute, 'GET', '/timetables', 200, 210, null, @admin, null, null, 'PUBLIC');
 
 -- 대체 절차: #72 마이그레이션이 없는 DB에서 값만 바꿀 때 아래 주석을 풀어 실행한다(위 본문의 값과 같다).
 -- update users set password = '$2a$10$o3GIoKyyaCzz0.QHGrGviO5F6vMXgu9a6UIbr4iLcjxN8c1IHW0Sq' where username = 'qa_admin';

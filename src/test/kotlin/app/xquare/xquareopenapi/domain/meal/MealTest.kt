@@ -1,5 +1,12 @@
 package app.xquare.xquareopenapi.domain.meal
 
+import app.xquare.xquareopenapi.domain.apikey.ApiKeyField
+import app.xquare.xquareopenapi.domain.apikey.ApiProjectFieldRepository
+import app.xquare.xquareopenapi.domain.apikey.ApiProjectRepository
+import app.xquare.xquareopenapi.domain.apikey.ApplicationStatus
+import app.xquare.xquareopenapi.domain.apikey.saveApiKey
+import app.xquare.xquareopenapi.domain.apikey.saveField
+import app.xquare.xquareopenapi.domain.apikey.saveProject
 import app.xquare.xquareopenapi.domain.meal.neis.NeisMeal
 import app.xquare.xquareopenapi.domain.meal.usecase.MealSyncResult
 import app.xquare.xquareopenapi.domain.meal.usecase.SyncNeisMealsUseCase
@@ -9,6 +16,7 @@ import org.hamcrest.Matchers.contains
 import org.hamcrest.Matchers.containsString
 import org.hibernate.exception.ConstraintViolationException
 import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.ArgumentMatchers.any
 import org.mockito.Mockito.doReturn
@@ -26,6 +34,7 @@ import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.ResultActionsDsl
 import org.springframework.test.web.servlet.delete
 import org.springframework.test.web.servlet.get
+import org.springframework.test.web.servlet.head
 import org.springframework.test.web.servlet.patch
 import org.springframework.test.web.servlet.post
 import java.sql.SQLException
@@ -41,6 +50,8 @@ class MealTest @Autowired constructor(
     private val mockMvc: MockMvc,
     private val mealRepository: MealRepository,
     private val syncNeisMealsUseCase: SyncNeisMealsUseCase,
+    private val apiProjectRepository: ApiProjectRepository,
+    private val apiProjectFieldRepository: ApiProjectFieldRepository,
     jwtProvider: JwtProvider,
 ) {
     // 동시 등록·수정을 흉내 내려고 중복 검사만 통과시킬 때 쓴다.
@@ -50,8 +61,16 @@ class MealTest @Autowired constructor(
     private val adminToken = jwtProvider.generateAccessToken(1L, Role.ADMIN)
     private val userToken = jwtProvider.generateAccessToken(2L, Role.USER)
 
+    // 급식 조회 API는 MEAL 분야가 승인된 API 키(또는 ADMIN 토큰)로만 인증한다.
+    @BeforeEach
+    fun setUp() {
+        saveApiKey(apiProjectRepository, apiProjectFieldRepository, 2L, RAW_API_KEY, ApiKeyField.MEAL)
+    }
+
     @AfterEach
     fun tearDown() {
+        apiProjectFieldRepository.deleteAll()
+        apiProjectRepository.deleteAll()
         mealRepository.deleteAll()
     }
 
@@ -193,7 +212,7 @@ class MealTest @Autowired constructor(
     fun `급식을 조회한다`() {
         val meal = save()
 
-        mockMvc.get("/meals/${meal.id}").andExpect {
+        mockMvc.get("/meals/${meal.id}") { apiKey() }.andExpect {
             status { isOk() }
             jsonPath("$.id") { value(meal.id!!) }
             jsonPath("$.date") { value("2026-09-01") }
@@ -206,12 +225,12 @@ class MealTest @Autowired constructor(
 
     @Test
     fun `없는 급식이면 MEAL_NOT_FOUND`() {
-        mockMvc.get("/meals/999").andExpectMealNotFound()
+        mockMvc.get("/meals/999") { apiKey() }.andExpectMealNotFound()
     }
 
     @Test
     fun `급식 id가 숫자가 아니면 INVALID_INPUT`() {
-        mockMvc.get("/meals/abc").andExpect {
+        mockMvc.get("/meals/abc") { apiKey() }.andExpect {
             status { isBadRequest() }
             jsonPath("$.code") { value("INVALID_INPUT") }
         }
@@ -227,7 +246,7 @@ class MealTest @Autowired constructor(
         save(date = LocalDate.of(2026, 9, 4), lunch = listOf("다음날"))
         val first = mealRepository.findAll().single { it.date == LocalDate.of(2026, 9, 1) }
 
-        mockMvc.get("/meals?startDate=2026-09-01&finishDate=2026-09-03").andExpect {
+        mockMvc.get("/meals?startDate=2026-09-01&finishDate=2026-09-03") { apiKey() }.andExpect {
             status { isOk() }
             jsonPath("$.startDate") { value("2026-09-01") }
             jsonPath("$.finishDate") { value("2026-09-03") }
@@ -245,7 +264,7 @@ class MealTest @Autowired constructor(
     fun `급식이 없는 기간이면 빈 목록을 준다`() {
         save(date = LocalDate.of(2026, 9, 1))
 
-        mockMvc.get("/meals?startDate=2026-08-01&finishDate=2026-08-31").andExpect {
+        mockMvc.get("/meals?startDate=2026-08-01&finishDate=2026-08-31") { apiKey() }.andExpect {
             status { isOk() }
             jsonPath("$.meals") { isEmpty() }
             jsonPath("$.totalCount") { value(0) }
@@ -259,7 +278,7 @@ class MealTest @Autowired constructor(
         val lastDay = today.withDayOfMonth(today.lengthOfMonth())
         listOf(firstDay.minusDays(1), firstDay, lastDay, lastDay.plusDays(1)).forEach { save(date = it) }
 
-        mockMvc.get("/meals").andExpect {
+        mockMvc.get("/meals") { apiKey() }.andExpect {
             status { isOk() }
             jsonPath("$.startDate") { value(firstDay.toString()) }
             jsonPath("$.finishDate") { value(lastDay.toString()) }
@@ -279,7 +298,7 @@ class MealTest @Autowired constructor(
     fun `하루만 조회할 수 있고 기간은 92일까지 받는다`() {
         save(date = LocalDate.of(2026, 9, 1))
 
-        mockMvc.get("/meals?startDate=2026-09-01&finishDate=2026-09-01").andExpect {
+        mockMvc.get("/meals?startDate=2026-09-01&finishDate=2026-09-01") { apiKey() }.andExpect {
             status { isOk() }
             jsonPath("$.totalCount") { value(1) }
         }
@@ -292,7 +311,7 @@ class MealTest @Autowired constructor(
             "startDate=2026-09-02&finishDate=2026-09-01",
             "startDate=2026-09-01&finishDate=2026-12-02",
         ).forEach { query ->
-            mockMvc.get("/meals?$query").andExpect {
+            mockMvc.get("/meals?$query") { apiKey() }.andExpect {
                 status { isBadRequest() }
                 jsonPath("$.code") { value("INVALID_DATE_RANGE") }
                 jsonPath("$.message") { value("조회 기간이 올바르지 않습니다.") }
@@ -306,7 +325,7 @@ class MealTest @Autowired constructor(
             "startDate=2026-9-1" to "startDate: 형식이 올바르지 않습니다.",
             "finishDate=abc" to "finishDate: 형식이 올바르지 않습니다.",
         ).forEach { (query, expectedMessage) ->
-            mockMvc.get("/meals?$query").andExpect {
+            mockMvc.get("/meals?$query") { apiKey() }.andExpect {
                 status { isBadRequest() }
                 jsonPath("$.code") { value("INVALID_INPUT") }
                 jsonPath("$.message") { value(expectedMessage) }
@@ -418,7 +437,7 @@ class MealTest @Autowired constructor(
         val marker = mealRepository.save(Meal.noMeal(LocalDate.of(2026, 9, 2)))
         save(date = LocalDate.of(2026, 9, 3))
 
-        mockMvc.get("/meals?startDate=2026-09-01&finishDate=2026-09-30").andExpect {
+        mockMvc.get("/meals?startDate=2026-09-01&finishDate=2026-09-30") { apiKey() }.andExpect {
             status { isOk() }
             jsonPath("$.meals[*].date") { value(contains("2026-09-01", "2026-09-02", "2026-09-03")) }
             jsonPath("$.meals[*].noMeal") { value(contains(false, true, false)) }
@@ -428,7 +447,7 @@ class MealTest @Autowired constructor(
             jsonPath("$.meals[1].dinner") { isEmpty() }
             jsonPath("$.totalCount") { value(3) }
         }
-        mockMvc.get("/meals/${marker.id}").andExpect {
+        mockMvc.get("/meals/${marker.id}") { apiKey() }.andExpect {
             status { isOk() }
             jsonPath("$.id") { value(marker.id!!) }
             jsonPath("$.date") { value("2026-09-02") }
@@ -449,11 +468,11 @@ class MealTest @Autowired constructor(
             json(body(breakfast = "[]", lunch = "[]", dinner = "[]"))
         }.andExpect { status { isOk() } }
 
-        mockMvc.get("/meals/${meal.id}").andExpect {
+        mockMvc.get("/meals/${meal.id}") { apiKey() }.andExpect {
             status { isOk() }
             jsonPath("$.noMeal") { value(true) }
         }
-        mockMvc.get("/meals?startDate=2026-09-01&finishDate=2026-09-30").andExpect {
+        mockMvc.get("/meals?startDate=2026-09-01&finishDate=2026-09-30") { apiKey() }.andExpect {
             status { isOk() }
             jsonPath("$.meals[*].date") { value(contains("2026-09-01", "2026-09-02")) }
             jsonPath("$.meals[*].noMeal") { value(contains(true, false)) }
@@ -477,7 +496,7 @@ class MealTest @Autowired constructor(
         assertEquals(MealSyncResult(created = 0, updated = 0, skipped = 1), result)
         assertEquals(1, mealRepository.count())
         assertTrue(mealRepository.findById(meal.id!!).get().isNoMeal)
-        mockMvc.get("/meals?startDate=2026-09-01&finishDate=2026-09-30").andExpect {
+        mockMvc.get("/meals?startDate=2026-09-01&finishDate=2026-09-30") { apiKey() }.andExpect {
             jsonPath("$.meals[*].noMeal") { value(contains(true)) }
             jsonPath("$.totalCount") { value(1) }
         }
@@ -498,7 +517,7 @@ class MealTest @Autowired constructor(
         assertEquals(LocalDate.of(2026, 9, 2), marker.date)
         assertTrue(marker.isNoMeal)
         assertTrue(marker.editedByAdmin)
-        mockMvc.get("/meals?startDate=2026-09-01&finishDate=2026-09-30").andExpect {
+        mockMvc.get("/meals?startDate=2026-09-01&finishDate=2026-09-30") { apiKey() }.andExpect {
             jsonPath("$.meals[*].id") { value(contains(meal.id!!.toInt(), marker.id!!.toInt())) }
             jsonPath("$.meals[*].date") { value(contains("2026-09-01", "2026-09-02")) }
             jsonPath("$.meals[*].noMeal") { value(contains(false, true)) }
@@ -516,11 +535,11 @@ class MealTest @Autowired constructor(
         val marker = mealRepository.findAll().single()
         assertTrue(marker.isNoMeal)
         assertTrue(marker.editedByAdmin)
-        mockMvc.get("/meals/${marker.id}").andExpect {
+        mockMvc.get("/meals/${marker.id}") { apiKey() }.andExpect {
             status { isOk() }
             jsonPath("$.noMeal") { value(true) }
         }
-        mockMvc.get("/meals?startDate=2026-09-01&finishDate=2026-09-30").andExpect {
+        mockMvc.get("/meals?startDate=2026-09-01&finishDate=2026-09-30") { apiKey() }.andExpect {
             jsonPath("$.meals[*].id") { value(contains(marker.id!!.toInt())) }
             jsonPath("$.meals[*].noMeal") { value(contains(true)) }
             jsonPath("$.totalCount") { value(1) }
@@ -549,7 +568,7 @@ class MealTest @Autowired constructor(
         assertEquals(listOf("백미밥", "된장찌개", "잡채"), meal.lunch)
         assertEquals(listOf("카레라이스", "김치전"), meal.dinner)
         assertTrue(meal.editedByAdmin)
-        mockMvc.get("/meals/${marker.id}").andExpect { status { isOk() } }
+        mockMvc.get("/meals/${marker.id}") { apiKey() }.andExpect { status { isOk() } }
     }
 
     @Test
@@ -584,7 +603,7 @@ class MealTest @Autowired constructor(
         assertFalse(meal.isNoMeal)
         assertEquals(listOf("백미밥", "된장찌개", "잡채"), meal.lunch)
         assertTrue(meal.editedByAdmin)
-        mockMvc.get("/meals/${marker.id}").andExpect { jsonPath("$.noMeal") { value(false) } }
+        mockMvc.get("/meals/${marker.id}") { apiKey() }.andExpect { jsonPath("$.noMeal") { value(false) } }
     }
 
     @Test
@@ -619,7 +638,7 @@ class MealTest @Autowired constructor(
 
         assertFalse(mealRepository.existsById(meal.id!!))
         assertTrue(mealRepository.existsById(other.id!!))
-        mockMvc.get("/meals/${meal.id}").andExpectMealNotFound()
+        mockMvc.get("/meals/${meal.id}") { apiKey() }.andExpectMealNotFound()
         mockMvc.delete("/meals/${meal.id}") { bearer(adminToken) }.andExpectMealNotFound()
     }
 
@@ -659,7 +678,7 @@ class MealTest @Autowired constructor(
         val result = syncNeisMealsUseCase.execute(listOf(neisMeal(LocalDate.of(2026, 9, 1))))
 
         assertEquals(MealSyncResult(created = 1, updated = 0, skipped = 0), result)
-        mockMvc.get("/meals?startDate=2026-09-01&finishDate=2026-09-30").andExpect {
+        mockMvc.get("/meals?startDate=2026-09-01&finishDate=2026-09-30") { apiKey() }.andExpect {
             jsonPath("$.meals[*].lunch[0]") { value(contains("나이스밥")) }
             jsonPath("$.meals[*].noMeal") { value(contains(false)) }
             jsonPath("$.totalCount") { value(1) }
@@ -669,20 +688,74 @@ class MealTest @Autowired constructor(
     // 권한
 
     @Test
-    fun `조회는 토큰이 없거나 유효하지 않아도 된다`() {
+    fun `조회는 키가 없거나 유효하지 않으면 INVALID_API_KEY이고 USER 토큰만으로는 조회할 수 없다`() {
         val meal = save()
 
-        listOf(null, "invalid-token", userToken, adminToken).forEach { token ->
-            mockMvc.get("/meals?startDate=2026-09-01&finishDate=2026-09-30") {
-                token?.let { bearer(it) }
-            }.andExpect {
+        listOf<MockHttpServletRequestDsl.() -> Unit>(
+            {},
+            { header("X-API-Key", "xq_wrong-key") },
+            { bearer(userToken) },
+            { bearer("invalid-token") },
+        ).forEach { auth ->
+            listOf("/meals?startDate=2026-09-01&finishDate=2026-09-30", "/meals/${meal.id}").forEach { url ->
+                mockMvc.get(url) { auth() }.andExpect {
+                    status { isUnauthorized() }
+                    jsonPath("$.code") { value("INVALID_API_KEY") }
+                }
+                // Spring MVC가 GET에 자동으로 붙이는 HEAD도 같은 규칙이다(본문 없음).
+                mockMvc.head(url) { auth() }.andExpect { status { isUnauthorized() } }
+            }
+        }
+    }
+
+    @Test
+    fun `MEAL 분야가 승인되지 않은 키로 조회하면 API_KEY_FIELD_FORBIDDEN`() {
+        val meal = save()
+        saveApiKey(apiProjectRepository, apiProjectFieldRepository, 3L, OTHER_FIELD_KEY, ApiKeyField.TIMETABLE)
+        val pending = apiProjectRepository.saveProject(4L, name = PENDING_KEY.take(30), rawKey = PENDING_KEY)
+        apiProjectFieldRepository.saveField(pending.id!!, ApiKeyField.MEAL, ApplicationStatus.PENDING)
+
+        listOf(OTHER_FIELD_KEY, PENDING_KEY).forEach { key ->
+            listOf("/meals?startDate=2026-09-01&finishDate=2026-09-30", "/meals/${meal.id}").forEach { url ->
+                mockMvc.get(url) { header("X-API-Key", key) }.andExpect {
+                    status { isForbidden() }
+                    jsonPath("$.code") { value("API_KEY_FIELD_FORBIDDEN") }
+                }
+                mockMvc.head(url) { header("X-API-Key", key) }.andExpect { status { isForbidden() } }
+            }
+        }
+    }
+
+    @Test
+    fun `MEAL 분야가 승인된 키나 ADMIN 토큰으로 조회한다`() {
+        val meal = save()
+
+        listOf<MockHttpServletRequestDsl.() -> Unit>({ apiKey() }, { bearer(adminToken) }).forEach { auth ->
+            mockMvc.get("/meals?startDate=2026-09-01&finishDate=2026-09-30") { auth() }.andExpect {
                 status { isOk() }
                 jsonPath("$.totalCount") { value(1) }
             }
-            mockMvc.get("/meals/${meal.id}") {
-                token?.let { bearer(it) }
-            }.andExpect { status { isOk() } }
+            mockMvc.get("/meals/${meal.id}") { auth() }.andExpect { status { isOk() } }
+            mockMvc.head("/meals?startDate=2026-09-01&finishDate=2026-09-30") { auth() }.andExpect { status { isOk() } }
+            mockMvc.head("/meals/${meal.id}") { auth() }.andExpect { status { isOk() } }
         }
+    }
+
+    @Test
+    fun `MEAL 분야 키로는 등록, 수정, 삭제를 할 수 없다`() {
+        val meal = save()
+
+        listOf(
+            mockMvc.post("/meals") { apiKey(); json(body(date = "2026-09-02")) },
+            mockMvc.patch("/meals/${meal.id}") { apiKey(); json(body(lunch = """["바뀜"]""")) },
+            mockMvc.delete("/meals/${meal.id}") { apiKey() },
+        ).forEach {
+            it.andExpect {
+                status { isUnauthorized() }
+                jsonPath("$.code") { value("INVALID_TOKEN") }
+            }
+        }
+        assertEquals(listOf("백미밥", "된장찌개", "잡채"), mealRepository.findAll().single().lunch)
     }
 
     @Test
@@ -733,7 +806,7 @@ class MealTest @Autowired constructor(
     private fun neisMeal(date: LocalDate) = NeisMeal(date, listOf("죽"), listOf("나이스밥"), listOf("카레"))
 
     private fun expectRange(query: String, startDate: String, finishDate: String) {
-        mockMvc.get("/meals?$query").andExpect {
+        mockMvc.get("/meals?$query") { apiKey() }.andExpect {
             status { isOk() }
             jsonPath("$.startDate") { value(startDate) }
             jsonPath("$.finishDate") { value(finishDate) }
@@ -760,6 +833,8 @@ class MealTest @Autowired constructor(
 
     private fun MockHttpServletRequestDsl.bearer(token: String) = header("Authorization", "Bearer $token")
 
+    private fun MockHttpServletRequestDsl.apiKey() = header("X-API-Key", RAW_API_KEY)
+
     private fun MockHttpServletRequestDsl.json(body: String) {
         contentType = MediaType.APPLICATION_JSON
         content = body
@@ -780,4 +855,10 @@ class MealTest @Autowired constructor(
           "dinner": $dinner
         }
     """.trimIndent()
+
+    private companion object {
+        const val RAW_API_KEY = "xq_meal-api-key"
+        const val OTHER_FIELD_KEY = "xq_meal-timetable-only-key"
+        const val PENDING_KEY = "xq_meal-pending-key"
+    }
 }

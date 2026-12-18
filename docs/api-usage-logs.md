@@ -12,7 +12,7 @@
   - `userId`: API 키 호출이면 프로젝트 주인(신청자), JWT 호출이면 로그인한 사용자 id.
   - `keyPrefix`: API 키 원문의 앞 11글자(`xq_` + 8글자). 프로젝트를 찾은 키만 남깁니다.
   - `errorCode`: 응답 본문의 `code`(예: `INVALID_API_KEY`, `API_KEY_FIELD_FORBIDDEN`, `PROJECT_NOT_FOUND`). 성공과 `code`가 없는 기본 오류 응답(미매핑 404, 415 등)은 null입니다.
-  - `accessLevel`: 요청 경로로 정한 단계. GET·HEAD의 급식·시간표·동아리 로고(`/clubs/*/logo`) 조회는 `PUBLIC`, `SecurityConfig.API_KEY_READ_PATHS`의 분야 조회는 그 분야 단계(`SCHOOL`/`RESTRICTED`), 그 밖은 null입니다. 단계는 기록 시점의 값이라 분야 단계가 바뀌어도 과거 행은 고치지 않습니다(예: 동아리가 제한이었던 12/1~12/4(#80) 사이의 `/clubs` 기록은 `RESTRICTED`, 그 밖은 `SCHOOL`로 남으므로 분야=CLUB 필터로 찾습니다). 저장된 값이 `PUBLIC`/`SCHOOL`/`RESTRICTED`가 아닌 이름(이후 버전에서 쌓인 행 등)이면 조회가 실패하지 않고 null로 돌려줍니다. 인증에서 막혀 `UNMAPPED`인 키 조회도 단계가 남습니다.
+  - `accessLevel`: 요청 경로로 정한 단계. GET·HEAD의 동아리 로고(`/clubs/*/logo`) 조회는 `PUBLIC`, `SecurityConfig.API_KEY_READ_PATHS`의 분야 조회는 그 분야 단계(급식·시간표는 `PUBLIC`, 그 밖은 `SCHOOL`/`RESTRICTED`), 그 밖은 null입니다. 단계는 기록 시점의 값이라 분야 단계가 바뀌어도 과거 행은 고치지 않습니다(예: 동아리가 제한이었던 12/1~12/4(#80) 사이의 `/clubs` 기록은 `RESTRICTED`, 그 밖은 `SCHOOL`로 남으므로 분야=CLUB 필터로 찾습니다). 저장된 값이 `PUBLIC`/`SCHOOL`/`RESTRICTED`가 아닌 이름(이후 버전에서 쌓인 행 등)이면 조회가 실패하지 않고 null로 돌려줍니다. 인증에서 막혀 `UNMAPPED`인 키 조회도 단계가 남습니다.
 - 프로젝트·사용자는 FK 없이 id만 저장합니다. 지워져도 기록은 남고 상세의 이름만 null이 됩니다.
 - 요청·응답 본문, raw URI/쿼리/헤더 값, 경로 변수 값, IP, 이메일, 비밀번호, OTP, 토큰과 API 키 원문·해시를 저장하지 않습니다. 키는 앞 11글자만 남기므로 원문을 복원할 수 없습니다.
 - 수집 범위는 MVC와 같은 방식으로 해석한 첫 경로 세그먼트로 결정합니다. 같은 업무 경로의 percent 인코딩 표기에서도 원문이나 디코딩된 값 대신 MVC 템플릿 또는 `UNMAPPED`만 저장합니다.
@@ -43,10 +43,10 @@
 - `CLUB`: `/clubs`, `/clubs/{clubId}`
 - `SCHEDULE`: `/schedules`, `/schedules/{scheduleId}`
 - `STUDY_SUPERVISOR`: `/study-supervisors`, `/study-supervisors/day`, `/study-supervisors/{studySupervisorId}`
-- `MEAL`: `/meals`, `/meals/{mealId}` (공개)
-- `TIMETABLE`: `/timetables` (공개)
+- `MEAL`: `/meals`, `/meals/{mealId}` (공개 단계 키 조회)
+- `TIMETABLE`: `/timetables` (공개 단계 키 조회)
 
-그 밖의 미분류 행(`UNMAPPED` 포함, 공지 등)은 어떤 분야와도 일치하지 않습니다. `field`를 생략하면 다른 조회 조건에 따라 기존과 동일하게 볼 수 있습니다. 예를 들어 `api=meals`로 공개 급식을, `status=401`만 지정해 템플릿이 없는 인증 실패를 볼 수 있습니다. 템플릿이 없는 키 조회 거절은 `level`로 단계별로 볼 수 있습니다.
+그 밖의 미분류 행(`UNMAPPED` 포함, 공지 등)은 어떤 분야와도 일치하지 않습니다. `field`를 생략하면 다른 조회 조건에 따라 기존과 동일하게 볼 수 있습니다. 예를 들어 `api=meals`로 급식 조회를, `status=401`만 지정해 템플릿이 없는 인증 실패를 볼 수 있습니다. 템플릿이 없는 키 조회 거절은 `level`로 단계별로 볼 수 있습니다.
 
 ## 관리자 상세 조회
 
