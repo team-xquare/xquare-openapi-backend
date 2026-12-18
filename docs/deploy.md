@@ -131,6 +131,18 @@ compose의 모든 서비스가 `restart: unless-stopped`라 서버가 재부팅�
 - 앞단 프록시의 요청 본문 상한도 확인한다. nginx 기본 `client_max_body_size`는 1MB라, 그대로면 1MB~2MB 로고가 앱에 닿기 전에 프록시의 413(HTML)으로 막힌다. 3MB 이상으로 둔다(앱의 multipart 요청 상한이 3MB). 지금 프록시 설정 값은 확인하지 못했다.
 - 앱 인스턴스가 하나라는 전제다. 인스턴스를 늘리면 로컬 디스크를 공유하지 않으므로 공유 볼륨이나 오브젝트 스토리지로 옮겨야 한다.
 
+## 앱 로그 보존
+
+앱 로그는 표준 출력으로만 나간다(로그 설정이 없어 Spring Boot 기본 콘솔 로그, INFO 이상). 파일로 쓰지 않는다.
+
+- `compose.yml`에는 `logging` 설정이 없어 서버 Docker 데몬의 기본 로그 드라이버를 쓴다. Docker 기본값은 `json-file`이고, 이 방식은 로그를 컨테이너마다 저장해 컨테이너를 지우면 함께 지운다(`local` 드라이버도 같다).
+- 배포 3번(`docker compose up -d app`)은 새 이미지가 생기면 앱 컨테이너를 다시 만들고, 운영 되돌리기(`--force-recreate`)도 다시 만든다. 그래서 기본값이면 앱 로그는 다음 배포까지만 남는다. 스테이징은 `develop`에 머지할 때마다 배포되므로 더 짧다.
+- 이 로그에는 관리자 신청 되돌리기의 처리 기록(`API_APPLICATION_REVERTED` 줄, `docs/api-spec-notes.md`)도 있다. DB에서는 그 처리 기록이 지워지므로, 기본값이면 다음 배포 뒤에는 누가 승인했다가 누가 되돌렸는지 확인할 곳이 없다.
+- 두 서버의 실제 드라이버는 확인하지 않았다. 서버에서 `docker info --format '{{.LoggingDriver}}'`(데몬 기본값)와 `docker inspect -f '{{.HostConfig.LogConfig.Type}}' $(docker compose ps -q app)`(떠 있는 앱 컨테이너)로 확인한다.
+- 배포를 넘어 남기려면 로그 드라이버를 `journald` 등으로 바꾸거나(데몬의 `/etc/docker/daemon.json` 또는 `compose.yml`의 `logging`) 로그 수집기를 둔다. 어느 쪽으로 할지는 배포 담당이 정하고, 이 저장소는 아직 바꾸지 않았다.
+  - `journald`로 바꾸면 되돌리기 줄만이 아니라 앱 로그 전체가 호스트 저널로 가서 컨테이너를 지워도 남는다. 앱 로그에는 요청의 이메일 같은 값이 섞일 수 있으므로, 저널을 읽을 수 있는 사용자(root, `systemd-journal`·`adm` 그룹)와 보존 기간(`journald.conf`의 `MaxRetentionSec`, `SystemMaxUse`)을 함께 정한다.
+- 정하기 전까지 되돌리기 기록을 남겨야 하면, 배포 전에 배포 폴더에서 `docker compose logs app | grep API_APPLICATION_REVERTED`로 그 줄만 따로 옮겨 둔다.
+
 ## 스키마
 
 `ddl-auto: validate`라 앱이 뜨기 전에 테이블이 있어야 한다. 마이그레이션 도구는 없다.
