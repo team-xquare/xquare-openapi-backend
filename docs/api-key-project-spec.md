@@ -152,7 +152,7 @@ DB에는 해시만 두므로 원문은 한 번만 보여 줄 수 있습니다.
   "serviceUrl": "https://example.com"
 }
 ```
-응답 `201`은 프로젝트 상세(`projectId`, `name`, `serviceUrl`, `createdAt`, `keyIssued: false`, `issuedAt`/`expiresAt`: null, `fields: []`)입니다.
+응답 `201`은 프로젝트 상세(`projectId`, `name`, `serviceUrl`, `createdAt`, `keyIssued: false`, `keyPrefix`/`issuedAt`/`expiresAt`: null, `fields: []`)입니다.
 
 `POST /projects/{projectId}/fields` 요청
 ```json
@@ -187,6 +187,7 @@ DB에는 해시만 두므로 원문은 한 번만 보여 줄 수 있습니다.
     "name": "급식 알리미",
     "serviceUrl": "https://example.com",
     "keyIssued": true,
+    "keyPrefix": "xq_ab12cd34",
     "issuedAt": "2026-11-24T10:00:00+09:00",
     "expiresAt": "2027-01-23T10:00:00+09:00",
     "fields": [
@@ -197,6 +198,7 @@ DB에는 해시만 두므로 원문은 한 번만 보여 줄 수 있습니다.
 ]
 ```
 - 키 원문은 목록에 내려 주지 않습니다(해시만 저장).
+- `keyPrefix`는 지금 키 원문의 앞 11글자(`xq_` + 8글자)로, 어떤 키인지 알아보는 데만 씁니다(사용 기록의 `keyPrefix`와 같은 값). 발급 전이거나 이 값을 저장하기 전에 발급한 키는 null이고, 재발급하면 채워집니다. 상세(`GET /projects/{projectId}`)와 등록·수정 응답에도 있습니다.
 
 ### 관리자
 
