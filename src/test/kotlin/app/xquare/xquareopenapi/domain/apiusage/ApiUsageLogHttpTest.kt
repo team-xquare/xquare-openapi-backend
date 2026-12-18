@@ -72,17 +72,23 @@ class ApiUsageLogHttpTest @Autowired constructor(
 
     @Test
     fun `정상 경로와 동등한 percent 인코딩 경로는 같은 템플릿으로 각각 한 번 기록한다`() {
+        // 급식 조회는 API 키 체인이 받으므로 분야와 상관없이 통과하는 ADMIN 토큰으로 부른다.
+        val admin = jwtProvider.generateAccessToken(1L, Role.ADMIN)
         jdbc.update("delete from api_usage_logs")
         for (path in listOf("/meals", "/%6Deals")) {
-            assertEquals(200, send("GET", path).statusCode())
+            assertEquals(200, send("GET", path, admin).statusCode())
         }
-        val rows = awaitRows(2)
-        assertEquals(listOf("/meals", "/meals"), rows.map { it["route"] })
-        assertTrue(rows.all { it["http_status"] == 200 })
+        // 인코딩한 경로도 키 체인이 받아 USER 토큰만으로는 열리지 않는다.
+        assertCode(send("GET", "/%6Deals", jwtProvider.generateAccessToken(2L, Role.USER)), 401, "INVALID_API_KEY")
+        val rows = awaitRows(3)
+        assertEquals(listOf("/meals", "/meals", "UNMAPPED"), rows.map { it["route"] })
+        assertEquals(listOf(200, 200, 401), rows.map { it["http_status"] })
     }
 
     @Test
     fun `기록 INSERT가 대기해도 마지막 업무 연결에서 급식을 읽고 HTTP 응답을 완료한다`() {
+        // ADMIN 토큰은 키 조회처럼 DB를 쓰지 않으므로 업무 연결은 급식 조회만 쓴다.
+        val admin = jwtProvider.generateAccessToken(1L, Role.ADMIN)
         jdbc.update("delete from api_usage_logs")
         jdbc.update(
             "insert into meals (meal_date, breakfast, lunch, dinner, edited_by_admin) values (?, ?, ?, ?, ?)",
@@ -94,7 +100,7 @@ class ApiUsageLogHttpTest @Autowired constructor(
                 dataSource.connection.use {
                     assertCode(send("GET", "/users/me"), 401, "INVALID_TOKEN")
                     assertTrue(entered.await(5, TimeUnit.SECONDS), "기록 워커가 DB의 INSERT에 도달해야 합니다")
-                    val response = send("GET", "/meals?startDate=2026-11-20&finishDate=2026-11-20")
+                    val response = send("GET", "/meals?startDate=2026-11-20&finishDate=2026-11-20", admin)
                     assertEquals(200, response.statusCode(), "기록을 해제하기 전에 업무 DB 조회가 성공해야 합니다")
                     assertEquals("격리 테스트 메뉴", json(response).path("meals").get(0).path("lunch").get(0).asString())
                     assertEquals(0, jdbc.queryForObject("select count(*) from api_usage_logs", Int::class.java))
@@ -393,7 +399,7 @@ class ApiUsageLogHttpTest @Autowired constructor(
         )
         jdbc.update("delete from api_usage_logs")
         assertEquals(404, send("GET", "/schedules/987654321", apiKey = API_KEY).statusCode())
-        assertEquals(200, send("GET", "/meals").statusCode())
+        assertEquals(200, send("GET", "/meals", admin).statusCode())
         assertEquals(401, send("GET", "/students/987654321").statusCode())
         val rows = awaitRows(3)
         assertEquals(listOf("/schedules/{scheduleId}", "/meals", "UNMAPPED"), rows.map { it["route"] })
@@ -432,7 +438,7 @@ class ApiUsageLogHttpTest @Autowired constructor(
             .method("OPTIONS", HttpRequest.BodyPublishers.noBody()).build()
         CLIENT.send(preflight, HttpResponse.BodyHandlers.ofString())
         assertEquals(200, send("GET", "$LIST?api=synthetic-search-term", admin).statusCode())
-        assertEquals(200, send("GET", "/meals").statusCode())
+        assertEquals(200, send("GET", "/meals", admin).statusCode())
         val rows = awaitRows(1)
         assertEquals(listOf("/meals"), rows.map { it["route"] })
     }
@@ -470,7 +476,7 @@ class ApiUsageLogHttpTest @Autowired constructor(
         jdbc.execute("alter table api_usage_logs rename to api_usage_logs_test_unavailable")
         try {
             observeSignals { events ->
-                assertEquals(200, send("GET", "/meals?unused=synthetic-query").statusCode())
+                assertEquals(200, send("GET", "/meals?unused=synthetic-query", admin).statusCode())
                 assertCode(send("GET", LIST, admin), 500, "INTERNAL_SERVER_ERROR")
                 assertSignal(events, "API_USAGE_LOG_WRITE_FAILED")
             }
@@ -478,7 +484,7 @@ class ApiUsageLogHttpTest @Autowired constructor(
             jdbc.execute("alter table api_usage_logs_test_unavailable rename to api_usage_logs")
         }
         jdbc.update("delete from api_usage_logs")
-        assertEquals(200, send("GET", "/meals").statusCode())
+        assertEquals(200, send("GET", "/meals", admin).statusCode())
         assertEquals(listOf("/meals"), awaitRows(1).map { it["route"] })
     }
 
@@ -530,37 +536,53 @@ class ApiUsageLogHttpTest @Autowired constructor(
     }
 
     @Test
-    fun `JWT 호출은 로그인한 사용자를 남기고 공개 조회는 PUBLIC 단계로 남긴다`() {
+    fun `JWT 호출은 로그인한 사용자를 남기고 급식 키 조회는 프로젝트와 키 접두사를 PUBLIC 단계로 남긴다`() {
         val admin = jwtProvider.generateAccessToken(1L, Role.ADMIN)
         val user = jwtProvider.generateAccessToken(42L, Role.USER)
         assertEquals(200, send("GET", LIST, admin).statusCode())
+        jdbc.update("delete from api_project_fields")
+        jdbc.update("delete from api_projects")
+        val mealKey = ApiKeySecret.generate()
+        val projectId = seedProject(ownerId = 43L, name = "급식 앱", rawKey = mealKey, fields = listOf("MEAL"))
+        val prefix = mealKey.take(11)
         jdbc.update("delete from api_usage_logs")
 
         assertEquals(200, send("GET", "/notices", user).statusCode())
         assertCode(send("GET", "/notices/876543210", user), 404, "NOTICE_NOT_FOUND")
         assertCode(send("POST", "/meals", user, "{}"), 403, "FORBIDDEN")
-        assertEquals(200, send("GET", "/meals").statusCode())
-        assertEquals(200, send("HEAD", "/meals").statusCode())
-        assertEquals(200, send("GET", "/meals", user).statusCode())
-        assertCode(send("GET", "/meals/not-a-number"), 400, "INVALID_INPUT")
+        assertEquals(200, send("GET", "/meals", apiKey = mealKey).statusCode())
+        assertEquals(200, send("HEAD", "/meals", apiKey = mealKey).statusCode())
+        // 급식도 키 체인이라 USER 토큰이나 키 없는 호출은 401이고, 키 체인의 토큰 필터는 ADMIN만 받으므로 사용자를 남기지 않는다.
+        assertCode(send("GET", "/meals", user), 401, "INVALID_API_KEY")
+        assertCode(send("GET", "/meals"), 401, "INVALID_API_KEY")
+        assertCode(send("GET", "/meals/not-a-number", apiKey = mealKey), 400, "INVALID_INPUT")
         assertCode(send("GET", "/notices", "invalid-token"), 401, "INVALID_TOKEN")
-        assertCode(send("GET", "/meals?startDate=2026-11-01&finishDate=2026-10-01"), 400, "INVALID_DATE_RANGE")
+        assertCode(send("GET", "/meals?startDate=2026-11-01&finishDate=2026-10-01", apiKey = mealKey), 400, "INVALID_DATE_RANGE")
+        assertCode(send("GET", "/timetables?grade=1&classNum=1", apiKey = mealKey), 403, "API_KEY_FIELD_FORBIDDEN")
+        // 동아리 로고는 키 없이 여는 공개 조회로 남는다.
+        val logo = send("GET", "/clubs/987654321/logo")
+        assertEquals(404, logo.statusCode())
 
-        val rows = awaitRows(9).map { listOf(it["route"], it["user_id"], it["project_id"], it["key_prefix"], it["error_code"], it["access_level"]) }
+        val rows = awaitRows(12).map { listOf(it["route"], it["user_id"], it["project_id"], it["key_prefix"], it["error_code"], it["access_level"]) }
         assertEquals(
             listOf(
                 listOf("/notices", 42L, null, null, null, null),
                 listOf("/notices/{noticeId}", 42L, null, null, "NOTICE_NOT_FOUND", null),
                 listOf("UNMAPPED", 42L, null, null, "FORBIDDEN", null),
-                listOf("/meals", null, null, null, null, "PUBLIC"),
-                listOf("/meals", null, null, null, null, "PUBLIC"),
-                listOf("/meals", 42L, null, null, null, "PUBLIC"),
-                listOf("/meals/{mealId}", null, null, null, "INVALID_INPUT", "PUBLIC"),
+                listOf("/meals", 43L, projectId, prefix, null, "PUBLIC"),
+                listOf("/meals", 43L, projectId, prefix, null, "PUBLIC"),
+                listOf("UNMAPPED", null, null, null, "INVALID_API_KEY", "PUBLIC"),
+                listOf("UNMAPPED", null, null, null, "INVALID_API_KEY", "PUBLIC"),
+                listOf("/meals/{mealId}", 43L, projectId, prefix, "INVALID_INPUT", "PUBLIC"),
                 listOf("UNMAPPED", null, null, null, "INVALID_TOKEN", null),
-                listOf("/meals", null, null, null, "INVALID_DATE_RANGE", "PUBLIC"),
+                listOf("/meals", 43L, projectId, prefix, "INVALID_DATE_RANGE", "PUBLIC"),
+                listOf("UNMAPPED", 43L, projectId, prefix, "API_KEY_FIELD_FORBIDDEN", "PUBLIC"),
+                listOf("/clubs/{clubId}/logo", null, null, null, json(logo).path("code").asString(), "PUBLIC"),
             ),
             rows,
         )
+        jdbc.update("delete from api_project_fields")
+        jdbc.update("delete from api_projects")
     }
 
     @Test
@@ -665,7 +687,7 @@ class ApiUsageLogHttpTest @Autowired constructor(
         assertEquals(200, send("HEAD", "$LIST/${ids[0]}", admin).statusCode())
 
         // 상세 조회는 관리자 조회라 사용 기록에 남기지 않는다.
-        assertEquals(200, send("GET", "/meals").statusCode())
+        assertEquals(200, send("GET", "/meals", admin).statusCode())
         val rows = awaitRows(4)
         assertEquals(4, rows.size)
         assertEquals("/meals", rows.last()["route"])

@@ -76,8 +76,8 @@ API 키 인증 자체(`ApiKeyAuthenticationFilter`, `X-API-Key` 검사·만료·
 
 | API | 핵심도 | 민감도 | 접근 | 이유 |
 |---|---|---|---|---|
-| `GET /meals` | 상 | 없음 | 없음 | 외부 개발자 대표 수요, 공개 API |
-| `GET /meals/{mealId}` | 상 | 없음 | 없음 | 급식 공개 조회 |
+| `GET /meals` | 상 | 없음 | 키(공개) | 외부 개발자 대표 수요, 공개 분야(신청 즉시 승인) |
+| `GET /meals/{mealId}` | 상 | 없음 | 키(공개) | 급식 단건 조회 |
 | `POST /meals` | 하 | 없음 | ADMIN | 기준 데이터 관리 |
 | `PATCH /meals/{mealId}` | 하 | 없음 | ADMIN | 기준 데이터 관리 |
 
@@ -85,7 +85,7 @@ API 키 인증 자체(`ApiKeyAuthenticationFilter`, `X-API-Key` 검사·만료·
 
 | API | 핵심도 | 민감도 | 접근 | 이유 |
 |---|---|---|---|---|
-| `GET /timetables` | 상 | 없음 | 없음 | 외부 개발자 대표 수요, 공개 API |
+| `GET /timetables` | 상 | 없음 | 키(공개) | 외부 개발자 대표 수요, 공개 분야(신청 즉시 승인) |
 
 ### 학사 일정
 

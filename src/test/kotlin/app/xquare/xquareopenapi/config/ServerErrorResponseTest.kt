@@ -36,7 +36,9 @@ class ServerErrorResponseTest @Autowired constructor(
         doThrow(IllegalStateException("secret-internal-detail")).`when`(getMealsUseCase)
             .execute(any(MealSearchRequest::class.java) ?: MealSearchRequest())
 
-        val response = get("/meals?startDate=2026-12-01&finishDate=2026-12-02")
+        // 급식 조회는 API 키 체인이 받으므로 분야와 상관없이 통과하는 ADMIN 토큰으로 부른다.
+        val admin = "Bearer ${jwtProvider.generateAccessToken(1L, Role.ADMIN)}"
+        val response = send(HttpRequest.newBuilder(uri("/meals?startDate=2026-12-01&finishDate=2026-12-02")).header("Authorization", admin).GET())
 
         assertEquals(500, response.statusCode())
         assertEquals(
@@ -61,8 +63,6 @@ class ServerErrorResponseTest @Autowired constructor(
         assertTrue(notAllowed.body().contains("\"timestamp\""), notAllowed.body())
         assertFalse(notAllowed.body().contains("INTERNAL_SERVER_ERROR"))
     }
-
-    private fun get(path: String) = send(HttpRequest.newBuilder(uri(path)).GET())
 
     private fun uri(path: String) = URI("http://localhost:$port$path")
 
