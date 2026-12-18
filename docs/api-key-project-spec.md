@@ -207,9 +207,11 @@ DB에는 해시만 두므로 원문은 한 번만 보여 줄 수 있습니다.
 | GET | `/admin/api-applications/{applicationId}` | 상세 (신청자, 프로젝트, 목적) |
 | POST | `/admin/api-applications/{applicationId}/approve` | 승인. 상태만 바꿉니다(키는 첫 분야 신청 때 이미 발급, 원문은 응답에 없음) |
 | POST | `/admin/api-applications/{applicationId}/reject` | 반려. 요청 `{ "reason": "..." }` (1~200자) |
+| POST | `/admin/api-applications/{applicationId}/revert` | 처리 되돌리기(12/18). 관리자가 승인·반려한 신청을 대기(`PENDING`)로 되돌리고 처리 기록(`decidedAt`·`decidedBy`)과 반려 사유를 지웁니다. 다시 처리할 때는 승인·반려를 씁니다. 지운 처리 기록과 되돌린 관리자는 서버 앱 로그(`API_APPLICATION_REVERTED`)에만 남습니다 |
 
 - 여기서 `applicationId`는 `api_project_fields.id`입니다.
 - `PENDING`이 아닌 신청을 승인·반려하면 `409 APPLICATION_ALREADY_DECIDED`.
+- 대기 중인 신청을 되돌리면 `409 APPLICATION_NOT_DECIDED`, 관리자가 처리하지 않은 자동 승인(공개·교내 분야)을 되돌리면 `409 APPLICATION_NOT_REVERTIBLE`.
 
 ### 에러 코드 (신규·변경)
 
@@ -226,6 +228,8 @@ DB에는 해시만 두므로 원문은 한 번만 보여 줄 수 있습니다.
 | `APPLICATION_NOT_PENDING` | 409 | 승인 대기가 아닌 신청을 취소함(11/27 추가) |
 | `APPLICATION_NOT_FOUND` | 404 | 없는 신청 |
 | `APPLICATION_ALREADY_DECIDED` | 409 | 이미 처리된 신청 |
+| `APPLICATION_NOT_DECIDED` | 409 | 아직 처리되지 않은(대기 중) 신청을 되돌림(12/18 추가) |
+| `APPLICATION_NOT_REVERTIBLE` | 409 | 관리자가 처리하지 않은 자동 승인 신청을 되돌림(12/18 추가) |
 
 ## 6. 결정 이력
 

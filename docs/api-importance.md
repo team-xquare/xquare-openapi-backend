@@ -70,6 +70,7 @@ API 키 인증 자체(`ApiKeyAuthenticationFilter`, `X-API-Key` 검사·만료·
 | `GET /admin/api-applications/{applicationId}` | 중 | 높음 | ADMIN | 승인 판단용. 신청자 아이디·실명·이메일·학번 응답 |
 | `POST /admin/api-applications/{applicationId}/approve` | 중 | 높음 | ADMIN | 제한 분야 키 발급에 필요한 운영 흐름. 응답이 상세와 같음 |
 | `POST /admin/api-applications/{applicationId}/reject` | 중 | 높음 | ADMIN | 운영 흐름. 응답이 상세와 같음, 요청에 반려 사유 |
+| `POST /admin/api-applications/{applicationId}/revert` | 중 | 높음 | ADMIN | 승인·반려를 대기로 되돌리는 운영 흐름. 응답이 상세와 같음. DB 처리 기록을 지우고 앱 로그에만 남김 |
 | `GET /admin/api-usage-logs` | 중 | 없음 | ADMIN | 사용량·오류 파악. 메서드·경로 템플릿·상태·시간만 저장 |
 
 ### 급식

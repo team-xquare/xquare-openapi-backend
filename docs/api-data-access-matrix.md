@@ -125,7 +125,7 @@
 | `POST /projects`, `GET /projects`, `GET /projects/{projectId}`, `PATCH /projects/{projectId}`, `DELETE /projects/{projectId}` | 로그인 JWT (USER/ADMIN), 본인 프로젝트만 |
 | `POST /projects/{projectId}/fields`, `DELETE /projects/{projectId}/fields/{field}` | 로그인 JWT. 신청은 교내·제한 분야가 있으면 `emailVerifiedToken` 필요 |
 | `POST /projects/{projectId}/api-key/renew`, `POST /projects/{projectId}/api-key/reissue` | 로그인 JWT + `emailVerifiedToken` |
-| `GET /admin/api-applications`, `GET /admin/api-applications/{applicationId}`, `POST /admin/api-applications/{applicationId}/approve`, `POST /admin/api-applications/{applicationId}/reject` | ADMIN JWT |
+| `GET /admin/api-applications`, `GET /admin/api-applications/{applicationId}`, `POST /admin/api-applications/{applicationId}/approve`, `POST /admin/api-applications/{applicationId}/reject`, `POST /admin/api-applications/{applicationId}/revert` | ADMIN JWT |
 
 ## API 사용 기록
 

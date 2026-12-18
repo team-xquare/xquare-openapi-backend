@@ -36,6 +36,8 @@ enum class ErrorCode(
     API_KEY_NOT_ISSUED(HttpStatus.CONFLICT, "아직 발급된 API 키가 없습니다. 분야를 신청하면 키가 발급됩니다."),
     APPLICATION_NOT_FOUND(HttpStatus.NOT_FOUND, "존재하지 않는 신청입니다."),
     APPLICATION_ALREADY_DECIDED(HttpStatus.CONFLICT, "이미 처리된 신청입니다."),
+    APPLICATION_NOT_DECIDED(HttpStatus.CONFLICT, "아직 처리되지 않은 신청입니다."),
+    APPLICATION_NOT_REVERTIBLE(HttpStatus.CONFLICT, "관리자가 처리하지 않은 신청은 되돌릴 수 없습니다."),
     FIELD_ALREADY_APPLIED(HttpStatus.CONFLICT, "이미 신청했거나 승인된 분야입니다."),
     APPLICATION_NOT_PENDING(HttpStatus.CONFLICT, "승인 대기 중인 신청만 취소할 수 있습니다."),
     INVALID_DATE_RANGE(HttpStatus.BAD_REQUEST, "조회 기간이 올바르지 않습니다."),
