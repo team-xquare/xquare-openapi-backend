@@ -5165,6 +5165,7 @@ components:
       - name
       - serviceUrl
       - keyIssued
+      - keyPrefix
       - issuedAt
       - expiresAt
       - fields
@@ -5185,6 +5186,13 @@ components:
         keyIssued:
           type: boolean
           description: 키가 발급됐는지(첫 분야 신청 전이면 false)
+        keyPrefix:
+          type:
+          - string
+          - 'null'
+          maxLength: 11
+          description: 지금 키 원문의 앞 11글자(xq_ + 8글자, 사용 기록의 keyPrefix와 같은 형식). 원문은 보여 주지 않는다. 발급 전이거나 이 값을 저장하기 전에 발급한 키면 null이고 재발급하면 채워진다
+          example: xq_ab12cd34
         issuedAt:
           type:
           - string
@@ -5212,6 +5220,7 @@ components:
       - serviceUrl
       - createdAt
       - keyIssued
+      - keyPrefix
       - issuedAt
       - expiresAt
       - fields
@@ -5235,6 +5244,13 @@ components:
           example: '2026-11-24T10:00:00+09:00'
         keyIssued:
           type: boolean
+        keyPrefix:
+          type:
+          - string
+          - 'null'
+          maxLength: 11
+          description: 지금 키 원문의 앞 11글자. 목록과 같은 규칙(발급 전이거나 이 값을 저장하기 전에 발급한 키면 null)
+          example: xq_ab12cd34
         issuedAt:
           type:
           - string

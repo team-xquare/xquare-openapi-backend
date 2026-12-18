@@ -1,5 +1,6 @@
 package app.xquare.xquareopenapi.domain.apikey
 
+import app.xquare.xquareopenapi.domain.apiusage.ApiUsageLog
 import jakarta.persistence.Column
 import jakarta.persistence.Entity
 import jakarta.persistence.GeneratedValue
@@ -39,6 +40,12 @@ class ApiProject(
     var keyHash: String? = null
         protected set
 
+    // 지금 키 원문의 앞 11글자("xq_" + 8글자). 사용 기록의 key_prefix와 같은 형식이라 어떤 키인지 알아보는 데만 쓴다(원문 복원 불가).
+    // 이 열이 생기기 전에 발급한 키는 해시에서 되살릴 수 없어 null이고, 재발급하면 채워진다.
+    @Column(name = "key_prefix", length = KEY_PREFIX_LENGTH)
+    var keyPrefix: String? = null
+        protected set
+
     // 지금 키 값을 발급한 시각. 재발급하면 바뀐다.
     @Column(name = "issued_at")
     var issuedAt: LocalDateTime? = null
@@ -76,6 +83,7 @@ class ApiProject(
     fun issueKey(now: LocalDateTime): String {
         val rawKey = ApiKeySecret.generate()
         keyHash = ApiKeySecret.hash(rawKey)
+        keyPrefix = rawKey.take(KEY_PREFIX_LENGTH)
         issuedAt = now
         expiresAt = now.plusDays(KEY_LIFETIME_DAYS)
         return rawKey
@@ -91,6 +99,9 @@ class ApiProject(
     companion object {
         const val USER_ID_NAME_UNIQUE_CONSTRAINT = "uk_api_projects_user_id_name"
         const val KEY_HASH_UNIQUE_CONSTRAINT = "uk_api_projects_key_hash"
+
+        // 키 앞부분 길이. 사용 기록(ApiUsageLog.key_prefix)과 같은 값이어야 두 화면의 앞자리가 맞는다.
+        const val KEY_PREFIX_LENGTH = ApiUsageLog.KEY_PREFIX_MAX_LENGTH
 
         // 키를 발급·재발급·갱신한 뒤 쓸 수 있는 기간(일)
         const val KEY_LIFETIME_DAYS = 60L

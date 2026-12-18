@@ -50,6 +50,8 @@ class GetMyProjectsTest @Autowired constructor(
             jsonPath("$[0].projectId") { value(issued.id!!) }
             jsonPath("$[0].name") { value("급식 알리미") }
             jsonPath("$[0].keyIssued") { value(true) }
+            // 픽스처 원문 xq_first는 11글자보다 짧아 그대로가 앞자리다.
+            jsonPath("$[0].keyPrefix") { value("xq_first") }
             jsonPath("$[0].issuedAt") { value("2026-11-24T10:00:00+09:00") }
             jsonPath("$[0].expiresAt") { value("2027-01-23T10:00:00+09:00") }
             jsonPath("$[0].fields.length()") { value(2) }
@@ -66,9 +68,28 @@ class GetMyProjectsTest @Autowired constructor(
             jsonPath("$[0].keyHash") { doesNotExist() }
             jsonPath("$[1].name") { value("선생님 찾기") }
             jsonPath("$[1].keyIssued") { value(false) }
+            jsonPath("$[1].keyPrefix") { value(nullValue()) }
             jsonPath("$[1].issuedAt") { value(nullValue()) }
             jsonPath("$[1].expiresAt") { value(nullValue()) }
             jsonPath("$[1].fields[0].status") { value("PENDING") }
+        }
+    }
+
+    @Test
+    fun `키를 발급한 프로젝트는 목록과 상세에 키 원문의 앞 11글자를 보여 주고 원문은 주지 않는다`() {
+        val project = ApiProject(USER_ID, "앞자리 확인", LocalDateTime.of(2026, 12, 18, 9, 0))
+        val rawKey = project.issueKey(LocalDateTime.of(2026, 12, 18, 9, 0))
+        projectRepository.save(project)
+
+        mockMvc.get("/projects") { header("Authorization", "Bearer $userToken") }.andExpect {
+            status { isOk() }
+            jsonPath("$[0].keyPrefix") { value(rawKey.substring(0, 11)) }
+            content { string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString(rawKey))) }
+        }
+        mockMvc.get("/projects/${project.id}") { header("Authorization", "Bearer $userToken") }.andExpect {
+            status { isOk() }
+            jsonPath("$.keyPrefix") { value(rawKey.substring(0, 11)) }
+            content { string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString(rawKey))) }
         }
     }
 
@@ -96,6 +117,7 @@ class GetMyProjectsTest @Autowired constructor(
             jsonPath("$.purpose") { doesNotExist() }
             jsonPath("$.createdAt") { value("2026-11-24T09:30:00+09:00") }
             jsonPath("$.keyIssued") { value(false) }
+            jsonPath("$.keyPrefix") { value(nullValue()) }
             jsonPath("$.issuedAt") { value(nullValue()) }
             jsonPath("$.expiresAt") { value(nullValue()) }
             jsonPath("$.fields[0].field") { value("STUDENT") }

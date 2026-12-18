@@ -160,7 +160,7 @@ DB에는 해시만 두므로 원문은 한 번만 보여 줄 수 있습니다.
   "serviceUrl": "https://example.com"
 }
 ```
-응답 `201`은 프로젝트 상세(`projectId`, `name`, `serviceUrl`, `createdAt`, `keyIssued: false`, `issuedAt`/`expiresAt`: null, `fields: []`)입니다.
+응답 `201`은 프로젝트 상세(`projectId`, `name`, `serviceUrl`, `createdAt`, `keyIssued: false`, `keyPrefix`/`issuedAt`/`expiresAt`: null, `fields: []`)입니다.
 
 `POST /projects/{projectId}/fields` 요청
 ```json
@@ -195,6 +195,7 @@ DB에는 해시만 두므로 원문은 한 번만 보여 줄 수 있습니다.
     "name": "급식 알리미",
     "serviceUrl": "https://example.com",
     "keyIssued": true,
+    "keyPrefix": "xq_ab12cd34",
     "issuedAt": "2026-11-24T10:00:00+09:00",
     "expiresAt": "2027-01-23T10:00:00+09:00",
     "fields": [
