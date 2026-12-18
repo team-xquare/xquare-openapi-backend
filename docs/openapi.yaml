@@ -1180,6 +1180,14 @@ paths:
           minimum: 0
           maximum: 9
           example: 3
+      - name: studentNumber
+        in: query
+        required: false
+        description: 검색할 학번 앞자리. 숫자 1~4자리. `2`는 2학년, `21`은 2학년 1반, `2103`은 학번 2103 하나. 다른 조건과 AND로 묶는다.
+        schema:
+          type: string
+          pattern: ^[0-9]{1,4}$
+          example: '21'
       - &id002
         name: page
         in: query

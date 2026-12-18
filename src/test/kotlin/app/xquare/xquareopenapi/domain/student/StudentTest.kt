@@ -290,6 +290,34 @@ class StudentTest @Autowired constructor(
     }
 
     @Test
+    fun `학번 앞자리로 찾는다`() {
+        listOf(1999, 2000, 2099, 2100, 2103, 2199, 2200, 3103).forEach { save(it) }
+
+        expectStudentNumbers("studentNumber=2", 2000, 2099, 2100, 2103, 2199, 2200)
+        expectStudentNumbers("studentNumber=21", 2100, 2103, 2199)
+        expectStudentNumbers("studentNumber=210", 2100, 2103)
+        expectStudentNumbers("studentNumber=2103", 2103)
+        expectStudentNumbers("studentNumber=0021")
+        // 다른 조건과는 AND로 묶는다.
+        expectStudentNumbers("studentNumber=2&classNum=1", 2100, 2103, 2199)
+        expectStudentNumbers("studentNumber=21&grade=3")
+    }
+
+    @Test
+    fun `학번 앞자리가 숫자 1~4자리가 아니면 INVALID_INPUT`() {
+        listOf("21a", "21031", "-1", "2 1").forEach { value ->
+            mockMvc.get("/students") {
+                apiKey()
+                param("studentNumber", value)
+            }.andExpect {
+                status { isBadRequest() }
+                jsonPath("$.code") { value("INVALID_INPUT") }
+                jsonPath("$.message") { value(containsString("studentNumber")) }
+            }
+        }
+    }
+
+    @Test
     fun `이름의 %, _, !는 와일드카드가 아닌 글자 그대로 찾는다`() {
         save(1101, name = "김%준")
         save(1102, name = "김_준")
@@ -563,7 +591,8 @@ class StudentTest @Autowired constructor(
             apiKey()
         }.andExpect {
             status { isOk() }
-            jsonPath("$.content[*].studentNumber") { value(contains(*expected.toTypedArray())) }
+            // contains()는 빈 목록을 받지 않아서, 결과가 없을 때는 개수만 본다.
+            if (expected.isNotEmpty()) jsonPath("$.content[*].studentNumber") { value(contains(*expected.toTypedArray())) }
             jsonPath("$.totalCount") { value(expected.size) }
         }
     }
