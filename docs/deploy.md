@@ -133,15 +133,24 @@ compose의 모든 서비스가 `restart: unless-stopped`라 서버가 재부팅�
 
 ## 앱 로그 보존
 
-앱 로그는 표준 출력으로만 나간다(로그 설정이 없어 Spring Boot 기본 콘솔 로그, INFO 이상). 파일로 쓰지 않는다.
+앱 로그는 표준 출력으로만 나간다(로그 설정이 없어 Spring Boot 기본 콘솔 로그, INFO 이상). 파일로 쓰지 않는다. `compose.yml`이 `app`의 로그 드라이버를 `journald`로 정해(태그 `xquare-openapi-backend-app`), 앱 로그는 호스트의 systemd 저널로 간다. MySQL·Redis는 서버 Docker 기본 드라이버 그대로다.
 
-- `compose.yml`에는 `logging` 설정이 없어 서버 Docker 데몬의 기본 로그 드라이버를 쓴다. Docker 기본값은 `json-file`이고, 이 방식은 로그를 컨테이너마다 저장해 컨테이너를 지우면 함께 지운다(`local` 드라이버도 같다).
-- 배포 3번(`docker compose up -d app`)은 새 이미지가 생기면 앱 컨테이너를 다시 만들고, 운영 되돌리기(`--force-recreate`)도 다시 만든다. 그래서 기본값이면 앱 로그는 다음 배포까지만 남는다. 스테이징은 `develop`에 머지할 때마다 배포되므로 더 짧다.
-- 이 로그에는 관리자 신청 되돌리기의 처리 기록(`API_APPLICATION_REVERTED` 줄, `docs/api-spec-notes.md`)도 있다. DB에서는 그 처리 기록이 지워지므로, 기본값이면 다음 배포 뒤에는 누가 승인했다가 누가 되돌렸는지 확인할 곳이 없다.
-- 두 서버의 실제 드라이버는 확인하지 않았다. 서버에서 `docker info --format '{{.LoggingDriver}}'`(데몬 기본값)와 `docker inspect -f '{{.HostConfig.LogConfig.Type}}' $(docker compose ps -q app)`(떠 있는 앱 컨테이너)로 확인한다.
-- 배포를 넘어 남기려면 로그 드라이버를 `journald` 등으로 바꾸거나(데몬의 `/etc/docker/daemon.json` 또는 `compose.yml`의 `logging`) 로그 수집기를 둔다. 어느 쪽으로 할지는 배포 담당이 정하고, 이 저장소는 아직 바꾸지 않았다.
-  - `journald`로 바꾸면 되돌리기 줄만이 아니라 앱 로그 전체가 호스트 저널로 가서 컨테이너를 지워도 남는다. 앱 로그에는 요청의 이메일 같은 값이 섞일 수 있으므로, 저널을 읽을 수 있는 사용자(root, `systemd-journal`·`adm` 그룹)와 보존 기간(`journald.conf`의 `MaxRetentionSec`, `SystemMaxUse`)을 함께 정한다.
-- 정하기 전까지 되돌리기 기록을 남겨야 하면, 배포 전에 배포 폴더에서 `docker compose logs app | grep API_APPLICATION_REVERTED`로 그 줄만 따로 옮겨 둔다.
+- 왜: Docker 기본 드라이버 `json-file`(그리고 `local`)은 로그를 컨테이너마다 저장해 컨테이너를 지우면 함께 지운다. 배포 3번(`docker compose up -d app`)은 새 이미지가 생기면 앱 컨테이너를 다시 만들고 운영 되돌리기(`--force-recreate`)도 다시 만들므로, 그대로면 앱 로그가 다음 배포까지만 남았다. 이 로그에는 관리자 신청 되돌리기의 처리 기록(`API_APPLICATION_REVERTED` 줄, `docs/api-spec-notes.md`)이 있고 DB에서는 그 기록이 지워지므로, 배포를 넘어 남겨야 한다.
+- 저널은 컨테이너 밖(호스트)에 있어 컨테이너를 지우거나 다시 만들어도 줄이 남는다. 얼마나 남는지는 호스트 `/etc/systemd/journald.conf`가 정한다. 기본은 기간 제한이 없고(`MaxRetentionSec=0`) 디스크 사용량으로만 지운다(`SystemMaxUse`, 기본은 파일 시스템의 10%, 최대 4G). 이 디스크는 MySQL과 같으므로 필요하면 `SystemMaxUse`나 `MaxRetentionSec`를 정해 둔다.
+- 저널이 디스크에 남으려면 `/var/log/journal`이 있어야 한다. 없으면(`Storage=auto`에서 메모리의 `/run/log/journal`만 쓰는 경우) 서버를 재부팅할 때 지워진다. `ls -d /var/log/journal`로 폴더가 있는지 본다.
+- 보는 법:
+  - 지금 떠 있는 컨테이너: 배포 폴더에서 `docker compose logs app`(journald 드라이버도 `docker logs`로 읽힌다). 지금 컨테이너의 줄만 나온다.
+  - 이전 컨테이너까지: `journalctl -t xquare-openapi-backend-app`(태그는 `SYSLOG_IDENTIFIER`·`CONTAINER_TAG`로 들어간다). 시간 범위는 `--since '2026-12-18 09:00'`, 되돌리기 줄만은 `journalctl -t xquare-openapi-backend-app | grep API_APPLICATION_REVERTED`.
+- 저널을 읽을 수 있는 사용자는 root와 `systemd-journal`·`adm`·`wheel` 그룹이다. 앱 로그에는 요청의 이메일 같은 값이 섞일 수 있고 저널에는 호스트의 다른 로그도 있으므로, 이 그룹에 사람을 넣을 때 주의한다. `runner` 사용자는 넣을 필요가 없다(`docker` 그룹이라 `docker compose logs app`으로 지금 컨테이너 로그는 읽는다).
+- `/var/log/syslog` 사본: Ubuntu 기본 설정이면 journald가 받은 줄을 rsyslog로도 넘긴다(`/usr/lib/systemd/journald.conf.d/syslog.conf`의 `ForwardToSyslog=yes`). rsyslog 기본 규칙(`/etc/rsyslog.d/50-default.conf`의 `*.*;auth,authpriv.none -/var/log/syslog`)이 그 줄을 `/var/log/syslog`(`syslog:adm`, `0640`)에 쓰고, logrotate(`/etc/logrotate.d/rsyslog`)가 매주 돌려 4개를 남긴다(크기 제한 없음). 그래서 되돌리기 줄을 포함한 앱 로그 전체가 저널과 별도로 4~5주 남고, 위의 `journald.conf` 보존 설정을 줄여도 이 사본은 줄지 않는다. 읽을 수 있는 쪽은 `adm` 그룹과 `syslog` 사용자다.
+  - 두 서버의 실제 설정은 확인하지 않았다. 서버에서 `systemctl is-active rsyslog`와 `systemd-analyze cat-config systemd/journald.conf | grep -i ForwardToSyslog`로 본다(`active`이고 `ForwardToSyslog=yes`면 사본이 남는다). 이 설정을 배포한 뒤에는 `sudo grep -c xquare-openapi-backend-app /var/log/syslog`로 실제로 쌓이는지 본다.
+  - 사본을 원치 않으면 서버의 `/etc/rsyslog.d/`에 기본 규칙보다 앞 번호 파일(예: `10-xquare-openapi-backend.conf`)로 `:programname, isequal, "xquare-openapi-backend-app" stop`을 두고 rsyslog를 다시 시작한다. 서버 설정이라 배포 담당이 정하고, 이 규칙은 돌려 보지 않았다.
+- 속도 제한: journald는 서비스마다 일정 시간에 받을 줄 수를 제한하고(`RateLimitIntervalSec`·`RateLimitBurst`, 기본 30초에 10000줄이며 남은 디스크 공간에 따라 몇 배로 늘어난다), 넘으면 그 구간의 나머지 줄을 버린다. journald 드라이버를 쓰는 컨테이너(이 저장소에서는 앱)의 로그는 dockerd가 저널로 보내므로 `docker.service` 하나의 한도로 센다(서버의 다른 컨테이너가 journald 드라이버를 쓰면 그것도 같은 한도에 든다). 평소 앱 로그 양은 측정하지 않았다.
+  - 한계: 로그인 없이 부를 수 있는 API의 실패 로그로 이 한도를 넘기면 그 구간에 커밋된 되돌리기의 `API_APPLICATION_REVERTED` 줄도 버려진다. 예를 들어 지금 `GET /timetables`는 키 없이 열려 있고, 나이스가 실패하는 동안에는 실패를 캐시하지 않고 요청마다 예외 스택 전체를 WARN으로 남겨(`GetTimetableUseCase`) 요청 하나가 여러 줄이 된다. 같은 흐름이 오래 이어지면 저널 상한(`SystemMaxUse`)을 채워 오래된 되돌리기 줄이 먼저 지워질 수도 있다. 대책(서버의 `RateLimitIntervalSec`·`RateLimitBurst` 조정, 공개 API 실패 로그를 한 줄로 줄이고 실패도 잠깐 캐시하기, 되돌리기 기록을 DB 처리 이력 테이블로 남기기)은 이 설정 변경의 범위 밖이다. 줄 수와 요청 수는 측정하지 않았다.
+- 호스트에서 저널을 쓸 수 없으면 앱 컨테이너가 뜨지 못한다(Docker가 `journald is not enabled on this host`로 거부). `docker info --format '{{.Plugins.Log}}'`의 목록은 Linux dockerd면 늘 `journald`를 보여 주므로 이 확인이 되지 않는다. 새 서버를 준비하거나 이 설정을 처음 배포하기 전에, 서버에 이미 있는 이미지로 같은 드라이버를 한 번 띄워 본다. 둘 중 하나라도 실패하면 이 설정을 배포하지 않는다.
+  1. `docker run --rm --log-driver journald --log-opt tag=xq-journald-check redis:7-alpine echo ok`가 `ok`를 출력하고 끝나는지.
+  2. `journalctl -t xq-journald-check -n 1 --no-pager`(저널 읽기 권한이 없으면 `sudo`)에 `ok` 줄이 보이는지.
+- 운영 되돌리기는 이전 커밋의 `compose.yml`로 컨테이너를 다시 만드므로, 이 설정이 들어오기 전 커밋으로 되돌리면 그동안은 다시 서버 기본 드라이버로 남는다.
 
 ## 스키마
 
