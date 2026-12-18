@@ -110,7 +110,7 @@
 
 | API | 요청 필드 | 성공 응답 필드 | 현재 접근 | 변경 예정 |
 |---|---|---|---|---|
-| `GET /notices` | `query:page`, `query:size` | `notices[].id`, `notices[].title`, `notices[].author`, `notices[].createdAt`, `notices[].updatedAt`, `page`, `size`, `totalCount`, `totalPage` | 로그인 JWT (USER/ADMIN) | — |
+| `GET /notices` | `query:keyword`, `query:page`, `query:size` | `notices[].id`, `notices[].title`, `notices[].author`, `notices[].createdAt`, `notices[].updatedAt`, `page`, `size`, `totalCount`, `totalPage` | 로그인 JWT (USER/ADMIN) | — |
 | `POST /notices` | `body:title`, `body:content` | `message`, `header:Location` | ADMIN JWT | — |
 | `GET /notices/{noticeId}` | `path:noticeId` | `id`, `title`, `content`, `author`, `createdAt`, `updatedAt` | 로그인 JWT (USER/ADMIN) | — |
 | `PATCH /notices/{noticeId}` | `path:noticeId`, `body:title`, `body:content` | `message` | ADMIN JWT | — |
