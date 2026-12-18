@@ -454,6 +454,7 @@ paths:
                 serviceUrl: https://meal.example.com
                 createdAt: '2026-11-24T10:00:00+09:00'
                 keyIssued: false
+                keyPrefix: null
                 issuedAt: null
                 expiresAt: null
                 fields: []
@@ -520,6 +521,7 @@ paths:
                 name: 급식 알리미
                 serviceUrl: https://meal.example.com
                 keyIssued: true
+                keyPrefix: xq_ab12cd34
                 issuedAt: '2026-11-24T10:00:00+09:00'
                 expiresAt: '2027-01-23T10:00:00+09:00'
                 fields:
