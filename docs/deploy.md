@@ -142,8 +142,14 @@ compose의 모든 서비스가 `restart: unless-stopped`라 서버가 재부팅�
   - 지금 떠 있는 컨테이너: 배포 폴더에서 `docker compose logs app`(journald 드라이버도 `docker logs`로 읽힌다). 지금 컨테이너의 줄만 나온다.
   - 이전 컨테이너까지: `journalctl -t xquare-openapi-backend-app`(태그는 `SYSLOG_IDENTIFIER`·`CONTAINER_TAG`로 들어간다). 시간 범위는 `--since '2026-12-18 09:00'`, 되돌리기 줄만은 `journalctl -t xquare-openapi-backend-app | grep API_APPLICATION_REVERTED`.
 - 저널을 읽을 수 있는 사용자는 root와 `systemd-journal`·`adm`·`wheel` 그룹이다. 앱 로그에는 요청의 이메일 같은 값이 섞일 수 있고 저널에는 호스트의 다른 로그도 있으므로, 이 그룹에 사람을 넣을 때 주의한다. `runner` 사용자는 넣을 필요가 없다(`docker` 그룹이라 `docker compose logs app`으로 지금 컨테이너 로그는 읽는다).
-- journald는 서비스마다 30초에 10000줄(`RateLimitIntervalSec`·`RateLimitBurst` 기본값)을 넘으면 그 구간의 나머지를 버린다. 컨테이너 로그는 dockerd가 저널로 보내므로 `docker.service`의 한도로 센다. 평소 앱 로그 양은 이보다 훨씬 적을 것으로 보지만 측정하지는 않았다.
-- 호스트에 systemd-journald가 없으면 앱 컨테이너가 뜨지 못한다(Docker가 `journald is not enabled on this host`로 거부). 새 서버를 준비하거나 이 설정을 처음 배포하기 전에 `systemctl is-active systemd-journald`가 `active`이고 `docker info --format '{{.Plugins.Log}}'`에 `journald`가 있는지 본다.
+- `/var/log/syslog` 사본: Ubuntu 기본 설정이면 journald가 받은 줄을 rsyslog로도 넘긴다(`/usr/lib/systemd/journald.conf.d/syslog.conf`의 `ForwardToSyslog=yes`). rsyslog 기본 규칙(`/etc/rsyslog.d/50-default.conf`의 `*.*;auth,authpriv.none -/var/log/syslog`)이 그 줄을 `/var/log/syslog`(`syslog:adm`, `0640`)에 쓰고, logrotate(`/etc/logrotate.d/rsyslog`)가 매주 돌려 4개를 남긴다(크기 제한 없음). 그래서 되돌리기 줄을 포함한 앱 로그 전체가 저널과 별도로 4~5주 남고, 위의 `journald.conf` 보존 설정을 줄여도 이 사본은 줄지 않는다. 읽을 수 있는 쪽은 `adm` 그룹과 `syslog` 사용자다.
+  - 두 서버의 실제 설정은 확인하지 않았다. 서버에서 `systemctl is-active rsyslog`와 `systemd-analyze cat-config systemd/journald.conf | grep -i ForwardToSyslog`로 본다(`active`이고 `ForwardToSyslog=yes`면 사본이 남는다). 이 설정을 배포한 뒤에는 `sudo grep -c xquare-openapi-backend-app /var/log/syslog`로 실제로 쌓이는지 본다.
+  - 사본을 원치 않으면 서버의 `/etc/rsyslog.d/`에 기본 규칙보다 앞 번호 파일(예: `10-xquare-openapi-backend.conf`)로 `:programname, isequal, "xquare-openapi-backend-app" stop`을 두고 rsyslog를 다시 시작한다. 서버 설정이라 배포 담당이 정하고, 이 규칙은 돌려 보지 않았다.
+- 속도 제한: journald는 서비스마다 일정 시간에 받을 줄 수를 제한하고(`RateLimitIntervalSec`·`RateLimitBurst`, 기본 30초에 10000줄이며 남은 디스크 공간에 따라 몇 배로 늘어난다), 넘으면 그 구간의 나머지 줄을 버린다. journald 드라이버를 쓰는 컨테이너(이 저장소에서는 앱)의 로그는 dockerd가 저널로 보내므로 `docker.service` 하나의 한도로 센다(서버의 다른 컨테이너가 journald 드라이버를 쓰면 그것도 같은 한도에 든다). 평소 앱 로그 양은 측정하지 않았다.
+  - 한계: 로그인 없이 부를 수 있는 API의 실패 로그로 이 한도를 넘기면 그 구간에 커밋된 되돌리기의 `API_APPLICATION_REVERTED` 줄도 버려진다. 예를 들어 지금 `GET /timetables`는 키 없이 열려 있고, 나이스가 실패하는 동안에는 실패를 캐시하지 않고 요청마다 예외 스택 전체를 WARN으로 남겨(`GetTimetableUseCase`) 요청 하나가 여러 줄이 된다. 같은 흐름이 오래 이어지면 저널 상한(`SystemMaxUse`)을 채워 오래된 되돌리기 줄이 먼저 지워질 수도 있다. 대책(서버의 `RateLimitIntervalSec`·`RateLimitBurst` 조정, 공개 API 실패 로그를 한 줄로 줄이고 실패도 잠깐 캐시하기, 되돌리기 기록을 DB 처리 이력 테이블로 남기기)은 이 설정 변경의 범위 밖이다. 줄 수와 요청 수는 측정하지 않았다.
+- 호스트에서 저널을 쓸 수 없으면 앱 컨테이너가 뜨지 못한다(Docker가 `journald is not enabled on this host`로 거부). `docker info --format '{{.Plugins.Log}}'`의 목록은 Linux dockerd면 늘 `journald`를 보여 주므로 이 확인이 되지 않는다. 새 서버를 준비하거나 이 설정을 처음 배포하기 전에, 서버에 이미 있는 이미지로 같은 드라이버를 한 번 띄워 본다. 둘 중 하나라도 실패하면 이 설정을 배포하지 않는다.
+  1. `docker run --rm --log-driver journald --log-opt tag=xq-journald-check redis:7-alpine echo ok`가 `ok`를 출력하고 끝나는지.
+  2. `journalctl -t xq-journald-check -n 1 --no-pager`(저널 읽기 권한이 없으면 `sudo`)에 `ok` 줄이 보이는지.
 - 운영 되돌리기는 이전 커밋의 `compose.yml`로 컨테이너를 다시 만드므로, 이 설정이 들어오기 전 커밋으로 되돌리면 그동안은 다시 서버 기본 드라이버로 남는다.
 
 ## 스키마
