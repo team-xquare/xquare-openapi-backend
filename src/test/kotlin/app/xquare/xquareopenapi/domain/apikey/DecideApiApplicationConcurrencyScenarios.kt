@@ -106,7 +106,7 @@ abstract class DecideApiApplicationConcurrencyScenarios {
         val application = fieldRepository.saveField(project.id!!, ApiKeyField.STUDENT, ApplicationStatus.PENDING)
         decideApiApplicationUseCase.approve(1L, application.id!!)
 
-        val results = concurrently(List(THREADS) { { revertApiApplicationUseCase.execute(application.id!!); Unit } })
+        val results = concurrently(List(THREADS) { { revertApiApplicationUseCase.execute(3L, application.id!!); Unit } })
 
         // 잠금 뒤 다시 읽지 않으면 늦은 쪽도 승인 상태를 보고 한 번 더 되돌려 모두 성공한다.
         assertEquals(1, results.count { it == null }, "$results")
@@ -122,7 +122,7 @@ abstract class DecideApiApplicationConcurrencyScenarios {
 
         val (reverted, approved) = concurrently(
             listOf(
-                { revertApiApplicationUseCase.execute(application.id!!); Unit },
+                { revertApiApplicationUseCase.execute(4L, application.id!!); Unit },
                 { decideApiApplicationUseCase.approve(3L, application.id!!); Unit },
             ),
         )

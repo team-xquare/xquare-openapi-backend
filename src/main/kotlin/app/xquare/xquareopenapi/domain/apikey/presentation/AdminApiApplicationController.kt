@@ -116,7 +116,7 @@ class AdminApiApplicationController(
     @Operation(
         operationId = "revertApiApplication",
         summary = "관리자 분야 신청 처리 되돌리기",
-        description = "관리자가 승인·반려한 신청을 대기(PENDING)로 되돌리고 처리 기록(decidedAt, decidedBy)과 반려 사유를 지웁니다. 다시 처리할 때는 승인·반려 API를 씁니다. 승인을 되돌리면 그 분야는 다음 요청부터 403 API_KEY_FIELD_FORBIDDEN이며 키는 그대로입니다. 권한: ADMIN.",
+        description = "관리자가 승인·반려한 신청을 대기(PENDING)로 되돌리고 처리 기록(decidedAt, decidedBy)과 반려 사유를 지웁니다. 다시 처리할 때는 승인·반려 API를 씁니다. 승인을 되돌리면 그 분야는 다음 요청부터 403 API_KEY_FIELD_FORBIDDEN이며 키는 그대로입니다. 지우기 전 처리자·처리 시각과 되돌린 관리자는 서버 앱 로그(API_APPLICATION_REVERTED)에만 남습니다. 권한: ADMIN.",
         extensions = [Extension(properties = [ExtensionProperty(name = "required-role", value = "ADMIN")])],
     )
     @ApiResponse(responseCode = "200", description = "대기로 되돌림")
@@ -131,7 +131,8 @@ class AdminApiApplicationController(
     )
     @ApiResponse(responseCode = "500", description = "INTERNAL_SERVER_ERROR", content = [Content(schema = Schema(implementation = ErrorResponse::class))])
     fun revert(
+        @AuthenticationPrincipal adminId: Long,
         @Parameter(description = "신청 id(api_project_fields.id)", example = "1") @PathVariable applicationId: Long,
     ): ApiApplicationDetailResponse =
-        revertApiApplicationUseCase.execute(applicationId)
+        revertApiApplicationUseCase.execute(adminId, applicationId)
 }

@@ -4496,7 +4496,7 @@ paths:
       tags:
       - API 키
       summary: 분야 신청 처리 되돌리기
-      description: '관리자가 승인·반려한 신청을 대기(PENDING)로 되돌리고 처리 기록(decidedAt, decidedBy)과 반려 사유(rejectReason)를 지운다. 신청 시각·사용 목적·구분은 그대로다. 다시 처리할 때는 승인·반려 API를 쓴다. 승인을 되돌리면 그 분야는 다음 요청부터 403 API_KEY_FIELD_FORBIDDEN이고 키는 그대로다. 권한: ADMIN.'
+      description: '관리자가 승인·반려한 신청을 대기(PENDING)로 되돌리고 처리 기록(decidedAt, decidedBy)과 반려 사유(rejectReason)를 지운다. 신청 시각·사용 목적·구분은 그대로다. 다시 처리할 때는 승인·반려 API를 쓴다. 승인을 되돌리면 그 분야는 다음 요청부터 403 API_KEY_FIELD_FORBIDDEN이고 키는 그대로다. 지우기 전 처리자·처리 시각과 되돌린 관리자는 서버 앱 로그(API_APPLICATION_REVERTED)에만 남는다. 권한: ADMIN.'
       operationId: revertApiApplication
       security:
       - bearerAuth: []
