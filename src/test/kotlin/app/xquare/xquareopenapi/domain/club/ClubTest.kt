@@ -345,6 +345,9 @@ class ClubTest @Autowired constructor(
             body(name = " ", manager = id, member = listOf(id)) to "name",
             body(name = "가".repeat(21), manager = id, member = listOf(id)) to "name",
             body(logo = " ", manager = id, member = listOf(id)) to "logo",
+            body(logo = "", manager = id, member = listOf(id)) to "logo",
+            // 전각 공백(U+3000)만 있는 값도 보이는 글자가 없어 거절한다.
+            body(logo = "\u3000", manager = id, member = listOf(id)) to "logo",
             body(logo = "a".repeat(256), manager = id, member = listOf(id)) to "logo",
             body(manager = id, member = (1L..51L).toList()) to "member",
             body(room = "ROOM_9_9", manager = id, member = listOf(id)) to "요청 값이 올바르지 않습니다.",

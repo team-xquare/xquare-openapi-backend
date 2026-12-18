@@ -1,9 +1,9 @@
 package app.xquare.xquareopenapi.domain.club.presentation.dto
 
 import app.xquare.xquareopenapi.domain.club.ClubRoom
+import app.xquare.xquareopenapi.global.validation.NotBlankText
 import io.swagger.v3.oas.annotations.media.Schema
 import jakarta.validation.constraints.NotBlank
-import jakarta.validation.constraints.Pattern
 import jakarta.validation.constraints.Size
 
 // 등록과 수정이 같이 쓴다. 수정도 모든 필드를 받아 통째로 바꾸므로, teacher를 null로 보내거나 빼면 담당 교직원이 없어진다.
@@ -16,8 +16,8 @@ data class ClubRequest(
     val name: String,
 
     // 파일 업로드 API가 없어서 키가 실제로 있는지는 보지 않는다.
-    // 생략하거나 null이면 로고 값 없이 저장한다. 보낼 때는 공백만 있는 값은 받지 않는다.
-    @field:Pattern(regexp = "(?s).*\\S.*", message = "공백일 수 없습니다")
+    // 생략하거나 null이면 로고 값 없이 저장한다. 보낼 때는 보이는 글자가 없는 값(빈 문자열, 전각 공백 등)은 받지 않는다.
+    @field:NotBlankText
     @field:Size(max = 255)
     @field:Schema(description = "동아리 로고 이미지 키(생략·null 가능)", example = "b0c39b24-792f-48cf-9492-ed238ed48486파일1.png")
     val logo: String? = null,
