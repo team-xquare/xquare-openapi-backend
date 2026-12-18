@@ -1,5 +1,6 @@
 package app.xquare.xquareopenapi.domain.apikey
 
+import app.xquare.xquareopenapi.domain.apikey.usecase.ApiApplicationDetailReader
 import app.xquare.xquareopenapi.domain.apikey.usecase.RevertApiApplicationUseCase
 import app.xquare.xquareopenapi.domain.user.Role
 import app.xquare.xquareopenapi.domain.user.User
@@ -15,11 +16,15 @@ import org.hamcrest.Matchers.nullValue
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.mockito.ArgumentMatchers.any
+import org.mockito.Mockito.doThrow
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
+import org.springframework.dao.DataAccessResourceFailureException
 import org.springframework.http.MediaType
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean
 import org.springframework.test.util.ReflectionTestUtils
 import org.springframework.test.web.servlet.MockHttpServletRequestDsl
 import org.springframework.test.web.servlet.MockMvc
@@ -46,6 +51,10 @@ class AdminApiApplicationTest @Autowired constructor(
     private val otherAdminToken = jwtProvider.generateAccessToken(OTHER_ADMIN_ID, Role.ADMIN)
     private val userToken = jwtProvider.generateAccessToken(2L, Role.USER)
     private var userId = 0L
+
+    // 기본은 실제 동작을 그대로 부르고, 롤백 테스트에서만 실패하게 바꾼다(테스트마다 초기화됨).
+    @MockitoSpyBean
+    private lateinit var detailReader: ApiApplicationDetailReader
 
     @BeforeEach
     fun setUp() {
@@ -574,6 +583,30 @@ class AdminApiApplicationTest @Autowired constructor(
     }
 
     @Test
+    fun `되돌리기가 커밋 전에 실패하면 500이고 처리 기록은 그대로이며 되돌리기 로그를 남기지 않는다`() {
+        val project = projectRepository.saveProject(userId)
+        val application = fieldRepository.saveField(project.id!!, ApiKeyField.STUDENT, ApplicationStatus.PENDING)
+        mockMvc.post("/admin/api-applications/${application.id}/approve") { bearer(adminToken) }.andExpect { status { isOk() } }
+        val decided = fieldRepository.findById(application.id!!).orElseThrow()
+        // 처리 기록을 지운(revertToPending) 뒤 같은 트랜잭션에서 응답을 만들다 DB 오류가 난 경우. 트랜잭션은 롤백된다.
+        // 로그를 트랜잭션 안(커밋 전)으로 옮기면 이 테스트가 실패한다.
+        doThrow(DataAccessResourceFailureException("연결 끊김")).`when`(detailReader).read(anyArg(application), anyArg(project))
+
+        val logs = revertLogs {
+            mockMvc.post("/admin/api-applications/${application.id}/revert") { bearer(otherAdminToken) }.andExpect {
+                status { isInternalServerError() }
+                jsonPath("$.code") { value("INTERNAL_SERVER_ERROR") }
+            }
+        }
+
+        assertEquals(emptyList(), logs)
+        val after = fieldRepository.findById(application.id!!).orElseThrow()
+        assertEquals(ApplicationStatus.APPROVED, after.status)
+        assertEquals(ADMIN_ID, after.decidedBy)
+        assertEquals(decided.decidedAt, after.decidedAt)
+    }
+
+    @Test
     fun `되돌려도 신청 시각과 구분은 그대로다`() {
         val project = projectRepository.saveProject(userId)
         val application = field(
@@ -653,6 +686,12 @@ class AdminApiApplicationTest @Autowired constructor(
         ReflectionTestUtils.setField(saved, "appliedAt", appliedAt)
         ReflectionTestUtils.setField(saved, "applicationType", type)
         return fieldRepository.save(saved)
+    }
+
+    // any()는 null을 돌려줘 코틀린의 널 불가 인자에 못 넣으므로 매처만 등록하고 값은 따로 준다.
+    private fun <T> anyArg(placeholder: T): T {
+        any<T>()
+        return placeholder
     }
 
     // action 동안 RevertApiApplicationUseCase 로거에 남은 줄을 "레벨 메시지"로 모은다(MockMvc는 같은 스레드에서 돈다).
