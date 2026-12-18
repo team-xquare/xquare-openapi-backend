@@ -110,12 +110,15 @@ class SecurityConfig {
                 // 처리되지 않은 오류는 /error로 포워드된다. 이걸 막으면 415·500 같은 원래 응답이 전부 401로 바뀐다.
                 authorize(DispatcherTypeRequestMatcher(DispatcherType.ERROR), permitAll)
                 authorize(HttpMethod.POST, "/students", hasRole(ADMIN))
+                authorize(HttpMethod.POST, "/students/bulk", hasRole(ADMIN))
                 authorize(HttpMethod.PATCH, "/students/*", hasRole(ADMIN))
                 authorize(HttpMethod.DELETE, "/students/*", hasRole(ADMIN))
                 authorize(HttpMethod.POST, "/teachers", hasRole(ADMIN))
+                authorize(HttpMethod.POST, "/teachers/bulk", hasRole(ADMIN))
                 authorize(HttpMethod.PATCH, "/teachers/*", hasRole(ADMIN))
                 authorize(HttpMethod.DELETE, "/teachers/*", hasRole(ADMIN))
                 authorize(HttpMethod.POST, "/meals", hasRole(ADMIN))
+                authorize(HttpMethod.POST, "/meals/bulk", hasRole(ADMIN))
                 authorize(HttpMethod.PATCH, "/meals/*", hasRole(ADMIN))
                 authorize(HttpMethod.DELETE, "/meals/*", hasRole(ADMIN))
                 // 일정 등록·수정·삭제는 학생회·자치부(SCHEDULE_MANAGER)도 할 수 있다. 다른 관리자 API는 ADMIN만이다.
@@ -128,6 +131,7 @@ class SecurityConfig {
                 authorize(HttpMethod.PUT, "/clubs/*/logo", hasRole(ADMIN))
                 authorize(HttpMethod.DELETE, "/clubs/*/logo", hasRole(ADMIN))
                 authorize(HttpMethod.POST, "/study-supervisors", hasRole(ADMIN))
+                authorize(HttpMethod.POST, "/study-supervisors/bulk", hasRole(ADMIN))
                 authorize(HttpMethod.PATCH, "/study-supervisors/*", hasRole(ADMIN))
                 authorize(HttpMethod.DELETE, "/study-supervisors/*", hasRole(ADMIN))
                 authorize(HttpMethod.POST, "/notices", hasRole(ADMIN))

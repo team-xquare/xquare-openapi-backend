@@ -3,11 +3,14 @@ package app.xquare.xquareopenapi.domain.teacher.presentation
 import app.xquare.xquareopenapi.domain.teacher.presentation.dto.TeacherRequest
 import app.xquare.xquareopenapi.domain.teacher.presentation.dto.TeacherResponse
 import app.xquare.xquareopenapi.domain.teacher.presentation.dto.TeacherSearchRequest
+import app.xquare.xquareopenapi.domain.teacher.usecase.BulkCreateTeachersUseCase
 import app.xquare.xquareopenapi.domain.teacher.usecase.CreateTeacherUseCase
 import app.xquare.xquareopenapi.domain.teacher.usecase.DeleteTeacherUseCase
 import app.xquare.xquareopenapi.domain.teacher.usecase.GetTeacherUseCase
 import app.xquare.xquareopenapi.domain.teacher.usecase.GetTeachersUseCase
 import app.xquare.xquareopenapi.domain.teacher.usecase.UpdateTeacherUseCase
+import app.xquare.xquareopenapi.global.bulk.BulkCreateRequest
+import app.xquare.xquareopenapi.global.bulk.BulkCreateResponse
 import app.xquare.xquareopenapi.global.dto.MessageResponse
 import app.xquare.xquareopenapi.global.dto.PageResponse
 import app.xquare.xquareopenapi.global.error.ErrorResponse
@@ -22,6 +25,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse
 import io.swagger.v3.oas.annotations.tags.Tag
 import jakarta.validation.Valid
 import org.springdoc.core.annotations.ParameterObject
+import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.DeleteMapping
@@ -42,6 +46,7 @@ import java.net.URI
 class TeacherController(
     private val getTeachersUseCase: GetTeachersUseCase,
     private val createTeacherUseCase: CreateTeacherUseCase,
+    private val bulkCreateTeachersUseCase: BulkCreateTeachersUseCase,
     private val getTeacherUseCase: GetTeacherUseCase,
     private val updateTeacherUseCase: UpdateTeacherUseCase,
     private val deleteTeacherUseCase: DeleteTeacherUseCase,
@@ -83,6 +88,22 @@ class TeacherController(
         val teacherId = createTeacherUseCase.execute(request)
         return ResponseEntity.created(URI.create("/teachers/$teacherId")).body(MessageResponse("생성되었습니다."))
     }
+
+    @PostMapping("/bulk", produces = [MediaType.APPLICATION_JSON_VALUE])
+    @Operation(
+        operationId = "createTeachersBulk",
+        summary = "교직원 정보 일괄 등록",
+        description = "교직원 정보를 한 번에 여러 개(1~500개) 등록하고 등록된 id를 요청 순서대로 반환합니다. 각 항목은 단건 등록 요청과 같고 같은 규칙으로 검사합니다. " +
+            "한 항목이라도 실패하면 아무것도 등록하지 않고, 에러 메시지에 실패한 항목 순서(0부터)를 items[3] 형식으로 붙입니다. 권한: ADMIN.",
+        extensions = [Extension(properties = [ExtensionProperty(name = "required-role", value = "ADMIN")])],
+    )
+    @ApiResponse(responseCode = "201", description = "생성됨")
+    @ApiResponse(responseCode = "400", description = "INVALID_INPUT", content = [Content(schema = Schema(implementation = ErrorResponse::class))])
+    @ApiResponse(responseCode = "401", description = "INVALID_TOKEN", content = [Content(schema = Schema(implementation = ErrorResponse::class))])
+    @ApiResponse(responseCode = "403", description = "FORBIDDEN", content = [Content(schema = Schema(implementation = ErrorResponse::class))])
+    @ApiResponse(responseCode = "500", description = "INTERNAL_SERVER_ERROR", content = [Content(schema = Schema(implementation = ErrorResponse::class))])
+    fun createTeachersBulk(@RequestBody @Valid request: BulkCreateRequest<TeacherRequest>): ResponseEntity<BulkCreateResponse> =
+        ResponseEntity.status(HttpStatus.CREATED).body(BulkCreateResponse(bulkCreateTeachersUseCase.execute(request.items)))
 
     @GetMapping("/{teacherId}", produces = [MediaType.APPLICATION_JSON_VALUE])
     @Operation(

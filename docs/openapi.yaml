@@ -1347,6 +1347,93 @@ paths:
                     message: 이미 사용 중인 학번
         '500':
           $ref: '#/components/responses/InternalServerError'
+  /students/bulk:
+    post:
+      tags:
+      - 학생
+      summary: 학생 정보 일괄 등록
+      description: '학생 정보를 한 번에 여러 개(1~500개) 등록하고 등록된 id를 요청 순서대로 반환한다. `items`의 각 항목은 단건 등록 요청과 같고 같은 규칙으로 검사한다. 트랜잭션 하나로 처리해 한 항목이라도 실패하면 아무것도 등록하지 않는다. 실패한 항목은 에러 메시지에서 0부터 센 순서로 알 수 있다(검증 오류는 `items[3].name: ...`, 그 밖의 에러는 `items[3]: ...`). 본문을 JSON으로 읽지 못한 경우(타입 오류 등)는 순서 없이 `요청 값이 올바르지 않습니다.`이다. 학번이 DB나 요청 안의 다른 항목과 겹치면 409 `STUDENT_NUMBER_ALREADY_EXISTS`이다(요청 안의 중복은 뒤에 나온 항목의 순서). 권한: ADMIN.'
+      operationId: createStudentsBulk
+      security:
+      - bearerAuth: []
+      x-required-role: ADMIN
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StudentBulkCreateRequest'
+            example:
+              items:
+              - studentNumber: 1101
+                name: 홍길동
+                birthDate: '2008-01-01'
+                email: hong@dsm.hs.kr
+              - studentNumber: 1102
+                name: 김철수
+                birthDate: '2008-02-02'
+                email: kim@dsm.hs.kr
+      responses:
+        '201':
+          description: 생성됨. 등록된 id를 요청 순서대로 준다.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BulkCreateResponse'
+              example:
+                ids:
+                - 1
+                - 2
+        '400':
+          description: '`INVALID_STUDENT_NUMBER`: 1000~3999 범위를 벗어난 학번 / `INVALID_INPUT`: `items`가 비었거나 500개 초과, 항목 검증 실패(단건 등록과 같음)'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                INVALID_STUDENT_NUMBER:
+                  value:
+                    code: INVALID_STUDENT_NUMBER
+                    message: "items[1]: 학번은 1000~3999 범위여야 합니다."
+                INVALID_INPUT:
+                  value:
+                    code: INVALID_INPUT
+                    message: "items[1].name: 공백일 수 없습니다"
+        '401':
+          description: '`INVALID_TOKEN`: 토큰이 없거나 유효하지 않음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                INVALID_TOKEN:
+                  value:
+                    code: INVALID_TOKEN
+                    message: 토큰이 없거나 유효하지 않음
+        '403':
+          description: '`FORBIDDEN`: 권한 없음(ADMIN이 아님)'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                FORBIDDEN:
+                  value:
+                    code: FORBIDDEN
+                    message: 권한 없음
+        '409':
+          description: '`STUDENT_NUMBER_ALREADY_EXISTS`: DB나 요청 안의 다른 항목과 학번이 겹침'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                STUDENT_NUMBER_ALREADY_EXISTS:
+                  value:
+                    code: STUDENT_NUMBER_ALREADY_EXISTS
+                    message: "items[2]: 이미 사용 중인 학번입니다."
+        '500':
+          $ref: '#/components/responses/InternalServerError'
   /students/{studentId}:
     get:
       tags:
@@ -1737,6 +1824,84 @@ paths:
                     message: 토큰이 없거나 유효하지 않음
         '403':
           description: '`FORBIDDEN`: 권한 없음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                FORBIDDEN:
+                  value:
+                    code: FORBIDDEN
+                    message: 권한 없음
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /teachers/bulk:
+    post:
+      tags:
+      - 교직원
+      summary: 교직원 정보 일괄 등록
+      description: '교직원 정보를 한 번에 여러 개(1~500개) 등록하고 등록된 id를 요청 순서대로 반환한다. `items`의 각 항목은 단건 등록 요청과 같고 같은 규칙으로 검사한다. 트랜잭션 하나로 처리해 한 항목이라도 실패하면 아무것도 등록하지 않는다. 실패한 항목은 에러 메시지에서 0부터 센 순서로 알 수 있다(검증 오류는 `items[3].name: ...`, 그 밖의 에러는 `items[3]: ...`). 본문을 JSON으로 읽지 못한 경우(타입 오류 등)는 순서 없이 `요청 값이 올바르지 않습니다.`이다. 권한: ADMIN.'
+      operationId: createTeachersBulk
+      security:
+      - bearerAuth: []
+      x-required-role: ADMIN
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TeacherBulkCreateRequest'
+            example:
+              items:
+              - name: 홍길동
+                grade: 1
+                classNum: 2
+                subject: MATH
+                office: 3층 교무실
+                isManager: true
+                position: ACADEMIC_AFFAIRS
+              - name: 김영희
+                grade: null
+                classNum: null
+                subject: ENGLISH
+                office: 2층 교무실
+                isManager: false
+                position: ACADEMIC_AFFAIRS
+      responses:
+        '201':
+          description: 생성됨. 등록된 id를 요청 순서대로 준다.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BulkCreateResponse'
+              example:
+                ids:
+                - 1
+                - 2
+        '400':
+          description: '`INVALID_INPUT`: `items`가 비었거나 500개 초과, 항목 검증 실패(단건 등록과 같음)'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                INVALID_INPUT:
+                  value:
+                    code: INVALID_INPUT
+                    message: "items[1].homeroomComplete: grade와 classNum은 함께 보내거나 함께 비워야 합니다."
+        '401':
+          description: '`INVALID_TOKEN`: 토큰이 없거나 유효하지 않음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                INVALID_TOKEN:
+                  value:
+                    code: INVALID_TOKEN
+                    message: 토큰이 없거나 유효하지 않음
+        '403':
+          description: '`FORBIDDEN`: 권한 없음(ADMIN이 아님)'
           content:
             application/json:
               schema:
@@ -2603,6 +2768,102 @@ paths:
                     message: API 키에 승인되지 않은 분야입니다. 해당 분야를 신청해 승인을 받아 주세요.
         '500':
           $ref: '#/components/responses/InternalServerError'
+  /study-supervisors/bulk:
+    post:
+      tags:
+      - 자습 감독
+      summary: 자습 감독 일괄 등록
+      description: '자습 감독 정보를 한 번에 여러 개(1~500개) 등록하고 등록된 id를 요청 순서대로 반환한다. `items`의 각 항목은 단건 등록 요청과 같고 같은 규칙으로 검사한다. 트랜잭션 하나로 처리해 한 항목이라도 실패하면 아무것도 등록하지 않는다. 실패한 항목은 에러 메시지에서 0부터 센 순서로 알 수 있다(검증 오류는 `items[3].name: ...`, 그 밖의 에러는 `items[3]: ...`). 본문을 JSON으로 읽지 못한 경우(타입 오류 등)는 순서 없이 `요청 값이 올바르지 않습니다.`이다. 날짜가 DB나 요청 안의 다른 항목과 겹치면 409 `SUPERVISION_ALREADY_EXISTS`(요청 안의 중복은 뒤에 나온 항목의 순서), 없는 교직원 id가 있으면 404 `TEACHER_NOT_FOUND`이다. 권한: ADMIN.'
+      operationId: createStudySupervisorsBulk
+      security:
+      - bearerAuth: []
+      x-required-role: ADMIN
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StudySupervisorBulkCreateRequest'
+            example:
+              items:
+              - date: '2026-09-14'
+                supervisors:
+                - floor: 2
+                  teacherId: 12
+                - floor: 3
+                  teacherId: 13
+              - date: '2026-09-15'
+                supervisors:
+                - floor: 2
+                  teacherId: 14
+      responses:
+        '201':
+          description: 생성됨. 등록된 id를 요청 순서대로 준다.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BulkCreateResponse'
+              example:
+                ids:
+                - 1
+                - 2
+        '400':
+          description: '`INVALID_INPUT`: `items`가 비었거나 500개 초과, 항목 검증 실패(단건 등록과 같음)'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                INVALID_INPUT:
+                  value:
+                    code: INVALID_INPUT
+                    message: "items[1].supervisors[0].floor: 4 이하여야 합니다"
+        '401':
+          description: '`INVALID_TOKEN`: 토큰이 없거나 유효하지 않음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                INVALID_TOKEN:
+                  value:
+                    code: INVALID_TOKEN
+                    message: 토큰이 없거나 유효하지 않음
+        '403':
+          description: '`FORBIDDEN`: 권한 없음(ADMIN이 아님)'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                FORBIDDEN:
+                  value:
+                    code: FORBIDDEN
+                    message: 권한 없음
+        '404':
+          description: '`TEACHER_NOT_FOUND`: 존재하지 않는 교직원 id'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                TEACHER_NOT_FOUND:
+                  value:
+                    code: TEACHER_NOT_FOUND
+                    message: "items[1]: 존재하지 않는 교직원입니다."
+        '409':
+          description: '`SUPERVISION_ALREADY_EXISTS`: DB나 요청 안의 다른 항목과 날짜가 겹침'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                SUPERVISION_ALREADY_EXISTS:
+                  value:
+                    code: SUPERVISION_ALREADY_EXISTS
+                    message: "items[2]: 해당 날짜의 자습 감독 정보가 이미 존재합니다."
+        '500':
+          $ref: '#/components/responses/InternalServerError'
   /study-supervisors/day:
     get:
       tags:
@@ -2992,6 +3253,97 @@ paths:
                   value:
                     code: FORBIDDEN
                     message: 권한 없음
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /meals/bulk:
+    post:
+      tags:
+      - 급식
+      summary: 급식 일괄 등록
+      description: '급식 정보를 한 번에 여러 개(1~500개) 등록하고 등록된 id를 요청 순서대로 반환한다. `items`의 각 항목은 단건 등록 요청과 같고 같은 규칙으로 검사한다. 트랜잭션 하나로 처리해 한 항목이라도 실패하면 아무것도 등록하지 않는다. 실패한 항목은 에러 메시지에서 0부터 센 순서로 알 수 있다(검증 오류는 `items[3].name: ...`, 그 밖의 에러는 `items[3]: ...`). 본문을 JSON으로 읽지 못한 경우(타입 오류 등)는 순서 없이 `요청 값이 올바르지 않습니다.`이다. 날짜가 DB의 급식이나 요청 안의 다른 항목과 겹치면 409 `MEAL_ALREADY_EXISTS`이다(요청 안의 중복은 뒤에 나온 항목의 순서). 단건 등록처럼 DB의 ''급식 없음'' 표시는 새 급식으로 바뀌고, 세 끼를 모두 빈 배열로 보낸 항목은 ''급식 없음'' 표시가 된다. 권한: ADMIN.'
+      operationId: createMealsBulk
+      security:
+      - bearerAuth: []
+      x-required-role: ADMIN
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MealBulkCreateRequest'
+            example:
+              items:
+              - date: '2026-09-01'
+                breakfast:
+                - 볶음밥
+                lunch:
+                - 백미밥
+                - 된장찌개
+                dinner:
+                - 카레라이스
+              - date: '2026-09-02'
+                breakfast: []
+                lunch: []
+                dinner: []
+      responses:
+        '201':
+          description: 생성됨. 등록된 id를 요청 순서대로 준다.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BulkCreateResponse'
+              example:
+                ids:
+                - 1
+                - 2
+        '400':
+          description: '`INVALID_INPUT`: `items`가 비었거나 500개 초과, 항목 검증 실패(단건 등록과 같음)'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                INVALID_INPUT:
+                  value:
+                    code: INVALID_INPUT
+                    message: "items[1].lunch[0].<list element>: 공백일 수 없습니다"
+        '401':
+          description: '`INVALID_TOKEN`: 토큰이 없거나 유효하지 않음'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                INVALID_TOKEN:
+                  value:
+                    code: INVALID_TOKEN
+                    message: 토큰이 없거나 유효하지 않음
+        '403':
+          description: '`FORBIDDEN`: 권한 없음(ADMIN이 아님)'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                FORBIDDEN:
+                  value:
+                    code: FORBIDDEN
+                    message: 권한 없음
+        '409':
+          description: '`MEAL_ALREADY_EXISTS`: DB나 요청 안의 다른 항목과 날짜가 겹침 / `CONCURRENT_UPDATE`: 같은 날짜를 동시에 바꾸다 잠금이 충돌함'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                MEAL_ALREADY_EXISTS:
+                  value:
+                    code: MEAL_ALREADY_EXISTS
+                    message: "items[2]: 해당 날짜의 급식 정보가 이미 존재합니다."
+                CONCURRENT_UPDATE:
+                  value:
+                    code: CONCURRENT_UPDATE
+                    message: 동시에 수정되어 처리하지 못했습니다. 다시 시도해 주세요.
         '500':
           $ref: '#/components/responses/InternalServerError'
   /meals/{mealId}:
@@ -6876,6 +7228,68 @@ components:
           format: date-time
           description: 최종 수정일시. 수정된 적이 없으면 null(목록과 같음)
           example: '2026-09-01T10:30:00'
+    StudentBulkCreateRequest:
+      type: object
+      properties:
+        items:
+          type: array
+          description: 등록할 항목(1~500개). 각 항목은 단건 등록 요청과 같다.
+          minItems: 1
+          maxItems: 500
+          items:
+            $ref: '#/components/schemas/StudentCreateRequest'
+      required:
+      - items
+    TeacherBulkCreateRequest:
+      type: object
+      properties:
+        items:
+          type: array
+          description: 등록할 항목(1~500개). 각 항목은 단건 등록 요청과 같다.
+          minItems: 1
+          maxItems: 500
+          items:
+            $ref: '#/components/schemas/TeacherCreateRequest'
+      required:
+      - items
+    StudySupervisorBulkCreateRequest:
+      type: object
+      properties:
+        items:
+          type: array
+          description: 등록할 항목(1~500개). 각 항목은 단건 등록 요청과 같다.
+          minItems: 1
+          maxItems: 500
+          items:
+            $ref: '#/components/schemas/StudySupervisorUpsertRequest'
+      required:
+      - items
+    MealBulkCreateRequest:
+      type: object
+      properties:
+        items:
+          type: array
+          description: 등록할 항목(1~500개). 각 항목은 단건 등록 요청과 같다.
+          minItems: 1
+          maxItems: 500
+          items:
+            $ref: '#/components/schemas/MealCreateRequest'
+      required:
+      - items
+    BulkCreateResponse:
+      type: object
+      properties:
+        ids:
+          type: array
+          description: 등록된 id. 요청 `items`와 같은 순서다.
+          items:
+            type: integer
+            format: int64
+          example:
+          - 1
+          - 2
+      required:
+      - ids
     MessageResponse:
       type: object
       required:
