@@ -5137,6 +5137,8 @@ components:
       - level
       - status
       - applicationType
+      - purpose
+      - rejectReason
       - appliedAt
       - decidedAt
       properties:
@@ -5166,6 +5168,14 @@ components:
           $ref: '#/components/schemas/ApplicationStatus'
         applicationType:
           $ref: '#/components/schemas/ApplicationType'
+        purpose:
+          type: string
+          description: 이 분야를 쓰려는 목적(상세의 purpose와 같은 값, 최대 200자)
+        rejectReason:
+          type:
+          - string
+          - 'null'
+          description: 반려 사유. status가 REJECTED가 아니면 null
         appliedAt:
           type: string
           format: date-time
