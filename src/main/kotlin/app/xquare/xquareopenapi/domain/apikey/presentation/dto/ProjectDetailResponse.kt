@@ -14,6 +14,8 @@ data class ProjectDetailResponse(
     // 한국 시간(+09:00)
     val createdAt: OffsetDateTime,
     val keyIssued: Boolean,
+    // 지금 키 원문의 앞 11글자. 목록과 같은 규칙(발급 전·이전 발급 키는 null)
+    val keyPrefix: String?,
     val issuedAt: OffsetDateTime?,
     val expiresAt: OffsetDateTime?,
     val fields: List<ProjectFieldResponse>,
@@ -25,6 +27,7 @@ data class ProjectDetailResponse(
             serviceUrl = project.serviceUrl,
             createdAt = project.createdAt.withSeoulOffset(),
             keyIssued = project.keyIssued,
+            keyPrefix = project.keyPrefix,
             issuedAt = project.issuedAt?.withSeoulOffset(),
             expiresAt = project.expiresAt?.withSeoulOffset(),
             fields = fields.map(ProjectFieldResponse::from),

@@ -332,6 +332,81 @@ class NoticeTest @Autowired constructor(
     }
 
     @Test
+    fun `keyword는 제목이나 본문의 일부로 찾고 최신순과 페이지를 유지한다`() {
+        val first = noticeRepository.save(Notice("급식 안내", "본문", admin, LocalDateTime.of(2026, 9, 1, 9, 0)))
+        val second = noticeRepository.save(Notice("행사", "오늘 급식은 쉽니다", admin, LocalDateTime.of(2026, 9, 2, 9, 0)))
+        noticeRepository.save(Notice("시험", "시간표 변경", admin, LocalDateTime.of(2026, 9, 3, 9, 0)))
+        val third = noticeRepository.save(Notice("급식 변경", "급식 메뉴", otherAdmin, LocalDateTime.of(2026, 9, 3, 9, 0)))
+
+        mockMvc.get("/notices?keyword=급식") { bearer(userToken) }.andExpect {
+            status { isOk() }
+            jsonPath("$.notices[*].id") { value(contains(third.id!!.toInt(), second.id!!.toInt(), first.id!!.toInt())) }
+            jsonPath("$.totalCount") { value(3) }
+            jsonPath("$.notices[0].content") { doesNotExist() }
+        }
+        mockMvc.get("/notices?keyword=급식&size=1&page=1") { bearer(userToken) }.andExpect {
+            status { isOk() }
+            jsonPath("$.notices[*].id") { value(contains(second.id!!.toInt())) }
+            jsonPath("$.totalCount") { value(3) }
+            jsonPath("$.totalPage") { value(3) }
+        }
+        // 앞뒤 공백은 지우고 찾는다. 없는 말이면 빈 목록이다.
+        mockMvc.get("/notices") { bearer(userToken); param("keyword", " 쉽니다\t") }.andExpect {
+            jsonPath("$.notices[*].id") { value(contains(second.id!!.toInt())) }
+        }
+        mockMvc.get("/notices?keyword=없는말") { bearer(userToken) }.andExpect {
+            status { isOk() }
+            jsonPath("$.notices") { isEmpty() }
+            jsonPath("$.totalCount") { value(0) }
+        }
+        // ADMIN도 같은 검색을 쓴다.
+        mockMvc.get("/notices?keyword=시간표") { bearer(adminToken) }.andExpect {
+            jsonPath("$.totalCount") { value(1) }
+        }
+    }
+
+    @Test
+    fun `keyword의 퍼센트 밑줄 느낌표는 글자 그대로 비교한다`() {
+        listOf("100%달성", "100x달성", "a_b", "axb", "a!b", "ab").forEach { saveNotice(it) }
+        mapOf("100%" to "100%달성", "a_b" to "a_b", "a!b" to "a!b").forEach { (keyword, title) ->
+            mockMvc.get("/notices") { bearer(userToken); param("keyword", keyword) }.andExpect {
+                status { isOk() }
+                jsonPath("$.notices[*].title") { value(contains(title)) }
+            }
+        }
+    }
+
+    @Test
+    fun `keyword가 빈 값이거나 공백뿐이면 거르지 않고 30자를 넘으면 INVALID_INPUT`() {
+        (1..3).forEach { saveNotice("$it") }
+        listOf("", "  ", "\t", "\u3000").forEach { blank ->
+            mockMvc.get("/notices") { bearer(userToken); param("keyword", blank) }.andExpect {
+                status { isOk() }
+                jsonPath("$.totalCount") { value(3) }
+            }
+        }
+        mockMvc.get("/notices?keyword=${"가".repeat(30)}") { bearer(userToken) }.andExpect { status { isOk() } }
+        mockMvc.get("/notices?keyword=${"가".repeat(31)}") { bearer(userToken) }.andExpect {
+            status { isBadRequest() }
+            jsonPath("$.code") { value("INVALID_INPUT") }
+            jsonPath("$.message") { value(containsString("keyword")) }
+        }
+        mockMvc.get("/notices?keyword=급식").andExpect {
+            status { isUnauthorized() }
+            jsonPath("$.code") { value("INVALID_TOKEN") }
+        }
+    }
+
+    @Test
+    fun `keyword 검색도 작성자를 공지 수와 상관없이 같은 쿼리 수로 읽는다`() {
+        saveNotice("검색 1")
+        val one = listQueryCount("?keyword=검색")
+        (2..6).forEach { saveNotice("검색 $it", author = if (it % 2 == 0) otherAdmin else admin) }
+
+        assertEquals(one, listQueryCount("?keyword=검색"))
+    }
+
+    @Test
     fun `목록의 작성자는 공지 수와 상관없이 같은 쿼리 수로 읽는다`() {
         saveNotice("1")
         val one = listQueryCount()
@@ -500,10 +575,10 @@ class NoticeTest @Autowired constructor(
     private fun saveNotice(title: String = "제목", author: User = admin, at: LocalDateTime = LocalDateTime.of(2026, 9, 1, 9, 0)) =
         noticeRepository.save(Notice(title, "본문", author, at))
 
-    private fun listQueryCount(): Long {
+    private fun listQueryCount(query: String = ""): Long {
         val statistics = entityManagerFactory.unwrap(SessionFactory::class.java).statistics
         statistics.clear()
-        mockMvc.get("/notices") { bearer(userToken) }.andExpect { status { isOk() } }
+        mockMvc.get("/notices$query") { bearer(userToken) }.andExpect { status { isOk() } }
         return statistics.prepareStatementCount
     }
 

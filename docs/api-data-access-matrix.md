@@ -71,7 +71,7 @@
 
 | API | 요청 필드 | 성공 응답 필드 | 현재 접근 | 변경 예정 |
 |---|---|---|---|---|
-| `GET /timetables` | `query:grade`, `query:classNum`, `query:date` | `grade`, `classNum`, `startDate`, `finishDate`, `days[].date`, `days[].periods[].period`, `days[].periods[].subject` | JWT 없음, API 키 없음(공개, 503 `TIMETABLE_UNAVAILABLE`일 수 있음) | — |
+| `GET /timetables` | `query:grade`, `query:classNum`, `query:date` | `grade`, `classNum`, `startDate`, `finishDate`, `days[].date`, `days[].periods[].period`, `days[].periods[].subject` | API 키(TIMETABLE, 공개) 또는 ADMIN JWT(503 `TIMETABLE_UNAVAILABLE`일 수 있음) | — |
 
 ## 자습 감독
 
@@ -87,9 +87,9 @@
 
 | API | 요청 필드 | 성공 응답 필드 | 현재 접근 | 변경 예정 |
 |---|---|---|---|---|
-| `GET /meals` | `query:startDate`, `query:finishDate` | `startDate`, `finishDate`, `meals[].id`, `meals[].date`, `meals[].breakfast[]`, `meals[].lunch[]`, `meals[].dinner[]`, `meals[].noMeal`, `totalCount` | JWT 없음 | — |
+| `GET /meals` | `query:startDate`, `query:finishDate` | `startDate`, `finishDate`, `meals[].id`, `meals[].date`, `meals[].breakfast[]`, `meals[].lunch[]`, `meals[].dinner[]`, `meals[].noMeal`, `totalCount` | API 키(MEAL, 공개) 또는 ADMIN JWT | — |
 | `POST /meals` | `body:date`, `body:breakfast[]`, `body:lunch[]`, `body:dinner[]` | `message`, `header:Location` | ADMIN JWT | — |
-| `GET /meals/{mealId}` | `path:mealId` | `id`, `date`, `breakfast[]`, `lunch[]`, `dinner[]`, `noMeal` | JWT 없음 | — |
+| `GET /meals/{mealId}` | `path:mealId` | `id`, `date`, `breakfast[]`, `lunch[]`, `dinner[]`, `noMeal` | API 키(MEAL, 공개) 또는 ADMIN JWT | — |
 | `PATCH /meals/{mealId}` | `path:mealId`, `body:date`, `body:breakfast[]`, `body:lunch[]`, `body:dinner[]` | `message` | ADMIN JWT | — |
 | `DELETE /meals/{mealId}` | `path:mealId` | 없음(204) | ADMIN JWT | — |
 
@@ -110,7 +110,7 @@
 
 | API | 요청 필드 | 성공 응답 필드 | 현재 접근 | 변경 예정 |
 |---|---|---|---|---|
-| `GET /notices` | `query:page`, `query:size` | `notices[].id`, `notices[].title`, `notices[].author`, `notices[].createdAt`, `notices[].updatedAt`, `page`, `size`, `totalCount`, `totalPage` | 로그인 JWT (USER/ADMIN) | — |
+| `GET /notices` | `query:keyword`, `query:page`, `query:size` | `notices[].id`, `notices[].title`, `notices[].author`, `notices[].createdAt`, `notices[].updatedAt`, `page`, `size`, `totalCount`, `totalPage` | 로그인 JWT (USER/ADMIN) | — |
 | `POST /notices` | `body:title`, `body:content` | `message`, `header:Location` | ADMIN JWT | — |
 | `GET /notices/{noticeId}` | `path:noticeId` | `id`, `title`, `content`, `author`, `createdAt`, `updatedAt` | 로그인 JWT (USER/ADMIN) | — |
 | `PATCH /notices/{noticeId}` | `path:noticeId`, `body:title`, `body:content` | `message` | ADMIN JWT | — |
@@ -125,7 +125,7 @@
 | `POST /projects`, `GET /projects`, `GET /projects/{projectId}`, `PATCH /projects/{projectId}`, `DELETE /projects/{projectId}` | 로그인 JWT (USER/ADMIN), 본인 프로젝트만 |
 | `POST /projects/{projectId}/fields`, `DELETE /projects/{projectId}/fields/{field}` | 로그인 JWT. 신청은 교내·제한 분야가 있으면 `emailVerifiedToken` 필요 |
 | `POST /projects/{projectId}/api-key/renew`, `POST /projects/{projectId}/api-key/reissue` | 로그인 JWT + `emailVerifiedToken` |
-| `GET /admin/api-applications`, `GET /admin/api-applications/{applicationId}`, `POST /admin/api-applications/{applicationId}/approve`, `POST /admin/api-applications/{applicationId}/reject` | ADMIN JWT |
+| `GET /admin/api-applications`, `GET /admin/api-applications/{applicationId}`, `POST /admin/api-applications/{applicationId}/approve`, `POST /admin/api-applications/{applicationId}/reject`, `POST /admin/api-applications/{applicationId}/revert` | ADMIN JWT |
 
 ## API 사용 기록
 

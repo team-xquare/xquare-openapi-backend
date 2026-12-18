@@ -99,6 +99,15 @@ class ApiProjectField(
         decidedBy = adminId
     }
 
+    // 관리자 처리(승인·반려)를 되돌려 대기로 돌린다. 처리 기록과 반려 사유를 지우고 신청 시각·목적·구분은 그대로 둔다.
+    // 관리자가 처리한 신청인지(decidedBy가 있는지)는 부르는 쪽(RevertApiApplicationUseCase)이 확인한다.
+    fun revertToPending() {
+        status = ApplicationStatus.PENDING
+        decidedAt = null
+        decidedBy = null
+        rejectReason = null
+    }
+
     companion object {
         const val FIELD_UNIQUE_CONSTRAINT = "uk_api_project_fields_project_id_field"
 

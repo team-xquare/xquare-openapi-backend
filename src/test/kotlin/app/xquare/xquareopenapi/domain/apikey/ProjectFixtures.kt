@@ -19,6 +19,8 @@ fun ApiProjectRepository.saveProject(
     if (rawKey != null) {
         project.issueKey(now)
         ReflectionTestUtils.setField(project, "keyHash", ApiKeySecret.hash(rawKey))
+        // 앞자리도 rawKey의 것으로 맞춘다(issueKey가 만든 임의 키의 앞자리가 남지 않게).
+        ReflectionTestUtils.setField(project, "keyPrefix", rawKey.take(ApiProject.KEY_PREFIX_LENGTH))
     }
     return save(project)
 }

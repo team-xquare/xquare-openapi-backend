@@ -69,7 +69,7 @@ class StudentRepositoryMySqlTest @Autowired constructor(
     }
 
     private fun search(name: String? = null, grade: Int? = null, classNum: Int? = null) =
-        studentRepository.search(name, grade, classNum, PageRequest.of(0, 20, Sort.by("studentNumber")))
+        studentRepository.search(name, grade, classNum, null, null, PageRequest.of(0, 20, Sort.by("studentNumber")))
             .content.map { it.studentNumber }
 
     private fun student(studentNumber: Int, name: String = "홍길동") =

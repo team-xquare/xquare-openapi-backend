@@ -13,6 +13,7 @@ interface StudentRepository : JpaRepository<Student, Long> {
     fun existsByStudentNumber(studentNumber: Int): Boolean
 
     // name은 escapeLike()를 거친 값이어야 한다.
+    // 학번 앞자리 검색은 numberFrom~numberTo 범위로 받는다(StudentSearchRequest.studentNumberRange).
     // 학년·반은 학번에서 나온다. 2학년은 2000~2999, 3반은 학번을 1000으로 나눈 나머지가 300~399다.
     // 응답에 소속 동아리를 넣으므로 같이 읽어 학생마다 한 번씩 더 조회하지 않게 한다.
     @EntityGraph(attributePaths = ["club"])
@@ -22,9 +23,10 @@ interface StudentRepository : JpaRepository<Student, Long> {
         where (:name is null or s.name like concat('%', :name, '%') escape '!')
           and (:grade is null or s.studentNumber between :grade * 1000 and :grade * 1000 + 999)
           and (:classNum is null or mod(s.studentNumber, 1000) between :classNum * 100 and :classNum * 100 + 99)
+          and (:numberFrom is null or s.studentNumber between :numberFrom and :numberTo)
         """,
     )
-    fun search(name: String?, grade: Int?, classNum: Int?, pageable: Pageable): Page<Student>
+    fun search(name: String?, grade: Int?, classNum: Int?, numberFrom: Int?, numberTo: Int?, pageable: Pageable): Page<Student>
 
     // 동아리 등록·수정이 쓴다. 다른 동아리 등록·수정이 같은 학생을 동시에 넣지 못하게 행을 잠그고 읽는다.
     // 요청마다 잠글 학생을 이 메서드 한 번으로 id 순으로 잠가야 동아리 요청끼리 엇갈려 기다리는 데드락이 나지 않는다.

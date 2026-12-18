@@ -4,6 +4,14 @@
 0절은 결정이 바뀐 이력이고, 이력과 본문이 다르면 본문(1~7절)이 현재 동작입니다. 결정 이력은 6절에 있습니다.
 프론트가 쓰는 요청·응답의 정확한 필드는 `docs/openapi.yaml`이 기준이고, 이 문서는 구조와 규칙을 설명합니다.
 
+## 0.00 12/18 공개 분야도 키로 조회
+
+- 프론트 요청으로 급식·시간표 조회(`GET`·`HEAD /meals`, `/meals/{mealId}`, `/timetables`)도 다른 조회 API처럼 키 체인으로 옮겼습니다. `MEAL`·`TIMETABLE` 분야가 승인된 키가 있어야 합니다.
+- 키가 없거나 틀리면(USER 토큰만 보내도) `401 INVALID_API_KEY`, 키는 맞지만 그 분야가 승인되지 않았으면 `403 API_KEY_FIELD_FORBIDDEN`입니다. 관리자 웹용 ADMIN 액세스 토큰은 분야와 상관없이 통과합니다.
+- 신청 규칙은 그대로입니다. 공개 분야만 신청하면 이메일 인증 없이 바로 승인되고 첫 신청이면 키도 발급됩니다.
+- 키로 부르면 사용 기록에 프로젝트·신청자·키 앞 11글자가 남고 단계는 `PUBLIC`입니다. 아래 0.0·0.1의 "키 없이 열려 있음"은 이 결정 전의 동작입니다.
+- 동아리 로고(`GET /clubs/{clubId}/logo`)는 `<img src>`가 헤더를 못 보내므로 그대로 키·토큰 없이 엽니다.
+
 ## 0.0 12/01 시간표 분야 (OPN-129)
 
 - 시간표 `TIMETABLE` 분야를 추가했습니다. 단계는 공개 `PUBLIC`이고, 급식 `MEAL`처럼 신청하면 바로 승인합니다. `GET /timetables`는 지금처럼 키 없이도 열려 있고, 신청해 두면 프로젝트가 쓰는 분야로 기록됩니다.
@@ -48,7 +56,7 @@
 
 | 단계 | 의미 | 키 필요 | 승인 |
 |---|---|---|---|
-| 공개 `PUBLIC` | 누구나 | 없음(조회는 키 없이 열려 있음) | 신청하면 바로 승인, 이메일 인증 없이 신청 가능 |
+| 공개 `PUBLIC` | 누구나 | 필요(12/18부터) | 신청하면 바로 승인, 이메일 인증 없이 신청 가능 |
 | 교내 `SCHOOL` | 교내 정보, 개인정보 최소 | 필요 | 이메일 인증 후 즉시 자동 승인 |
 | 제한 `RESTRICTED` | 개인정보 포함 | 필요 | 관리자 승인 후 |
 
@@ -65,7 +73,7 @@
 | 학생 `STUDENT` | `GET /students`, `GET /students/{studentId}` | 제한 |
 
 - 동아리 응답에는 부원·팀장 학번·실명과 담당 교사 실명이 포함되지만 12/4 결정으로 교내 단계입니다(12/1 #80에서 제한으로 바꿨다가 12/4 다시 교내). 단계가 바뀐 경위는 0절과 6절에 있습니다.
-- 공개 조회(급식·시간표, HEAD 포함)는 키·토큰 없이 열려 있습니다. 키 체인(`SecurityConfig.apiKeySecurityFilterChain`)은 교내·제한 분야의 GET·HEAD만 가져가고, 키가 맞아도 경로의 분야가 승인되지 않았으면 `403 API_KEY_FIELD_FORBIDDEN`, 키가 없거나 틀리면(JWT만 보내도) `401 INVALID_API_KEY`입니다.
+- 공개 분야 조회(급식·시간표, HEAD 포함)도 12/18부터 키가 필요합니다. 키 체인(`SecurityConfig.apiKeySecurityFilterChain`)은 위 표의 모든 조회 API의 GET·HEAD를 가져가고, 키가 맞아도 경로의 분야가 승인되지 않았으면 `403 API_KEY_FIELD_FORBIDDEN`, 키가 없거나 틀리면(JWT만 보내도) `401 INVALID_API_KEY`입니다.
 - 단계는 분야에 붙고 코드 상수로 둡니다(관리자 화면에서 바꾸지 않음).
 - 키 인증은 `X-API-Key` 헤더 그대로입니다. 승인된 분야만 통과합니다.
 - 공지·내 정보·키 관리 API는 지금처럼 JWT(로그인)로 엽니다.
@@ -152,7 +160,7 @@ DB에는 해시만 두므로 원문은 한 번만 보여 줄 수 있습니다.
   "serviceUrl": "https://example.com"
 }
 ```
-응답 `201`은 프로젝트 상세(`projectId`, `name`, `serviceUrl`, `createdAt`, `keyIssued: false`, `issuedAt`/`expiresAt`: null, `fields: []`)입니다.
+응답 `201`은 프로젝트 상세(`projectId`, `name`, `serviceUrl`, `createdAt`, `keyIssued: false`, `keyPrefix`/`issuedAt`/`expiresAt`: null, `fields: []`)입니다.
 
 `POST /projects/{projectId}/fields` 요청
 ```json
@@ -187,16 +195,18 @@ DB에는 해시만 두므로 원문은 한 번만 보여 줄 수 있습니다.
     "name": "급식 알리미",
     "serviceUrl": "https://example.com",
     "keyIssued": true,
+    "keyPrefix": "xq_ab12cd34",
     "issuedAt": "2026-11-24T10:00:00+09:00",
     "expiresAt": "2027-01-23T10:00:00+09:00",
     "fields": [
-      { "field": "SCHEDULE", "level": "SCHOOL", "status": "APPROVED", "purpose": "반 단톡방에 매일 일정을 올리려고 합니다.", "rejectReason": null },
-      { "field": "STUDENT", "level": "RESTRICTED", "status": "REJECTED", "purpose": "학번으로 이름을 확인하려고 합니다.", "rejectReason": "사용 목적에 학생 개인정보가 필요하지 않습니다." }
+      { "field": "SCHEDULE", "level": "SCHOOL", "status": "APPROVED", "purpose": "반 단톡방에 매일 일정을 올리려고 합니다.", "rejectReason": null, "appliedAt": "2026-11-24T10:00:00+09:00" },
+      { "field": "STUDENT", "level": "RESTRICTED", "status": "REJECTED", "purpose": "학번으로 이름을 확인하려고 합니다.", "rejectReason": "사용 목적에 학생 개인정보가 필요하지 않습니다.", "appliedAt": "2026-11-25T08:15:00+09:00" }
     ]
   }
 ]
 ```
 - 키 원문은 목록에 내려 주지 않습니다(해시만 저장).
+- `appliedAt`은 분야를 신청한 시각(+09:00)입니다. 반려된 분야를 다시 신청하면 다시 신청한 시각으로 바뀝니다.
 
 ### 관리자
 
@@ -206,9 +216,11 @@ DB에는 해시만 두므로 원문은 한 번만 보여 줄 수 있습니다.
 | GET | `/admin/api-applications/{applicationId}` | 상세 (신청자, 프로젝트, 목적) |
 | POST | `/admin/api-applications/{applicationId}/approve` | 승인. 상태만 바꿉니다(키는 첫 분야 신청 때 이미 발급, 원문은 응답에 없음) |
 | POST | `/admin/api-applications/{applicationId}/reject` | 반려. 요청 `{ "reason": "..." }` (1~200자) |
+| POST | `/admin/api-applications/{applicationId}/revert` | 처리 되돌리기(12/18). 관리자가 승인·반려한 신청을 대기(`PENDING`)로 되돌리고 처리 기록(`decidedAt`·`decidedBy`)과 반려 사유를 지웁니다. 다시 처리할 때는 승인·반려를 씁니다. 지운 처리 기록과 되돌린 관리자는 서버 앱 로그(`API_APPLICATION_REVERTED`)에만 남습니다 |
 
 - 여기서 `applicationId`는 `api_project_fields.id`입니다.
 - `PENDING`이 아닌 신청을 승인·반려하면 `409 APPLICATION_ALREADY_DECIDED`.
+- 대기 중인 신청을 되돌리면 `409 APPLICATION_NOT_DECIDED`, 관리자가 처리하지 않은 자동 승인(공개·교내 분야)을 되돌리면 `409 APPLICATION_NOT_REVERTIBLE`.
 
 ### 에러 코드 (신규·변경)
 
@@ -225,6 +237,8 @@ DB에는 해시만 두므로 원문은 한 번만 보여 줄 수 있습니다.
 | `APPLICATION_NOT_PENDING` | 409 | 승인 대기가 아닌 신청을 취소함(11/27 추가) |
 | `APPLICATION_NOT_FOUND` | 404 | 없는 신청 |
 | `APPLICATION_ALREADY_DECIDED` | 409 | 이미 처리된 신청 |
+| `APPLICATION_NOT_DECIDED` | 409 | 아직 처리되지 않은(대기 중) 신청을 되돌림(12/18 추가) |
+| `APPLICATION_NOT_REVERTIBLE` | 409 | 관리자가 처리하지 않은 자동 승인 신청을 되돌림(12/18 추가) |
 
 ## 6. 결정 이력
 
@@ -239,7 +253,7 @@ DB에는 해시만 두므로 원문은 한 번만 보여 줄 수 있습니다.
 ## 7. 구현 순서 (PR 단위, 모두 develop에 반영됨)
 
 1. 프로젝트·분야 테이블 + 신청·자동 승인·키 발급 (기존 `/api-keys` 대체)
-2. 조회 API 키 인증: 단계별 검사, 동아리·자습 감독·일정 추가(#51 포함), 만료 검사, `GET /timetables`(HEAD 포함) 공개 전환, `/meals` HEAD 공개
+2. 조회 API 키 인증: 단계별 검사, 동아리·자습 감독·일정 추가(#51 포함), 만료 검사, `GET /timetables`(HEAD 포함) 공개 전환, `/meals` HEAD 공개(12/18에 급식·시간표 모두 키 체인으로 옮김)
 3. 내 프로젝트 목록·상세, 재발급·삭제
 4. 관리자 목록·상세·승인·반려
 5. 60일 만료·갱신 API

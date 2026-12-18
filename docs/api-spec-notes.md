@@ -10,7 +10,7 @@
 - PATCH가 부분 수정인지 전체 교체인지, 생략한 필드와 `null`을 어떻게 처리하는지가 정해지지 않았습니다.
 - 목록 조회의 정렬 기준과 `page`/`size` 범위 위반 시 응답이 없습니다.
 - 에러 응답 `message` 문구는 정의돼 있지 않아서, 예시에는 노션의 에러 설명을 옮겨 적었습니다.
-- 급식 조회는 공개(ALL) API인데 노션 에러 표에 `401 INVALID_TOKEN`이 있습니다. 401을 내지 않기로 정하고 YAML에서 뺐습니다(#21, 아래 급식 항목).
+- 급식 조회는 공개(ALL) API인데 노션 에러 표에 `401 INVALID_TOKEN`이 있습니다. 401을 내지 않기로 정하고 YAML에서 뺐습니다(#21, 아래 급식 항목). 12/18부터는 급식도 API 키(MEAL) 조회라 `401 INVALID_API_KEY`·`403 API_KEY_FIELD_FORBIDDEN`을 냅니다.
 
 # 인증/인가
 
@@ -83,8 +83,8 @@
 
 ### 정한 것 (11/20 선생님 피드백, 명세 #57)
 - API 키는 **프로젝트마다 하나**. 사용자는 프로젝트를 여러 개 만들 수 있다(최대 5개, 넘으면 `409 PROJECT_LIMIT_EXCEEDED`)
-- 접근 단계: 공개(`PUBLIC`, 조회는 키 없이도 열림, 분야 신청은 즉시 승인) · 교내(`SCHOOL`, 신청 즉시 자동 승인) · 제한(`RESTRICTED`, 관리자 승인 후). 단계는 분야에 붙은 코드 상수(`ApiKeyField.level`)
-  - 공개: 급식 `MEAL`(`/meals`, `/meals/{mealId}`), 시간표 `TIMETABLE`(`/timetables`, OPN-129). 조회는 키 없이도 열려 있어 `SecurityConfig`의 키 체인에 넣지 않는다. 신청해 두면 프로젝트가 쓰는 분야로 기록되는 용도다. 기록되는 것은 신청 행이고 호출이 아니다: 공개 조회는 키 체인 밖이라 `X-API-Key`를 붙여 불러도 키 필터가 돌지 않아 사용 기록에 프로젝트·키 접두사가 남지 않는다(급식과 같은 기존 설계)
+- 접근 단계: 공개(`PUBLIC`, 이메일 인증 없이 신청 즉시 승인, 조회는 그 키로) · 교내(`SCHOOL`, 신청 즉시 자동 승인) · 제한(`RESTRICTED`, 관리자 승인 후). 단계는 분야에 붙은 코드 상수(`ApiKeyField.level`)
+  - 공개: 급식 `MEAL`(`/meals`, `/meals/{mealId}`), 시간표 `TIMETABLE`(`/timetables`, OPN-129). 12/18부터 조회도 `SecurityConfig.API_KEY_READ_PATHS`의 키 체인으로 연다(프론트 요청). 그 전에는 키 없이 열려 있어 신청 행만 남고 호출 기록에 프로젝트·키 접두사가 남지 않았다. 이제 키로 부른 호출은 프로젝트·신청자·키 접두사가 남는다
   - 시간표 분야 추가는 `api_project_fields.field` enum을 바꾸므로 `docs/schema/migrations/2026-12-01-timetable-field.sql`을 앱 배포 전에 스테이징·운영에 먼저 적용한다. `ddl-auto: validate`는 enum 값 목록을 비교하지 않아 빠뜨려도 앱은 기동하고 TIMETABLE 신청만 500이 되므로, 기동 성공으로 적용 여부를 판단하지 않는다. 롤백은 이전 앱으로 되돌리기 직전에 TIMETABLE 행을 백업 후 지운다(스크립트 주석 참고). 사용 기록의 분야 필터에서 `TIMETABLE`은 `/timetables` 템플릿이다
   - 교내: 일정 `SCHEDULE`, 동아리 `CLUB`, 자습 감독 `STUDY_SUPERVISOR` (디자인의 "중간")
   - 제한: 교직원 `TEACHER`, 학생 `STUDENT`
@@ -113,14 +113,20 @@
 - `POST /projects/{projectId}/fields`: 분야 신청. `{ fields: [{ field, purpose }], emailVerifiedToken }`, 사용 목적 1~200자(앞뒤 공백 제거). 같은 분야를 두 번 넣으면 `400 INVALID_INPUT`. 응답 `201 { projectId, apiKey, fields[{field, level, status, purpose}] }`. 대기·승인된 분야를 다시 넣으면 `409 FIELD_ALREADY_APPLIED`이고 함께 보낸 다른 분야도 신청되지 않는다(트랜잭션 롤백). 응답은 프로젝트의 모든 분야(처음 신청한 순서). 없거나 남의 프로젝트면 `404 PROJECT_NOT_FOUND`(남의 프로젝트 존재 여부를 드러내지 않음)
 - `PATCH /projects/{projectId}`: 이름·서비스 URL 수정(11/27 태스크). 등록과 같은 DTO로 모든 값을 받아 통째로 바꾼다(`serviceUrl`을 빼면 지움). 이름을 그대로 두면 막지 않고, 내 다른 프로젝트와 겹치면 `409 PROJECT_NAME_DUPLICATED`. 프로젝트 행을 잠근다. 응답은 프로젝트 상세
 - `DELETE /projects/{projectId}/fields/{field}`: 승인 대기(`PENDING`) 신청 취소(11/27 태스크). 신청 행을 지워 바로 다시 신청할 수 있다. 승인·반려된 신청은 `409 APPLICATION_NOT_PENDING`, 신청하지 않은 분야는 `404 APPLICATION_NOT_FOUND`, 응답 `200 {"message":"취소되었습니다."}`. 프로젝트 행을 잠가 관리자 승인과 한 줄로 세운다(`DecideApiApplicationConcurrencyScenarios`)
-- `GET /projects`: 내 프로젝트를 만든 순서대로 `{ projectId, name, serviceUrl, keyIssued, issuedAt, expiresAt, fields[{field, level, status, rejectReason}] }`. 키 원문·해시는 내려주지 않는다. `fields[]`에는 `purpose`도 있다. `GET /projects/{projectId}`는 여기에 `createdAt`을 더한다
+- `GET /projects`: 내 프로젝트를 만든 순서대로 `{ projectId, name, serviceUrl, keyIssued, issuedAt, expiresAt, fields[{field, level, status, rejectReason}] }`. 키 원문·해시는 내려주지 않는다. `fields[]`에는 `purpose`와 `appliedAt`(신청 시각, +09:00. 반려 후 다시 신청하면 다시 신청한 시각)도 있다. `GET /projects/{projectId}`는 여기에 `createdAt`을 더한다
 - `POST /projects/{projectId}/api-key/reissue`: 이메일 인증 후 새 키 원문을 준다(`{ apiKey, issuedAt, expiresAt }`). 이전 키는 바로 `401 INVALID_API_KEY`. 아직 발급 전(분야 신청 전)이면 `409 API_KEY_NOT_ISSUED`
 - `DELETE /projects/{projectId}`: 프로젝트·분야·키를 모두 지운다(하드 삭제). 이메일 인증은 요구하지 않는다(예전 키 삭제와 같음). 성공하면 `200 {"message":"삭제되었습니다."}`. 같은 프로젝트를 동시에 지우면 하나만 200이고 나머지는 404
 - 남의 프로젝트(목록 제외 모든 프로젝트 API)는 `404 PROJECT_NOT_FOUND`
 - 관리자(OPN-71 대체): `GET /admin/api-applications?status=&field=&level=&type=&keyword=&page=&size=`(PageResponse, 신청 시각 역순·같으면 id 역순, page 0~21474836·size 1~100), `GET /admin/api-applications/{applicationId}`, `POST .../approve`, `POST .../reject`(`{ "reason" }` 1~200자, 공백만이면 400). `applicationId`는 `api_project_fields.id`. ADMIN 액세스 토큰으로 열고 USER는 `403 FORBIDDEN`. 옛 `/api-key-applications`는 1단계에서 테이블과 함께 지웠다
+  - 목록 항목에 `purpose`(상세와 같은 사용 목적)와 `rejectReason`(반려 사유, `status`가 `REJECTED`가 아니면 null)도 넣는다(12/18 프론트 요청). 처리일시는 기존 `decidedAt`이다
   - 목록 항목에 신청자 이름(`applicantName`, 사용자 행이 없으면 null)과 구분(`applicationType`)을 준다(11/27 태스크). 분야·단계 필터는 분야 목록 하나로 합쳐서 `in`으로 거르고, 서로 맞지 않으면 쿼리 없이 빈 페이지. `keyword`는 프로젝트 이름 또는 신청자 이름 부분 일치(`escapeLike`, 앞뒤 공백 제거, 빈 값이나 공백뿐이면 거르지 않음, 최대 30자). 신청자는 FK가 없어 `left join`이다
   - 상세: 신청 내용(구분 `applicationType`·사용 목적 `purpose`)·처리 기록(`decidedAt`, `decidedBy`, `rejectReason`) + 프로젝트(이름·키 발급 여부·분야 전체) + 신청자(`applicant`, 사용자 행이 없으면 null). 승인·반려 응답도 처리 뒤의 상세를 준다
   - `PENDING`이 아닌 신청을 승인·반려하면 `409 APPLICATION_ALREADY_DECIDED`, 없는 신청은 `404 APPLICATION_NOT_FOUND`
+  - 처리 되돌리기 `POST /admin/api-applications/{applicationId}/revert`(12/18 프론트 요청): 관리자가 처리한(승인·반려, `decidedBy` 있음) 신청을 `PENDING`으로 되돌리고 `decidedAt`·`decidedBy`·`rejectReason`을 지운 뒤 상세를 준다. 신청 시각·목적·구분은 그대로다. 대기 중이면 `409 APPLICATION_NOT_DECIDED`, 자동 승인(공개·교내 분야, `decidedBy` null)이면 `409 APPLICATION_NOT_REVERTIBLE`. 승인·반려를 바로 뒤집는 API 대신 "대기로 되돌리기"를 둔 것은 Hermes 결정이다(두 번 눌러야 하지만 승인·반려 규칙과 `APPLICATION_ALREADY_DECIDED`를 그대로 쓴다). 잠금은 승인·반려와 같은 순서(프로젝트 id는 트랜잭션 밖에서 읽고 프로젝트 행을 먼저 잠금)다. 키 필터가 요청마다 승인된 분야를 읽으므로 승인을 되돌리면 다음 요청부터 그 분야는 `403 API_KEY_FIELD_FORBIDDEN`이고 키는 그대로다.
+    - 처리 기록이 남는 곳(Argus 리뷰 반영): DB에서는 이전 처리 기록(`decided_by`·`decided_at`·`reject_reason`)이 지워지고 처리 이력 테이블은 없다(DDL 없이 가기로 한 팀 결정). 대신 되돌리기가 커밋된 뒤 서버 앱 로그에 INFO 한 줄을 남긴다: `API_APPLICATION_REVERTED applicationId=.. projectId=.. field=.. previousStatus=.. previousDecidedBy=.. previousDecidedAt=..(+09:00) revertedBy=..`(로거 `RevertApiApplicationUseCase`). 반려 사유·사용 목적 같은 자유 문자열은 넣지 않는다. 실패한 되돌리기(409·404·400)와 롤백된 되돌리기는 남기지 않는다. 롤백이면 DB에 처리 기록이 그대로라 잃는 것이 없고, 커밋 전에 남기면 일어나지 않은 되돌리기가 기록되기 때문이다. 커밋과 로그 호출 사이에 프로세스가 죽으면 그 한 줄은 빠질 수 있다.
+    - 이 로그가 얼마나 남는지: 앱 로그는 표준 출력(Spring Boot 기본, INFO 이상)으로 나가고, `compose.yml`이 `app`의 로그 드라이버를 `journald`(태그 `xquare-openapi-backend-app`)로 정해 호스트 저널에 쌓인다. 그래서 배포로 앱 컨테이너를 다시 만들어도 이 줄이 남는다(예전 기본 `json-file`에서는 다음 배포 때 지워졌다). 보존 기간은 호스트 `journald.conf`(기본은 기간 제한 없이 디스크의 10%, 최대 4G까지)를 따르고, `/var/log/journal`이 없으면 재부팅 때 지워진다. 찾는 법은 `journalctl -t xquare-openapi-backend-app | grep API_APPLICATION_REVERTED`. 저널은 root와 `systemd-journal`·`adm`·`wheel` 그룹이 읽을 수 있고 앱 로그에는 이메일 등이 섞일 수 있다. Ubuntu 기본 설정(`ForwardToSyslog=yes`, rsyslog)이면 같은 줄이 `/var/log/syslog`(`syslog:adm`, 매주 돌려 4개 보관)에도 사본으로 남아 `journald.conf` 보존 설정으로 줄지 않는다(두 서버 설정은 확인하지 않음). journald 속도 제한(`docker.service` 단위)을 넘기면 그 구간의 줄이 버려지므로, 로그인 없이 부를 수 있는 API(지금은 `GET /timetables`의 나이스 실패 로그 등)로 한도를 넘겨 되돌리기 줄을 버리게 할 수 있다. 이 한계의 대책(속도 제한 조정, 공개 API 실패 로그 줄이기, 처리 이력 테이블)은 아직 하지 않았다. 자세한 내용은 `docs/deploy.md` "앱 로그 보존". 승인 기록을 정해진 기간 동안 DB에 남겨야 하면 처리 이력 테이블(DDL)을 따로 정한다.
+    - 사용 기록(`api_usage_logs`)에는 되돌리기·승인 호출이 관리자 호출로 남지만 `route`가 경로 템플릿(`/admin/api-applications/{applicationId}/revert`)이고 JWT 호출이라 `projectId`도 비어, 어느 신청이었는지는 알 수 없다. 사용 기록은 큐가 차면 버리는 기록이기도 하다(`docs/api-usage-logs.md`). 누가 무엇을 되돌렸는지는 위 앱 로그로 본다.
+    - 12/1~12/4에 제한 단계였던 동아리처럼 지금은 자동 승인되는 분야라도 관리자가 처리한 행이면 되돌릴 수 있고, 되돌린 뒤에는 관리자 승인을 기다린다
   - 키는 첫 분야 신청 때 발급되므로 승인은 상태만 바꾼다. 그 규칙 전에 만든 키 없는 프로젝트만 승인 때 키를 발급하고 해시만 저장한다(원문은 재발급 API로 받음)
   - 동시성: 승인·반려도 프로젝트 행을 잠근다. 잠글 프로젝트 id는 트랜잭션 밖에서 먼저 읽는다. 트랜잭션 안에서 잠금 전에 일반 조회를 하면 REPEATABLE READ 스냅샷이 잠금 전에 생겨, 두 관리자가 같은 신청을 동시에 처리할 때 늦은 쪽이 이미 처리된 상태를 못 보기 때문이다(`DecideApiApplicationMySqlConcurrencyTest`)
   - API 사용 기록: `/admin/api-applications/**`는 업무 호출로 기록한다(예전 `/api-key-applications`도 기록 대상이었음). 관리자 사용 기록 조회(`/admin/api-usage-logs`)는 여전히 기록하지 않는다. `ApiUsageLogCapture`는 첫 세그먼트가 `admin`이면 두 번째 세그먼트로 판단한다
@@ -138,7 +144,7 @@
   - `/schedules/**` → `SCHEDULE`. 일정 목록 등 조회 API가 더 생겨도 같은 분야로 열리게 하위 경로를 모두 잡는다. 등록·수정·삭제(POST·PATCH·DELETE)는 키 체인 대상이 아니라 그대로 ADMIN JWT
   - 동아리·자습 감독·일정 조회는 예전에 JWT(USER)로 열려 있었는데 키 체인으로 옮겼다. 이제 액세스 토큰만으로는 `401 INVALID_API_KEY`
   - `GET /study-supervisors/{id}`는 매핑이 없어 키 체인에 넣지 않았다(JWT 체인에서 405)
-- 공개 단계: 급식과 시간표(`GET /timetables`)는 키·토큰 없이 연다(`permitAll`). 시간표는 예전에 JWT(USER)였다
+- 공개 단계: 급식(`/meals`, `/meals/*` → `MEAL`)과 시간표(`/timetables` → `TIMETABLE`)도 12/18부터 키 체인에 넣었다(프론트 요청: "공개 단계도 신청·키 있어야 쓰게"). 키가 없으면 `401 INVALID_API_KEY`, 분야가 승인되지 않았으면 `403 API_KEY_FIELD_FORBIDDEN`, ADMIN 토큰은 통과. 그 전에는 `permitAll`이었고, 시간표는 그보다 앞서 JWT(USER)였다. 키 체인 매처는 GET·HEAD만이라 급식 등록·수정·삭제는 그대로 JWT 체인의 ADMIN 규칙이다. 동아리 로고(`/clubs/*/logo`)만 `permitAll`로 남는다
 - 60일 만료: 키를 발급(첫 분야 신청)·재발급하면 `expires_at = 그 시각 + 60일`. `POST /projects/{projectId}/api-key/renew`(이메일 인증)는 키 값과 `issued_at`은 그대로 두고 `expires_at = 지금 + 60일`로 늦춘다. 이미 만료된 키도 갱신하면 다시 쓴다. 응답 `{ issuedAt, expiresAt }`(원문 없음). 키가 아직 없으면 `409 API_KEY_NOT_ISSUED`
   - 만료 계산은 `Clock` 빈(서울)으로 한다. 테스트는 시각을 바꿀 수 있는 가짜 Clock(`MutableClockConfig`)으로 경계(만료 시각 직전·정각)를 확인한다
   - 만료 전 알림 메일은 이번 범위 밖(명세 6절 5번)
@@ -182,6 +188,7 @@
 - 목록은 학번 순. 조건은 AND로 묶는다. `page`가 0~21474836 밖이거나 `size`가 1~100 밖이면 `400 INVALID_INPUT`. `page` 상한은 offset(page × size)이 int를 넘지 않게 하려는 것이다.
 - 검색 `grade`는 1~3, `classNum`은 0~9만 받고 벗어나면 `400 INVALID_INPUT`. 학번 1000~3999에서 나올 수 있는 값이다. 막지 않으면 큰 값에서 쿼리의 `grade * 1000`이 넘쳐 500이 났다.
 - 이름 부분 일치 검색에서 `%`, `_`는 와일드카드가 아닌 글자 그대로 찾는다.
+- 검색 `studentNumber`는 학번 앞자리(숫자 1~4자리)다. `2`는 2000~2999, `21`은 2100~2199, `2103`은 2103 하나로 찾는다. 숫자가 아니거나 5자리 이상이면 `400 INVALID_INPUT`. 프론트가 학년·반으로 나눠 검색하던 것을 학번 하나로 받으려고 더했다(12/17 요청).
 - 이메일 중복은 막지 않는다. 명세에 에러 코드가 없다.
 - 삭제는 실제로 지운다(하드 삭제). 같은 학생을 동시에 지우면 하나만 200이고 나머지는 `404 STUDENT_NOT_FOUND`.
 - 동아리 팀장·구성원인 학생의 삭제가 그 동아리 수정과 겹치면 `409 CONCURRENT_UPDATE`가 날 수 있다(#25, 명세의 삭제 에러 표에 없음). 아래 동아리 항목 참고.
@@ -277,7 +284,7 @@
 - 파라미터: `grade`(1~3), `classNum`(1~9) 필수, `date` 선택. `date`가 속한 주(월~일)를 준다. 생략하면 오늘(서울 시간). 범위는 학번 규칙과 같다. 어기거나 형식이 틀리면 `400 INVALID_INPUT`.
 - `date`는 서울 시간 오늘의 1년 전부터 1년 뒤까지(양 끝 포함)만 받는다. 벗어나면 나이스를 부르기 전에 `400 INVALID_INPUT`(1000-01-01~9999-12-31 밖이면 "date: 1000-01-01부터 9999-12-31까지의 날짜여야 합니다."). 이전에는 범위가 없어서 `+10000-01-01` 같은 값이 나이스 호출 중 예외로 `502 TIMETABLE_UNAVAILABLE`이 됐고, 키 없는 공개 경로로 날짜를 바꿔 가며 나이스를 계속 부를 수 있었다. 1년으로 정한 이유: 학년도 하나를 넘겨 다음 학기 시간표까지 볼 수 있으면서, 서로 다른 캐시 키(학년 3 x 반 9 x 주 106개 = 2,862개)가 한 시점에 10분 캐시로 묶이므로, 순차 호출이라면 나이스 호출 수가 그 수를 넘지 않는다. 같은 키의 동시 요청과 나이스 실패 중의 재호출(실패는 캐시하지 않는다)은 묶이지 않는다. 키별 동시 조회 합치기와 나이스 동시 호출 제한은 후속이다. 나이스 실패는 `503`이다(아래, 12/4 전에는 `502`).
 - 응답: `grade`, `classNum`, `startDate`(월), `finishDate`(일), `days`(수업 있는 날만 날짜 순, 각 날짜의 `periods`는 교시 순 `{period, subject}`). `subject`는 나이스 `ITRT_CNTNT`를 앞뒤 공백만 지워 그대로 준다.
-- 권한: 공개(PUBLIC). 12/1부터 `SecurityConfig`에서 `GET`·`HEAD /timetables`를 `permitAll`로 열어 토큰·키 없이 조회된다(처음에는 USER(로그인만)였다). 일정·자습 감독·동아리 조회와 달리 키 체인에 넣지 않는다. 일정은 교내 단계라 `X-API-Key`(SCHEDULE 승인)가 필요하고 JWT만으로는 `401 INVALID_API_KEY`다.
+- 권한: 공개(PUBLIC) 분야. 12/18부터 키 체인에서 `TIMETABLE` 분야가 승인된 `X-API-Key`(또는 ADMIN 토큰)로 연다. 처음에는 USER(로그인만), 12/1~12/18에는 `permitAll`로 토큰·키 없이 조회됐다. 일정은 교내 단계라 `X-API-Key`(SCHEDULE 승인)가 필요하고 JWT만으로는 `401 INVALID_API_KEY`다.
 - 저장하지 않고 요청 때 나이스에서 가져와 같은 (학년, 반, 주)는 10분 동안 서버 메모리에 둔다. DB에 저장하면 테이블·동기화 범위·삭제 규칙이 생기는데 조회 전용이고 관리자가 고칠 일이 없어서다. 캐시는 4096개가 차면 만료된 것부터 지우고, 그래도 차 있으면 통째로 비운다(범위가 시간에 따라 밀려 지난 주 키가 남을 때만 닿는다). 인스턴스마다 따로이고 재시작하면 비워진다.
 - 나이스 호출이 실패하면(오류 결과 코드, 형식 이상(`list_total_count`가 없거나 정수가 아님, 행의 날짜·교시·과목이 없거나 비었거나 읽을 수 없음), `list_total_count`보다 적게 받음, 네트워크 오류, `NEIS_API_KEY` 없음) `503 TIMETABLE_UNAVAILABLE`. 실패는 캐시하지 않는다. 데이터 없음(`INFO-200`)은 빈 `days`로 200.
 - 상태 코드를 `502`에서 `503`으로 바꿨다(OPN-168). 스테이징에서 `GET /timetables`가 `502`에 `content-type: text/plain`, 본문 `error code: 502`로 왔다. 서버에 `NEIS_API_KEY`가 없어 앱이 `502 TIMETABLE_UNAVAILABLE` JSON을 냈고, 서버 앞의 Cloudflare가 origin의 502를 자기 오류 페이지로 바꿨다. Cloudflare는 origin의 502·504를 자기 페이지로 바꾸며(https://developers.cloudflare.com/support/troubleshooting/http-status-codes/cloudflare-5xx-errors/error-502-504/), 바꾸지 않는 설정(Origin Error Page Pass-thru)은 Enterprise 요금제 전용이다(https://developers.cloudflare.com/api/resources/zones/subresources/settings/). 503은 origin 응답이 그대로 간다(https://developers.cloudflare.com/support/troubleshooting/http-status-codes/cloudflare-5xx-errors/error-503/). 그래서 프론트가 `{code, message}`를 받도록 `503`으로 했다. 업무 코드·메시지는 그대로다. `Retry-After` 헤더는 넣지 않았다.
@@ -315,6 +322,7 @@
 - 공지 상세 조회 응답의 `updatedAt`이 수정된 적 없을 때 null인지 (목록 페이지만 null 명시) → 상세도 null로 정함(#29)
 - 공지 수정/삭제를 작성자 본인만 할 수 있는지 → ADMIN이면 누구나 가능으로 정함(#29)
 - 공지 목록의 "최신순" 기준 → `createdAt` 내림차순, 같으면 `id` 내림차순으로 정함(#29)
+- 공지 목록 `keyword`(12/18 프론트 요청) → 제목 또는 본문 부분 일치(`escapeLike` + `like ... escape '!'`, `%`·`_`·`!`는 글자 그대로), 최대 30자(관리자 신청 검색 `keyword`와 같은 `@Size`, UTF-16 단위), 앞뒤 공백을 지운 뒤 빈 값이면 거르지 않음(관리자 신청 검색과 같은 규칙). 순서·페이지·응답 모양은 목록과 같다. 본문(최대 4000자)은 인덱스 없이 훑는 부분 일치라 공지 수가 많아지면 전문 검색을 검토한다
 - 공지 작성자 사용자가 지워졌을 때의 처리 → 공지는 남고 `author` null로 정함(#29)
 - 성공 응답 `message` 문구는 각 API 표대로이며, 공통 ErrorResponse 외 성공 응답 공통 스키마 이름은 도메인별(MealMessageResponse, ClubMessageResponse, NoticeMessageResponse)로 정의함
 
@@ -347,7 +355,7 @@
 
 ### 구현하면서 정한 것 (동아리, #25)
 - `room` 값: 명세에 예시(`ROOM_2_1`, `ROOM_2_2`)만 있어서 같은 형식 `ROOM_{층}_{실 번호}`로 1~5층, 1~9실(45개)을 뒀다. 목록에 없는 값은 `400 INVALID_INPUT`. DB `clubs.room` 컬럼은 MySQL enum이라(`docs/schema/clubs.sql`) 값을 더하거나 바꾸면 `ClubRoom`과 함께 `ALTER TABLE`로 컬럼 목록도 맞춰야 한다. 이미 저장된 값을 지우거나 이름을 바꾸면 그 행을 읽을 때 500이 나므로, 운영 데이터가 생기기 전에 실제 실 목록을 확정해야 한다.
-- 등록·수정 요청의 `name`, `logo`, `room`, `manager`, `member`는 필수이고 `teacher`만 생략·null 가능. `name`은 1~20자, `logo`는 1~255자, `member`는 최대 50개. 어기면 `400 INVALID_INPUT`. `member`에 null이 섞여도 `400 INVALID_INPUT`.
+- 등록·수정 요청의 `name`, `room`, `manager`, `member`는 필수이고 `logo`와 `teacher`는 생략·null 가능(수정에서 빼면 기존 값이 없어짐). `name`은 1~20자, `logo`는 보낼 때 1~255자(공백만은 불가), `member`는 최대 50개. 어기면 `400 INVALID_INPUT`. `member`에 null이 섞여도 `400 INVALID_INPUT`.
 - 동아리 이름 중복은 막지 않는다. 명세에 에러 코드가 없다.
 - `logo`는 자유 문자열로 받아 그대로 저장한다(키가 실제로 있는지 보지 않음). 로고 이미지는 별도 업로드 API(`PUT /clubs/{clubId}/logo`, #92)로 올리고 `logoUrl`로 받으며, 이 API는 `logo`를 쓰지도 바꾸지도 않는다.
 - `member`에 같은 id가 여러 번 있으면 한 번으로 친다. 빈 목록은 팀장이 없으므로 `400 MANAGER_NOT_IN_MEMBER`.
@@ -385,17 +393,22 @@
 - `user_id`: API 키 호출이면 프로젝트 주인(신청자), JWT 호출이면 토큰의 사용자. 공개 조회에 유효한 토큰을 같이 보내면 그 사용자도 남는다. 토큰만 보낸 키 조회는 키 체인에 JWT 필터가 없어 남지 않는다.
 - `project_id`·`key_prefix`는 키로 프로젝트를 찾았을 때만 남긴다. 만료된 키(`401 API_KEY_EXPIRED`)와 분야 미승인(`403 API_KEY_FIELD_FORBIDDEN`)은 남기고, 맞지 않는 키(`401 INVALID_API_KEY`)는 임의 입력이라 앞부분도 남기지 않는다. `key_prefix`는 원문의 앞 11글자(`xq_` + 8글자)다.
 - `error_code`: 응답 본문의 `code`. MVC가 쓰는 `ErrorResponse`는 `ApiUsageErrorCodeAdvice`(ResponseBodyAdvice)가, Security 필터의 401·403은 `SecurityErrorResponder`가 요청 속성으로 남긴다. `code`가 없는 Spring 기본 오류 응답(미매핑 404, 415 등)은 null이다.
-- `access_level`: 요청 경로로 정한다(저장 템플릿이 아님). GET·HEAD이고 `/meals`, `/meals/*`, `/timetables`면 `PUBLIC`, `SecurityConfig.API_KEY_READ_PATHS`에 맞으면 그 분야의 단계(`SCHOOL`/`RESTRICTED`), 그 밖(등록·수정·삭제, 공지 등)은 null. 인증에서 막혀 템플릿이 `UNMAPPED`인 키 조회도 단계로 찾을 수 있다. 단계 값은 `AccessLevel`이 아니라 기록 전용 `UsageAccessLevel`(PUBLIC/SCHOOL/RESTRICTED)이고 DB에는 이름 문자열로 둔다. `AccessLevel`에 `PUBLIC`이 생겨도 이름으로 옮기므로 그대로 동작한다.
+- `access_level`: 요청 경로로 정한다(저장 템플릿이 아님). GET·HEAD이고 `/clubs/*/logo`면 `PUBLIC`, `SecurityConfig.API_KEY_READ_PATHS`에 맞으면 그 분야의 단계(급식·시간표는 `PUBLIC`, 그 밖은 `SCHOOL`/`RESTRICTED`), 그 밖(등록·수정·삭제, 공지 등)은 null. 인증에서 막혀 템플릿이 `UNMAPPED`인 키 조회도 단계로 찾을 수 있다. 단계 값은 `AccessLevel`이 아니라 기록 전용 `UsageAccessLevel`(PUBLIC/SCHOOL/RESTRICTED)이고 DB에는 이름 문자열로 둔다. `AccessLevel`에 `PUBLIC`이 생겨도 이름으로 옮기므로 그대로 동작한다.
 - 목록 필터 `level`, `projectId`, `userId`, `errorCode`를 더했다. `level`·`errorCode`는 정의된 이름이 아니면(대소문자·공백 포함) `400 INVALID_INPUT`. 단계·프로젝트·사용자·오류 코드가 없는 행은 해당 필터를 지정하면 빠진다.
 - 상세 `GET /admin/api-usage-logs/{logId}`: ADMIN 전용(USER `403 FORBIDDEN`), 없으면 `404 API_USAGE_LOG_NOT_FOUND`. 목록 필드에 `projectName`(api_projects.name), `applicantName`(users.name), `applicantUsername`(users.username)을 더한다. 이름은 조회 시점의 값이다. 상세 조회도 관리자 조회라 사용 기록에 남지 않는다.
 - 인덱스는 프로젝트별 조회용 `(project_id, occurred_at)` 하나만 더했다. 단계는 값이 3개뿐이라 인덱스 효과가 적고, 사용자·오류 코드 필터는 기간 인덱스로 충분하다고 봤다.
 - 기존 DB는 `docs/schema/migrations/2026-11-28-api-usage-logs-detail.sql`을 배포 전에 적용해야 한다(`ddl-auto=validate`).
 
+### 구현하면서 정한 것 (API 사용 기록 목록 이름·상세 분야·상태 묶음, 12/18 프론트 요청)
+- 목록 행에 `projectName`·`applicantName`을 더했다. 상세와 같은 의미(조회 시점 값, 없거나 지워졌으면 null)다. 페이지의 `projectId`·`userId`를 모아 `findAllById`(IN)로 한 번씩만 읽고, 페이지에 id가 없으면 읽지 않는다. 목록에는 아이디(`applicantUsername`)를 넣지 않았다(요청 범위 밖, 상세에 있음).
+- 상세에 `field`·`applicationId`를 더했다. `field`는 목록의 `field` 필터와 같은 표(`UsageRouteField`)로 저장된 템플릿을 정확히 비교해 정한다. `applicationId`는 `(project_id, field)` unique 행의 id라 분야당 많아야 하나다. 프론트는 이 id로 `/admin/api-applications/{applicationId}`에 링크한다. 관리자 토큰으로 부른 키 조회처럼 `projectId`가 없는 기록은 분야만 있고 신청 id는 null이다.
+- 목록 필터 `statusGroup`(`CLIENT_ERROR` 400~499, `SERVER_ERROR` 500~599, `ERROR` 400 이상)을 더했다. `status`와 AND다. 상태 열에는 인덱스를 더하지 않았다. 목록은 언제나 최대 31일 기간 조건이 있어 기간 인덱스 `(occurred_at, id)`로 행을 고른 뒤 상태를 거르며, 기존 `status` 필터와 같은 비용이다(MySQL `EXPLAIN`으로는 확인하지 못함, 코드와 스키마로 판단).
+
 ### 구현하면서 정한 것 (권한 분리: 학생회·자치부는 일정만, 12/3)
 - 새 권한 `SCHEDULE_MANAGER`. `GET /users/me`와 관리자 API의 `role`에 이 문자열 그대로 나간다. 이름은 프런트와 확인이 필요하다.
 - 할 수 있는 것: 일정 등록·수정·삭제(`POST /schedules`, `PATCH /schedules/{id}`, `DELETE /schedules/{id}`) + USER가 할 수 있는 모든 것(프로젝트·키, 내 정보, 공지 조회 등). 나이스 일정 수정·삭제는 ADMIN과 같이 `409 NEIS_SCHEDULE_NOT_EDITABLE`.
-- 할 수 없는 것: 학생·교직원·급식·동아리·자습 감독·공지 등록·수정·삭제, `/admin/api-applications/**`, `/admin/api-usage-logs/**`, `/admin/users/**` → `403 FORBIDDEN`. 일정 외 API 키 조회 체인(`/students`, `/teachers`, `/clubs`, `/study-supervisors` GET·HEAD)도 토큰만으로는 열리지 않는다(`401 INVALID_API_KEY`). 이때 토큰은 없는 것과 같아서 같이 보낸 키로 인증된다(ADMIN 토큰처럼 키를 건너뛰지 않음).
-- 일정 조회(`GET`·`HEAD /schedules`, `/schedules/{id}`)는 SCHEDULE_MANAGER 토큰만으로 된다(12/4, 학생회·자치부 웹 요청). #85의 키 체인 토큰 인증을 그대로 쓰고, `JwtAuthenticationFilter`의 `scopedRoles`로 이 권한을 `SCHEDULE` 분야 경로에서만 받는다. 권한 검사도 그 경로만 `hasAnyAuthority(분야, ROLE_ADMIN, ROLE_SCHEDULE_MANAGER)`다. 급식·시간표 조회는 원래 공개라 토큰과 상관없이 200이다.
+- 할 수 없는 것: 학생·교직원·급식·동아리·자습 감독·공지 등록·수정·삭제, `/admin/api-applications/**`, `/admin/api-usage-logs/**`, `/admin/users/**` → `403 FORBIDDEN`. 일정 외 API 키 조회 체인(`/students`, `/teachers`, `/clubs`, `/study-supervisors`, `/meals`, `/timetables` GET·HEAD)도 토큰만으로는 열리지 않는다(`401 INVALID_API_KEY`). 이때 토큰은 없는 것과 같아서 같이 보낸 키로 인증된다(ADMIN 토큰처럼 키를 건너뛰지 않음).
+- 일정 조회(`GET`·`HEAD /schedules`, `/schedules/{id}`)는 SCHEDULE_MANAGER 토큰만으로 된다(12/4, 학생회·자치부 웹 요청). #85의 키 체인 토큰 인증을 그대로 쓰고, `JwtAuthenticationFilter`의 `scopedRoles`로 이 권한을 `SCHEDULE` 분야 경로에서만 받는다. 권한 검사도 그 경로만 `hasAnyAuthority(분야, ROLE_ADMIN, ROLE_SCHEDULE_MANAGER)`다. 급식·시간표 조회도 12/18부터 키 체인이라 SCHEDULE_MANAGER 토큰만으로는 `401 INVALID_API_KEY`다.
 - 권한 변경 `PATCH /admin/users/{userId}/role` `{ "role": "USER" | "ADMIN" | "SCHEDULE_MANAGER" }` → `200 { id, username, name, email, role }`. ADMIN 전용.
   - 정의되지 않은 값(대소문자 다름, 숫자 순번 포함)·누락·null은 `400 INVALID_INPUT`. Jackson 기본값은 숫자를 enum 순번으로 받아 `1`이 ADMIN이 되므로 `Role`의 `@JsonCreator`로 이름만 받는다.
   - 없는 사용자는 새 코드 `404 TARGET_USER_NOT_FOUND`("존재하지 않는 사용자입니다."). 기존 `USER_NOT_FOUND`는 메시지가 "가입되지 않은 이메일입니다."로 비밀번호 재설정용이라 재사용하지 않았다.
