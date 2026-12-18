@@ -391,6 +391,11 @@
 - 인덱스는 프로젝트별 조회용 `(project_id, occurred_at)` 하나만 더했다. 단계는 값이 3개뿐이라 인덱스 효과가 적고, 사용자·오류 코드 필터는 기간 인덱스로 충분하다고 봤다.
 - 기존 DB는 `docs/schema/migrations/2026-11-28-api-usage-logs-detail.sql`을 배포 전에 적용해야 한다(`ddl-auto=validate`).
 
+### 구현하면서 정한 것 (API 사용 기록 목록 이름·상세 분야·상태 묶음, 12/18 프론트 요청)
+- 목록 행에 `projectName`·`applicantName`을 더했다. 상세와 같은 의미(조회 시점 값, 없거나 지워졌으면 null)다. 페이지의 `projectId`·`userId`를 모아 `findAllById`(IN)로 한 번씩만 읽고, 페이지에 id가 없으면 읽지 않는다. 목록에는 아이디(`applicantUsername`)를 넣지 않았다(요청 범위 밖, 상세에 있음).
+- 상세에 `field`·`applicationId`를 더했다. `field`는 목록의 `field` 필터와 같은 표(`UsageRouteField`)로 저장된 템플릿을 정확히 비교해 정한다. `applicationId`는 `(project_id, field)` unique 행의 id라 분야당 많아야 하나다. 프론트는 이 id로 `/admin/api-applications/{applicationId}`에 링크한다. 관리자 토큰으로 부른 키 조회처럼 `projectId`가 없는 기록은 분야만 있고 신청 id는 null이다.
+- 목록 필터 `statusGroup`(`CLIENT_ERROR` 400~499, `SERVER_ERROR` 500~599, `ERROR` 400 이상)을 더했다. `status`와 AND다. 상태 열에는 인덱스를 더하지 않았다. 목록은 언제나 최대 31일 기간 조건이 있어 기간 인덱스 `(occurred_at, id)`로 행을 고른 뒤 상태를 거르며, 기존 `status` 필터와 같은 비용이다(MySQL `EXPLAIN`으로는 확인하지 못함, 코드와 스키마로 판단).
+
 ### 구현하면서 정한 것 (권한 분리: 학생회·자치부는 일정만, 12/3)
 - 새 권한 `SCHEDULE_MANAGER`. `GET /users/me`와 관리자 API의 `role`에 이 문자열 그대로 나간다. 이름은 프런트와 확인이 필요하다.
 - 할 수 있는 것: 일정 등록·수정·삭제(`POST /schedules`, `PATCH /schedules/{id}`, `DELETE /schedules/{id}`) + USER가 할 수 있는 모든 것(프로젝트·키, 내 정보, 공지 조회 등). 나이스 일정 수정·삭제는 ADMIN과 같이 `409 NEIS_SCHEDULE_NOT_EDITABLE`.

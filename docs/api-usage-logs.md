@@ -26,13 +26,14 @@
 - `from`, `to`: ISO 8601의 시각. 둘 다 생략하면 조회 시점 기준 최근 24시간입니다. 함께 지정하면 `from` 포함, `to` 제외이며 최대 31일입니다. 허용 경계는 `1970-01-01T00:00:00Z` 이상, `9999-01-01T00:00:00Z` 이하입니다. 완료 시각은 마이크로초 미만을 버려 저장합니다. 기간과 범위는 입력 시각 그대로 검증하며, 마이크로초 사이의 경계에는 다음 저장 가능 시각을 사용해 저장된 값에 대한 `[from, to)`를 유지합니다.
 - `method`: `GET`, `HEAD`, `POST`, `PUT`, `PATCH`, `DELETE`, `OPTIONS`, `TRACE`, `CONNECT`, `OTHER` 중 하나이며 생략하면 전체입니다.
 - `status`: 100–599의 정수이며 생략하면 전체입니다.
+- `statusGroup`: 상태 묶음 `CLIENT_ERROR`(400–499), `SERVER_ERROR`(500–599), `ERROR`(400 이상) 중 하나. 저장된 상태에 범위(양 끝 포함)로 적용하며 `status`와 함께 주면 AND입니다(예: `statusGroup=CLIENT_ERROR&status=404`는 404만, `statusGroup=SERVER_ERROR&status=404`는 빈 결과). 빈 값, 소문자, 공백, 목록에 없는 값은 `400 INVALID_INPUT`입니다. 상태 열에는 인덱스가 없어 기간 인덱스(`occurred_at, id`)로 고른 행에 거는 조건이며 `status`와 비용이 같습니다.
 - `api`: 저장된 `route` 템플릿의 일부를 검색합니다. 예: `GET /admin/api-usage-logs?api=%2Fnotices&method=GET`. 디코딩한 값이 비어 있거나 공백으로만 이루어졌거나 160자(UTF-16 코드 단위)를 넘으면 `400 INVALID_INPUT`입니다. 그 외에는 값을 자르거나 공백을 제거하지 않으며 `%`, `_`, `!`도 글자 그대로 비교합니다. 대소문자 비교는 DB 정렬 규칙을 따릅니다. 다른 필터와 AND로 결합하며, `api`를 지정한 경우 `UNMAPPED`는 제외합니다. 생략하면 미매핑 기록도 기존과 같이 조회합니다. 원본 URL·실제 경로 변수·쿼리는 검색 대상이 아니며 이 기능은 검색어를 저장하거나 사용 기록에 남기지 않습니다.
 - `field`: 기존 활용신청 분야 이름 하나를 지정합니다. 빈 값, 공백, 잘못된 대소문자 및 목록에 없는 값은 `400 INVALID_INPUT`입니다. 아래의 저장된 MVC 템플릿과 정확히 일치하는 행만 반환합니다. 예: `GET /admin/api-usage-logs?field=SCHEDULE&status=404&api=schedules`. 기간·메서드·상태·API 검색을 모두 만족하는 행을 대상으로 페이지와 전체 건수를 계산합니다.
 - `level`: `PUBLIC`, `SCHOOL`, `RESTRICTED` 중 하나. 저장된 단계와 정확히 일치하는 행만 반환하며 단계가 없는 행은 제외합니다. 빈 값, 소문자, 공백, 목록에 없는 값은 `400 INVALID_INPUT`입니다.
 - `projectId`, `userId`: 저장된 id와 정확히 일치하는 행. 정수가 아니면 `400 INVALID_INPUT`입니다.
 - `errorCode`: 정의된 에러 코드 이름 하나(예: `INVALID_API_KEY`). 정의되지 않은 값(대소문자 다름 포함)은 `400 INVALID_INPUT`입니다.
 - 모든 필터는 AND로 결합합니다. 예: `GET /admin/api-usage-logs?level=RESTRICTED&errorCode=API_KEY_FIELD_FORBIDDEN&projectId=3`.
-- `page`: 0–1000(기본 0). `size`: 1–100(기본 20). `occurredAt` 내림차순, 동일 시각이면 `id` 내림차순입니다. 응답은 기존 `content`, `page`, `size`, `totalCount`, `totalPage` 형식이며, `content`의 각 행은 필수 필드와 선택 필드(`projectId`, `userId`, `keyPrefix`, `errorCode`, `accessLevel`, 없으면 null)를 모두 포함합니다. 연속 페이지 조회 시 `from`/`to`를 고정해도 동시 기록이 들어오면 오프셋이 달라질 수 있습니다.
+- `page`: 0–1000(기본 0). `size`: 1–100(기본 20). `occurredAt` 내림차순, 동일 시각이면 `id` 내림차순입니다. 응답은 기존 `content`, `page`, `size`, `totalCount`, `totalPage` 형식이며, `content`의 각 행은 필수 필드와 선택 필드(`projectId`, `projectName`, `userId`, `applicantName`, `keyPrefix`, `errorCode`, `accessLevel`, 없으면 null)를 모두 포함합니다. `projectName`·`applicantName`은 상세와 같은 의미(조회 시점의 프로젝트 이름·`userId` 사용자 이름, 대상이 없거나 지워졌으면 null)이며, 페이지의 id 목록으로 프로젝트·사용자를 한 번씩만 읽어 붙입니다(행마다 조회하지 않음). 연속 페이지 조회 시 `from`/`to`를 고정해도 동시 기록이 들어오면 오프셋이 달라질 수 있습니다.
 - 범위·타입 오류는 조회 트랜잭션 전에 `400 INVALID_INPUT`을 반환합니다. 연결 획득과 트랜잭션 종료를 포함한 조회 저장소 오류는 `500 INTERNAL_SERVER_ERROR`, 잠금 충돌은 기존대로 `409 CONCURRENT_UPDATE`입니다.
 
 분야(`field`)는 조회 시에만 다음 템플릿으로 결정합니다. 키나 권한과는 무관합니다. 기존 행과 템플릿이 남은 실패 행에도 같은 규칙을 적용합니다.
@@ -51,7 +52,9 @@
 
 `GET /admin/api-usage-logs/{logId}` (자동 HEAD 포함): 목록과 같이 ADMIN 액세스 JWT만 허용합니다(토큰 없음/무효 `401 INVALID_TOKEN`, USER `403 FORBIDDEN`). 이 조회도 사용 기록에 남기지 않습니다.
 
-- 목록 행의 모든 필드에 `projectName`(프로젝트의 지금 이름), `applicantName`(`userId` 사용자의 이름), `applicantUsername`(그 사용자의 아이디)을 더해 반환합니다. 이름은 기록 시점이 아니라 조회 시점의 값이며, 대상이 없거나 지워졌으면 null입니다.
+- 목록 행의 모든 필드(`projectName`, `applicantName` 포함)에 `applicantUsername`(그 사용자의 아이디), `field`, `applicationId`를 더해 반환합니다. 이름은 기록 시점이 아니라 조회 시점의 값이며, 대상이 없거나 지워졌으면 null입니다.
+- `field`: 저장된 `route`를 위 분야 표(목록의 `field` 필터와 같은 표)로 분류한 값. 대소문자까지 정확히 같은 템플릿만 맞고, 표에 없는 템플릿(`UNMAPPED`, 공지, 동아리 로고 등)은 null입니다. 조회 시점의 분류라 호출 당시의 권한을 뜻하지 않습니다.
+- `applicationId`: 기록의 `projectId`와 `field`에 해당하는 활용신청(`api_project_fields.id`, 관리자 신청 상세 `GET /admin/api-applications/{applicationId}`의 id). `projectId`나 `field`가 null이거나, 그 프로젝트가 그 분야를 신청하지 않았거나, 신청·프로젝트가 지워졌으면 null입니다. 반려 후 재신청하면 같은 행이라 id가 같습니다.
 - 없는 `logId`는 `404 API_USAGE_LOG_NOT_FOUND`, 정수가 아닌 `logId`는 `400 INVALID_INPUT`입니다.
 
 ## 적용 및 롤백
