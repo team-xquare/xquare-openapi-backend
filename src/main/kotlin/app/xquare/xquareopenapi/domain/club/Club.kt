@@ -33,7 +33,7 @@ import org.springframework.dao.DataIntegrityViolationException
 )
 class Club(
     name: String,
-    logo: String,
+    logo: String?,
     room: ClubRoom,
     manager: Student,
     teacher: Teacher?,
@@ -46,8 +46,8 @@ class Club(
     var name: String = name
         protected set
 
-    @Column(nullable = false)
-    var logo: String = logo
+    @Column
+    var logo: String? = logo
         protected set
 
     // 업로드한 로고 이미지의 저장 파일 이름(ClubLogoStorage가 만든다). 로고가 없으면 null.
@@ -75,7 +75,7 @@ class Club(
     var teacher: Teacher? = teacher
         protected set
 
-    fun update(name: String, logo: String, room: ClubRoom, manager: Student, teacher: Teacher?) {
+    fun update(name: String, logo: String?, room: ClubRoom, manager: Student, teacher: Teacher?) {
         this.name = name
         this.logo = logo
         this.room = room
