@@ -25,6 +25,7 @@ import kotlin.test.assertEquals
 class ApiProjectFieldSchemaMySqlTest @Autowired constructor(
     private val dataSource: DataSource,
     private val fieldRepository: ApiProjectFieldRepository,
+    private val projectRepository: ApiProjectRepository,
     private val entityManager: EntityManager,
 ) {
 
@@ -40,6 +41,38 @@ class ApiProjectFieldSchemaMySqlTest @Autowired constructor(
 
         assertEquals(ApiKeyField.entries, fieldRepository.findAllByProjectIdOrderByIdAsc(1L).map { it.field })
         assertEquals(FIELD_ENUM, fieldColumnType(jdbc))
+        assertEquals(KEY_PREFIX_COLUMN, keyPrefixColumnType(jdbc))
+    }
+
+    @Test
+    fun `기존 api_projects에 키 앞자리 변경 스크립트를 적용하면 기존 행은 null이고 새로 발급한 키의 앞자리를 저장한다`() {
+        val jdbc = JdbcTemplate(dataSource)
+        jdbc.execute("drop table if exists api_projects")
+        // 이 변경 이전의 배포 DDL
+        jdbc.execute(
+            """
+            create table api_projects (
+                id bigint not null auto_increment, user_id bigint not null, name varchar(30) not null,
+                service_url varchar(255), key_hash varchar(64), issued_at datetime(6), expires_at datetime(6),
+                created_at datetime(6) not null, primary key (id),
+                unique key uk_api_projects_user_id_name (user_id, name), unique key uk_api_projects_key_hash (key_hash)
+            ) engine = InnoDB default charset = utf8mb4
+            """.trimIndent(),
+        )
+        jdbc.update(
+            "insert into api_projects (user_id, name, key_hash, issued_at, created_at) values (1, '예전 키', ?, ?, ?)",
+            "a".repeat(64), NOW, NOW,
+        )
+
+        run(jdbc, "docs/schema/migrations/2026-12-18-api-project-key-prefix.sql")
+        val project = ApiProject(1L, "새 키", NOW)
+        val rawKey = project.issueKey(NOW)
+        projectRepository.saveAndFlush(project)
+        entityManager.clear()
+
+        assertEquals(listOf(null, rawKey.substring(0, 11)), projectRepository.findAllByUserIdOrderByIdAsc(1L).map { it.keyPrefix })
+        // 변경 스크립트와 신규 DDL의 열이 같아야 신규·기존 DB가 같은 스키마가 된다.
+        assertEquals(KEY_PREFIX_COLUMN, keyPrefixColumnType(jdbc))
     }
 
     @Test
@@ -82,7 +115,14 @@ class ApiProjectFieldSchemaMySqlTest @Autowired constructor(
         String::class.java,
     )
 
+    private fun keyPrefixColumnType(jdbc: JdbcTemplate): String? = jdbc.queryForObject(
+        "select concat(column_type, ' ', is_nullable) from information_schema.columns " +
+            "where table_schema = database() and table_name = 'api_projects' and column_name = 'key_prefix'",
+        String::class.java,
+    )
+
     companion object {
+        private const val KEY_PREFIX_COLUMN = "varchar(11) YES"
         private val NOW = LocalDateTime.of(2026, 12, 1, 10, 0)
         private const val FIELD_ENUM = "enum('CLUB','MEAL','SCHEDULE','STUDENT','STUDY_SUPERVISOR','TEACHER','TIMETABLE')"
 

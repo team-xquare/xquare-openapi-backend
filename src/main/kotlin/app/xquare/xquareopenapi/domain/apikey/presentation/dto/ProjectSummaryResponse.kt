@@ -15,6 +15,8 @@ data class ProjectSummaryResponse(
     // 서비스 URL. 없으면 null
     val serviceUrl: String?,
     val keyIssued: Boolean,
+    // 지금 키 원문의 앞 11글자(예: xq_ab12cd34). 발급 전이거나 이 값을 저장하기 전에 발급한 키면 null(재발급하면 채워짐)
+    val keyPrefix: String?,
     // 지금 키 값을 발급한 시각. 발급 전이면 null. 한국 시간(+09:00)
     val issuedAt: OffsetDateTime?,
     // 만료 시각(발급·재발급·갱신 + 60일). 발급 전이면 null. 한국 시간(+09:00)
@@ -28,6 +30,7 @@ data class ProjectSummaryResponse(
             name = project.name,
             serviceUrl = project.serviceUrl,
             keyIssued = project.keyIssued,
+            keyPrefix = project.keyPrefix,
             issuedAt = project.issuedAt?.withSeoulOffset(),
             expiresAt = project.expiresAt?.withSeoulOffset(),
             fields = fields.map(ProjectFieldResponse::from),

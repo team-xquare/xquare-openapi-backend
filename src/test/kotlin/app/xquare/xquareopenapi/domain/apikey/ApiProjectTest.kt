@@ -5,6 +5,7 @@ import java.time.LocalDateTime
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class ApiProjectTest {
 
@@ -27,6 +28,25 @@ class ApiProjectTest {
 
         assertFailsWith<IllegalStateException> { project.renewKey(LATER) }
         assertNull(project.expiresAt)
+    }
+
+    @Test
+    fun `발급과 재발급은 지금 키 원문의 앞 11글자를 남기고 갱신은 바꾸지 않는다`() {
+        val project = ApiProject(1L, "급식 알리미", NOW)
+        assertNull(project.keyPrefix)
+
+        val first = project.issueKey(NOW)
+        // 사용 기록의 key_prefix와 같은 형식: "xq_" + 8글자
+        assertEquals(11, project.keyPrefix!!.length)
+        assertEquals(first.substring(0, 11), project.keyPrefix)
+        assertTrue(project.keyPrefix!!.startsWith("xq_"))
+
+        project.renewKey(LATER)
+        assertEquals(first.substring(0, 11), project.keyPrefix)
+
+        val second = project.issueKey(LATER)
+        assertEquals(second.substring(0, 11), project.keyPrefix)
+        assertEquals(ApiKeySecret.hash(second), project.keyHash)
     }
 
     companion object {

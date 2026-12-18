@@ -5,6 +5,7 @@ import app.xquare.xquareopenapi.domain.auth.FakeEmailVerifiedTokenRepository
 import app.xquare.xquareopenapi.domain.user.Role
 import app.xquare.xquareopenapi.domain.user.UserRepository
 import app.xquare.xquareopenapi.global.jwt.JwtProvider
+import org.hamcrest.Matchers.nullValue
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -13,6 +14,7 @@ import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 import org.springframework.context.annotation.Import
 import org.springframework.http.MediaType
+import org.springframework.test.util.ReflectionTestUtils
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.ResultActionsDsl
 import org.springframework.test.web.servlet.get
@@ -70,6 +72,7 @@ class ReissueProjectApiKeyTest @Autowired constructor(
         assertNotEquals(OLD_KEY, newKey)
         val saved = projectRepository.findById(project.id!!).orElseThrow()
         assertEquals(ApiKeySecret.hash(newKey), saved.keyHash)
+        assertEquals(newKey.substring(0, 11), saved.keyPrefix)
         assertTrue(saved.issuedAt!! >= before, "${saved.issuedAt}")
         // DB는 마이크로초까지 반올림해 저장하므로 응답 시각과는 1마이크로초 안에서 같다.
         val responded = OffsetDateTime.parse(response["issuedAt"].asString()).atZoneSameInstant(SEOUL).toLocalDateTime()
@@ -87,10 +90,23 @@ class ReissueProjectApiKeyTest @Autowired constructor(
         // 관리자 승인은 해시만 저장한다. 원문은 아무도 모른다.
         val project = projectRepository.saveProject(userId, rawKey = "xq_unknown-to-anyone")
         fieldRepository.saveField(project.id!!, ApiKeyField.STUDENT)
+        // 앞자리 열이 생기기 전에 발급된 키처럼 keyPrefix를 비운다. 해시에서 되살리지 않고 재발급 때 채운다.
+        ReflectionTestUtils.setField(project, "keyPrefix", null)
+        projectRepository.save(project)
+        mockMvc.get("/projects/${project.id}") { header("Authorization", "Bearer $userToken") }.andExpect {
+            jsonPath("$.keyIssued") { value(true) }
+            jsonPath("$.keyPrefix") { value(nullValue()) }
+        }
 
         val newKey = reissue(project.id!!).andExpect { status { isOk() } }.json()["apiKey"].asString()
 
         mockMvc.get("/students") { header("X-API-Key", newKey) }.andExpect { status { isOk() } }
+        mockMvc.get("/projects/${project.id}") { header("Authorization", "Bearer $userToken") }.andExpect {
+            jsonPath("$.keyPrefix") { value(newKey.substring(0, 11)) }
+        }
+        mockMvc.get("/projects") { header("Authorization", "Bearer $userToken") }.andExpect {
+            jsonPath("$[0].keyPrefix") { value(newKey.substring(0, 11)) }
+        }
     }
 
     @Test
