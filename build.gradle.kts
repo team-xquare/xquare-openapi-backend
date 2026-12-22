@@ -22,6 +22,9 @@ repositories {
 }
 
 dependencies {
+    implementation("org.springframework.boot:spring-boot-starter-mail")
+    // SMTP 응답 코드가 담긴 예외(SMTPSendFailedException)를 직접 쓴다. starter-mail은 runtime으로만 가져와 컴파일할 때 보이지 않는다.
+    implementation("org.eclipse.angus:angus-mail")
     implementation("org.springframework.boot:spring-boot-starter-thymeleaf")
     implementation("org.springframework.boot:spring-boot-starter-webmvc")
     implementation("org.springframework.boot:spring-boot-starter-validation")
