@@ -20,7 +20,7 @@ class SendEmailOtpUseCaseTest {
             }
         }
         val error = kotlin.test.assertFailsWith<app.xquare.xquareopenapi.global.error.XquareException> {
-            SendEmailOtpUseCase(repository, sender, SecureRandom()).execute(EmailOtpSendRequest("example@dsm.hs.kr"), "127.0.0.1")
+            SendEmailOtpUseCase(repository, sender, SecureRandom(), mock(app.xquare.xquareopenapi.domain.user.UserRepository::class.java)).execute(EmailOtpSendRequest("example@dsm.hs.kr"), "127.0.0.1")
         }
         assertEquals(app.xquare.xquareopenapi.global.error.ErrorCode.EMAIL_SEND_FAILED, error.errorCode)
         assertEquals("new-code", repository.otps["example@dsm.hs.kr"])
@@ -35,7 +35,7 @@ class SendEmailOtpUseCaseTest {
             }
         }
         val error = kotlin.test.assertFailsWith<app.xquare.xquareopenapi.global.error.XquareException> {
-            SendEmailOtpUseCase(repository, sender, SecureRandom()).execute(EmailOtpSendRequest("example@dsm.hs.kr"), "127.0.0.1")
+            SendEmailOtpUseCase(repository, sender, SecureRandom(), mock(app.xquare.xquareopenapi.domain.user.UserRepository::class.java)).execute(EmailOtpSendRequest("example@dsm.hs.kr"), "127.0.0.1")
         }
         assertEquals(app.xquare.xquareopenapi.global.error.ErrorCode.EMAIL_SEND_FAILED, error.errorCode)
         val otp = repository.otps.getValue("example@dsm.hs.kr")
@@ -53,7 +53,7 @@ class SendEmailOtpUseCaseTest {
             `when`(random.nextInt(100000, 1000000)).thenReturn(otp)
             val repository = FakeEmailOtpRepository(TEST_OTP_PROPERTIES)
             val mail = FakeOtpMailSender()
-            SendEmailOtpUseCase(repository, mail, random).execute(EmailOtpSendRequest("example@dsm.hs.kr"), "127.0.0.1")
+            SendEmailOtpUseCase(repository, mail, random, mock(app.xquare.xquareopenapi.domain.user.UserRepository::class.java)).execute(EmailOtpSendRequest("example@dsm.hs.kr"), "127.0.0.1")
             verify(random).nextInt(100000, 1000000)
             assertEquals(otp.toString(), repository.otps["example@dsm.hs.kr"])
             assertEquals(otp.toString(), mail.messages.single().second)

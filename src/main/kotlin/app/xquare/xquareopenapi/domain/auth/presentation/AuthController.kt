@@ -60,6 +60,8 @@ class AuthController(
     )
     @ApiResponse(responseCode = "200", description = "인증코드 발송 성공")
     @ApiResponse(responseCode = "400", description = "INVALID_EMAIL_FORMAT / INVALID_INPUT", content = [Content(schema = Schema(implementation = ErrorResponse::class))])
+    @ApiResponse(responseCode = "404", description = "USER_NOT_FOUND: purpose=PASSWORD_RESET인데 가입되지 않은 이메일", content = [Content(schema = Schema(implementation = ErrorResponse::class))])
+    @ApiResponse(responseCode = "409", description = "EMAIL_ALREADY_EXISTS: purpose=SIGNUP인데 이미 가입된 이메일", content = [Content(schema = Schema(implementation = ErrorResponse::class))])
     @ApiResponse(
         responseCode = "429",
         description = "OTP_RESEND_TOO_SOON / OTP_SEND_LIMIT_EXCEEDED / OTP_ATTEMPTS_EXCEEDED",

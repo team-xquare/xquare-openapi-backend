@@ -1,5 +1,6 @@
 package app.xquare.xquareopenapi.domain.auth
 
+import app.xquare.xquareopenapi.domain.user.User
 import app.xquare.xquareopenapi.domain.user.UserRepository
 import com.jayway.jsonpath.JsonPath
 import org.junit.jupiter.api.AfterEach
@@ -430,6 +431,62 @@ class EmailOtpTest @Autowired constructor(
         signup(padded, token).andExpect { status { isCreated() } }
         assertEquals(VICTIM, users.findAll().single().email)
     }
+
+    @Test
+    fun `회원가입 용도로 이미 가입된 이메일이면 발송 전에 409 EMAIL_ALREADY_EXISTS이고 발송 제한도 세지 않는다`() {
+        saveUser()
+        sendFor("SIGNUP", " Example@DSM.hs.kr ").andExpect {
+            status { isConflict() }
+            jsonPath("$.code") { value("EMAIL_ALREADY_EXISTS") }
+            jsonPath("$.message") { value("이미 사용 중인 이메일입니다.") }
+        }
+        assertTrue(otps.otps.isEmpty())
+        assertTrue(mail.messages.isEmpty())
+        // 거절된 요청은 쿨다운을 남기지 않아 같은 이메일로 다른 용도는 바로 보낼 수 있다.
+        sendFor("PASSWORD_RESET").andExpect { status { isOk() } }
+        assertEquals(EMAIL, mail.messages.single().first)
+    }
+
+    @Test
+    fun `비밀번호 찾기 용도로 가입되지 않은 이메일이면 발송 전에 404 USER_NOT_FOUND이고 발송 제한도 세지 않는다`() {
+        sendFor("PASSWORD_RESET").andExpect {
+            status { isNotFound() }
+            jsonPath("$.code") { value("USER_NOT_FOUND") }
+            jsonPath("$.message") { value("가입되지 않은 이메일입니다.") }
+        }
+        assertTrue(otps.otps.isEmpty())
+        assertTrue(mail.messages.isEmpty())
+        sendFor("SIGNUP").andExpect { status { isOk() } }
+        assertEquals(EMAIL, mail.messages.single().first)
+    }
+
+    @Test
+    fun `용도를 보내지 않거나 null이면 가입 여부와 상관없이 발송한다`() {
+        saveUser()
+        send().andExpect { status { isOk() } }
+        sendFor(null, VICTIM).andExpect { status { isOk() } }
+        assertEquals(listOf(EMAIL, VICTIM), mail.messages.map { it.first })
+    }
+
+    @Test
+    fun `알 수 없는 용도는 INVALID_INPUT이고 발송하지 않는다`() {
+        for (purpose in listOf("\"UNKNOWN\"", "\"\"")) {
+            request("/auth/email/otp", """{"email":"$EMAIL","purpose":$purpose}""").andExpect {
+                status { isBadRequest() }
+                jsonPath("$.code") { value("INVALID_INPUT") }
+            }
+        }
+        assertTrue(mail.messages.isEmpty())
+    }
+
+    private fun sendFor(purpose: String?, email: String = EMAIL) = request(
+        "/auth/email/otp",
+        """{"email":"$email","purpose":${purpose?.let { "\"$it\"" } ?: "null"}}""",
+    )
+
+    private fun saveUser(email: String = EMAIL) = users.save(
+        User(username = "otpuser", password = "encoded", studentNumber = 2345, name = "홍길동", email = email),
+    )
 
     private fun sendFailed() = send().andExpect {
         status { isInternalServerError() }
