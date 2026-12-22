@@ -129,7 +129,7 @@ class ResendOtpMailSenderTest {
             )
             org.junit.jupiter.api.Assertions.assertTimeout(java.time.Duration.ofSeconds(2)) {
                 val error = assertFailsWith<XquareException> {
-                    SendEmailOtpUseCase(repository, sender, java.security.SecureRandom())
+                    SendEmailOtpUseCase(repository, sender, java.security.SecureRandom(), org.mockito.Mockito.mock(app.xquare.xquareopenapi.domain.user.UserRepository::class.java))
                         .execute(EmailOtpSendRequest("example@dsm.hs.kr"), "127.0.0.1")
                 }
                 assertEquals(ErrorCode.EMAIL_SEND_FAILED, error.errorCode)
@@ -202,7 +202,7 @@ class ResendOtpMailSenderTest {
         val repository = FakeEmailOtpRepository(TEST_OTP_PROPERTIES)
         val sender = ResendOtpMailSender(ResendProperties(key, "noreply@dsm.hs.kr", url), engine())
         val error = assertFailsWith<XquareException> {
-            SendEmailOtpUseCase(repository, sender, java.security.SecureRandom()).execute(EmailOtpSendRequest("example@dsm.hs.kr"), "127.0.0.1")
+            SendEmailOtpUseCase(repository, sender, java.security.SecureRandom(), org.mockito.Mockito.mock(app.xquare.xquareopenapi.domain.user.UserRepository::class.java)).execute(EmailOtpSendRequest("example@dsm.hs.kr"), "127.0.0.1")
         }
         assertEquals(ErrorCode.EMAIL_SEND_FAILED, error.errorCode)
         assertTrue(repository.otps.isEmpty())
