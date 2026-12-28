@@ -752,11 +752,17 @@ class ApiUsageLogHttpTest @Autowired constructor(
         jdbc.update("delete from api_usage_logs")
         jdbc.update("delete from api_project_fields")
         jdbc.update("delete from api_projects")
-        jdbc.update("delete from users where username = 'fieldowner'")
+        jdbc.update("delete from users where username in ('fieldowner', 'fieldother')")
         val ownerId = seedUser("fieldowner", "분야주인")
         val projectId = seedProject(ownerId = ownerId, name = "분야 프로젝트", rawKey = ApiKeySecret.generate(), fields = listOf("STUDENT", "MEAL"))
+        // 다른 프로젝트가 같은 분야(STUDENT, MEAL)와 이 프로젝트가 신청하지 않은 분야(TEACHER)를 신청해 둔다.
+        // 기록의 projectId 신청만 골라야 하므로 이 신청들의 id는 어느 기록에도 나오면 안 된다.
+        val otherId = seedUser("fieldother", "분야다른")
+        val otherProjectId = seedProject(ownerId = otherId, name = "다른 분야 프로젝트", rawKey = ApiKeySecret.generate(), fields = listOf("STUDENT", "TEACHER", "MEAL"))
         val applications = jdbc.queryForList("select field, id from api_project_fields where project_id = ?", projectId)
             .associate { it["field"].toString() to (it["id"] as Number).toLong() }
+        val otherApplications = jdbc.queryForList("select id from api_project_fields where project_id = ?", Long::class.java, otherProjectId).map { it!! }
+        assertEquals(3, otherApplications.size)
         // 구현의 표가 아니라 손으로 적은 템플릿 목록(목록 필터 테스트와 같은 값)으로 기대값을 만든다.
         val classified = linkedMapOf(
             "/students" to "STUDENT", "/students/{studentId}" to "STUDENT",
@@ -787,11 +793,12 @@ class ApiUsageLogHttpTest @Autowired constructor(
 
         // 연결한 id로 관리자 신청 상세를 열 수 있다.
         assertEquals(200, send("GET", "/admin/api-applications/${applications.getValue("STUDENT")}", admin).statusCode())
-        // 신청 행이 지워지면 분야는 그대로이고 신청 id만 null이다.
+        // 신청 행이 지워지면 분야는 그대로이고 신청 id만 null이다(다른 프로젝트의 STUDENT 신청으로 넘어가지 않는다).
         jdbc.update("delete from api_project_fields where id = ?", applications.getValue("STUDENT"))
         assertEquals("STUDENT" to null, detail(ids[0]))
+        jdbc.update("delete from api_project_fields")
         jdbc.update("delete from api_projects")
-        jdbc.update("delete from users where username = 'fieldowner'")
+        jdbc.update("delete from users where username in ('fieldowner', 'fieldother')")
     }
 
     @Test

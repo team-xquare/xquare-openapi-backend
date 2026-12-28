@@ -17,7 +17,7 @@ import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.ArgumentMatchers.any
-import org.mockito.Mockito.doThrow
+import org.mockito.Mockito.doAnswer
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
@@ -31,6 +31,8 @@ import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.ResultActionsDsl
 import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.post
+import org.springframework.transaction.support.TransactionSynchronization
+import org.springframework.transaction.support.TransactionSynchronizationManager
 import java.time.LocalDateTime
 import java.time.ZoneId
 import kotlin.test.assertEquals
@@ -613,14 +615,24 @@ class AdminApiApplicationTest @Autowired constructor(
     }
 
     @Test
-    fun `되돌리기가 커밋 전에 실패하면 500이고 처리 기록은 그대로이며 되돌리기 로그를 남기지 않는다`() {
+    fun `되돌리기가 커밋 단계에서 실패하면 500이고 처리 기록은 그대로이며 되돌리기 로그를 남기지 않는다`() {
         val project = projectRepository.saveProject(userId)
         val application = fieldRepository.saveField(project.id!!, ApiKeyField.STUDENT, ApplicationStatus.PENDING)
         mockMvc.post("/admin/api-applications/${application.id}/approve") { bearer(adminToken) }.andExpect { status { isOk() } }
         val decided = fieldRepository.findById(application.id!!).orElseThrow()
-        // 처리 기록을 지운(revertToPending) 뒤 같은 트랜잭션에서 응답을 만들다 DB 오류가 난 경우. 트랜잭션은 롤백된다.
-        // 로그를 트랜잭션 안(커밋 전)으로 옮기면 이 테스트가 실패한다.
-        doThrow(DataAccessResourceFailureException("연결 끊김")).`when`(detailReader).read(anyArg(application), anyArg(project))
+        // 트랜잭션 블록은 끝까지(revertToPending, 응답 만들기) 돌고, 커밋 직전(beforeCommit)에 DB 오류가 나 롤백되는 경우.
+        // 실패 지점이 트랜잭션의 마지막이므로 로그를 트랜잭션 안 어디로 옮겨도(read 앞이든 뒤든) 이 테스트가 실패한다.
+        doAnswer { invocation ->
+            val response = invocation.callRealMethod()
+            TransactionSynchronizationManager.registerSynchronization(
+                object : TransactionSynchronization {
+                    override fun beforeCommit(readOnly: Boolean) {
+                        throw DataAccessResourceFailureException("커밋 직전 연결 끊김")
+                    }
+                },
+            )
+            response
+        }.`when`(detailReader).read(anyArg(application), anyArg(project))
 
         val logs = revertLogs {
             mockMvc.post("/admin/api-applications/${application.id}/revert") { bearer(otherAdminToken) }.andExpect {

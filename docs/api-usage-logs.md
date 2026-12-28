@@ -54,7 +54,8 @@
 
 - 목록 행의 모든 필드(`projectName`, `applicantName` 포함)에 `applicantUsername`(그 사용자의 아이디), `field`, `applicationId`를 더해 반환합니다. 이름은 기록 시점이 아니라 조회 시점의 값이며, 대상이 없거나 지워졌으면 null입니다.
 - `field`: 저장된 `route`를 위 분야 표(목록의 `field` 필터와 같은 표)로 분류한 값. 대소문자까지 정확히 같은 템플릿만 맞고, 표에 없는 템플릿(`UNMAPPED`, 공지, 동아리 로고 등)은 null입니다. 조회 시점의 분류라 호출 당시의 권한을 뜻하지 않습니다.
-- `applicationId`: 기록의 `projectId`와 `field`에 해당하는 활용신청(`api_project_fields.id`, 관리자 신청 상세 `GET /admin/api-applications/{applicationId}`의 id). `projectId`나 `field`가 null이거나, 그 프로젝트가 그 분야를 신청하지 않았거나, 신청·프로젝트가 지워졌으면 null입니다. 반려 후 재신청하면 같은 행이라 id가 같습니다.
+- `applicationId`: 기록의 `projectId`와 `field`에 해당하는 활용신청(`api_project_fields.id`, 관리자 신청 상세 `GET /admin/api-applications/{applicationId}`의 id). `projectId`나 `field`가 null이거나, 그 프로젝트가 그 분야를 신청하지 않았거나, 신청·프로젝트가 지워졌으면 null입니다. 반려 후 재신청하면 같은 행이라 id가 같습니다. 다른 프로젝트가 같은 분야를 신청했어도 그 신청을 가리키지 않습니다.
+- 키 인증 단계에서 막힌 기록(만료된 키 `401 API_KEY_EXPIRED`, 분야 미승인 `403 API_KEY_FIELD_FORBIDDEN`)은 요청이 컨트롤러에 닿기 전에 끝나 `route`가 `UNMAPPED`입니다. 그래서 `field`와 `applicationId`는 null입니다. 이 행에도 `projectId`·`keyPrefix`·`errorCode`와 요청 경로로 정한 `accessLevel`은 남으므로, 어느 키가 어느 단계 분야를 부르다 막혔는지는 이 값들로 봅니다(목록의 `errorCode`·`projectId`·`level` 필터). 12/18부터 급식·시간표 조회도 키가 필요해(`SecurityConfig.API_KEY_READ_PATHS`) 이런 행이 더 흔합니다.
 - 없는 `logId`는 `404 API_USAGE_LOG_NOT_FOUND`, 정수가 아닌 `logId`는 `400 INVALID_INPUT`입니다.
 
 ## 적용 및 롤백
