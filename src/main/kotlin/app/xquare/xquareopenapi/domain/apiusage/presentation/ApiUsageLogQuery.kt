@@ -57,6 +57,11 @@ data class ApiUsageLogQuery(
         example = "INVALID_API_KEY",
     )
     val errorCode: String? = null,
+    @field:Schema(
+        description = "true면 API 키로 프로젝트를 찾은 호출(projectId가 있는 기록)만 돌려줍니다. JWT 호출·키 없는 공개 조회·맞지 않는 키(INVALID_API_KEY)는 빠집니다. 다른 필터와 AND로 적용합니다.",
+        defaultValue = "false",
+    )
+    val keyOnly: Boolean = false,
 )
 
 internal const val API_USAGE_ROUTE_MAX_LENGTH = 160

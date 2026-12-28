@@ -406,6 +406,14 @@
 - 상세에 `field`·`applicationId`를 더했다. `field`는 목록의 `field` 필터와 같은 표(`UsageRouteField`)로 저장된 템플릿을 정확히 비교해 정한다. `applicationId`는 `(project_id, field)` unique 행의 id라 분야당 많아야 하나다. 프론트는 이 id로 `/admin/api-applications/{applicationId}`에 링크한다. 관리자 토큰으로 부른 키 조회처럼 `projectId`가 없는 기록은 분야만 있고 신청 id는 null이다.
 - 목록 필터 `statusGroup`(`CLIENT_ERROR` 400~499, `SERVER_ERROR` 500~599, `ERROR` 400 이상)을 더했다. `status`와 AND다. 상태 열에는 인덱스를 더하지 않았다. 목록은 언제나 최대 31일 기간 조건이 있어 기간 인덱스 `(occurred_at, id)`로 행을 고른 뒤 상태를 거르며, 기존 `status` 필터와 같은 비용이다(MySQL `EXPLAIN`으로는 확인하지 못함, 코드와 스키마로 판단).
 
+### 구현하면서 정한 것 (API 사용 기록 키 호출만 보기, 12/28 프론트 요청)
+- 목록 필터 `keyOnly`(boolean, 기본 false)를 더했다. 최근 7일 800건 중 키 호출이 2건뿐이고 나머지가 사이트 화면의 JWT 호출(`GET /users/me` 등)이라, `projectId`로 한 프로젝트씩 고르는 것 말고 키 호출 전체를 고를 방법이 필요했다.
+- `true`면 `project_id is not null`인 행만 돌려준다. `project_id`와 `key_prefix`는 `ApiKeyAuthenticationFilter`가 키로 프로젝트를 찾았을 때만 함께 남기므로 어느 열로 걸러도 결과가 같다. 인덱스 `(project_id, occurred_at)`가 있는 `project_id`를 골랐다. 키 호출이 드물어 이 인덱스로 그 행만 읽을 수 있다.
+- 포함: 성공한 키 호출, 키는 맞지만 막힌 호출(만료 `401 API_KEY_EXPIRED`, 분야 미승인 `403 API_KEY_FIELD_FORBIDDEN`), 키로 인증된 뒤의 업무 오류(404 등).
+- 제외: JWT 호출(ADMIN 토큰으로 키 조회 경로를 부른 것 포함. 토큰 필터가 먼저 인증해 키 필터가 키를 보지 않으므로 `project_id`가 없다), 키 없는 공개 조회(동아리 로고), 맞지 않는 키(`401 INVALID_API_KEY`). 맞지 않는 키는 임의 입력이라 프로젝트가 없으므로 키 호출로 세지 않았다. 이 행은 `errorCode=INVALID_API_KEY`로 따로 찾는다.
+- 프로젝트를 지워도 기록의 `project_id`는 남으므로(FK 없음) 지운 프로젝트의 키 호출도 포함된다. 사용 기록 상세 열을 더하기(11/28) 전의 행은 `project_id`가 없어 빠진다.
+- `false`이거나 생략하면 기존과 같다. 다른 필터와 AND로 적용한다. boolean으로 읽을 수 없는 값(예: `abc`)은 `400 INVALID_INPUT`이다.
+
 ### 구현하면서 정한 것 (권한 분리: 학생회·자치부는 일정만, 12/3)
 - 새 권한 `SCHEDULE_MANAGER`. `GET /users/me`와 관리자 API의 `role`에 이 문자열 그대로 나간다. 이름은 프런트와 확인이 필요하다.
 - 할 수 있는 것: 일정 등록·수정·삭제(`POST /schedules`, `PATCH /schedules/{id}`, `DELETE /schedules/{id}`) + USER가 할 수 있는 모든 것(프로젝트·키, 내 정보, 공지 조회 등). 나이스 일정 수정·삭제는 ADMIN과 같이 `409 NEIS_SCHEDULE_NOT_EDITABLE`.
