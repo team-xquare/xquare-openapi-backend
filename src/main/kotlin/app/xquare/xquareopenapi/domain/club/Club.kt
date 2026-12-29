@@ -7,8 +7,6 @@ import app.xquare.xquareopenapi.global.error.XquareException
 import app.xquare.xquareopenapi.global.error.violates
 import jakarta.persistence.Column
 import jakarta.persistence.Entity
-import jakarta.persistence.EnumType
-import jakarta.persistence.Enumerated
 import jakarta.persistence.FetchType
 import jakarta.persistence.ForeignKey
 import jakarta.persistence.GeneratedValue
@@ -34,7 +32,7 @@ import org.springframework.dao.DataIntegrityViolationException
 class Club(
     name: String,
     logo: String?,
-    room: ClubRoom,
+    room: String,
     manager: Student,
     teacher: Teacher?,
 ) {
@@ -56,9 +54,9 @@ class Club(
     var logoFile: String? = null
         protected set
 
-    @Enumerated(EnumType.STRING)
+    // 정해진 목록 없이 받은 교실 이름(OPN-170). normalizeClubRoom()으로 공백을 정리한 값만 저장해야 unique 제약이 공백만 다른 이름을 막는다.
     @Column(nullable = false, length = 20)
-    var room: ClubRoom = room
+    var room: String = room
         protected set
 
     // 팀장 학생을 지우면 DB가 null로 바꾼다(ON DELETE SET NULL). 관리자가 수정으로 새 팀장을 정할 때까지 비어 있다.
@@ -75,7 +73,7 @@ class Club(
     var teacher: Teacher? = teacher
         protected set
 
-    fun update(name: String, logo: String?, room: ClubRoom, manager: Student, teacher: Teacher?) {
+    fun update(name: String, logo: String?, room: String, manager: Student, teacher: Teacher?) {
         this.name = name
         this.logo = logo
         this.room = room

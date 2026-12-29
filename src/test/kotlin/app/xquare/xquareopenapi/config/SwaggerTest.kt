@@ -217,6 +217,23 @@ class SwaggerTest @Autowired constructor(
     }
 
     @Test
+    fun `생성 문서의 동아리 교실은 목록이 아니라 1자부터 20자까지의 문자열이다`() {
+        mockMvc.get("/v3/api-docs").andExpect {
+            status { isOk() }
+            jsonPath("$.components.schemas.ClubRequest.required") { value(org.hamcrest.Matchers.hasItem("room")) }
+            jsonPath("$.components.schemas.ClubRequest.properties.room.type") { value("string") }
+            jsonPath("$.components.schemas.ClubRequest.properties.room.minLength") { value(1) }
+            jsonPath("$.components.schemas.ClubRequest.properties.room.maxLength") { value(20) }
+            jsonPath("$.components.schemas.ClubRequest.properties.room.enum") { doesNotExist() }
+            jsonPath("$.components.schemas.ClubResponse.properties.room.type") { value("string") }
+            jsonPath("$.components.schemas.ClubResponse.properties.room.enum") { doesNotExist() }
+            jsonPath("$.paths['/clubs'].get.parameters[2].name") { value("room") }
+            jsonPath("$.paths['/clubs'].get.parameters[2].schema.type") { value("string") }
+            jsonPath("$.paths['/clubs'].get.parameters[2].schema.enum") { doesNotExist() }
+        }
+    }
+
+    @Test
     fun `프로젝트 및 관리자 활용신청 API가 API 키 태그와 권한 확장으로 문서화된다`() {
         mockMvc.get("/v3/api-docs").andExpect {
             status { isOk() }

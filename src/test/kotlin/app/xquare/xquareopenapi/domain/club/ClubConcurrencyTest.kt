@@ -60,7 +60,7 @@ class ClubConcurrencyTest @Autowired constructor(
     @RepeatedTest(3)
     fun `같은 학생을 동시에 여러 동아리에 넣으면 하나만 등록되고 나머지는 STUDENT_ALREADY_IN_CLUB`() {
         val studentId = student(2345).id!!
-        val rooms = listOf(ClubRoom.ROOM_2_1, ClubRoom.ROOM_2_2, ClubRoom.ROOM_2_3, ClubRoom.ROOM_2_4)
+        val rooms = listOf("2-1", "2-2", "2-3", "2-4")
         val barrier = CyclicBarrier(rooms.size)
         val executor = Executors.newFixedThreadPool(rooms.size)
 
@@ -89,7 +89,7 @@ class ClubConcurrencyTest @Autowired constructor(
     fun `구성원을 빼는 수정이 다른 요청의 학생 잠금과 겹쳐도 데드락 없이 둘 다 끝난다`() {
         val p = student(2101)
         val q = student(2102)
-        val club = clubRepository.save(Club("DMS", "logo.png", ClubRoom.ROOM_2_1, p, null))
+        val club = clubRepository.save(Club("DMS", "logo.png", "2-1", p, null))
         p.joinClub(club)
         q.joinClub(club)
         studentRepository.saveAll(listOf(p, q))
@@ -107,7 +107,7 @@ class ClubConcurrencyTest @Autowired constructor(
         }
         pLocked.await()
         val update = runCatching {
-            updateClubUseCase.execute(club.id!!, ClubRequest("DMS", "logo.png", ClubRoom.ROOM_2_1, q.id!!, listOf(q.id!!)))
+            updateClubUseCase.execute(club.id!!, ClubRequest("DMS", "logo.png", "2-1", q.id!!, listOf(q.id!!)))
         }
         val otherResult = runCatching { other.get(10, TimeUnit.SECONDS) }
         executor.shutdown()
@@ -133,7 +133,7 @@ class ClubConcurrencyTest @Autowired constructor(
         }.`when`(spiedTeacherRepository).findByIdForUpdate(anyLong())
 
         val create = executor.submit<Long> {
-            createClubUseCase.execute(ClubRequest("DMS", "logo.png", ClubRoom.ROOM_2_1, manager.id!!, listOf(manager.id!!), teacher.id))
+            createClubUseCase.execute(ClubRequest("DMS", "logo.png", "2-1", manager.id!!, listOf(manager.id!!), teacher.id))
         }
         assertTrue(teacherLocked.await(5, TimeUnit.SECONDS))
         val delete = runCatching { deleteTeacherUseCase.execute(teacher.id!!) }

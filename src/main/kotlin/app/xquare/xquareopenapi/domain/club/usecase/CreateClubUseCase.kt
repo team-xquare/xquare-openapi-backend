@@ -17,7 +17,7 @@ class CreateClubUseCase(
     @Transactional
     fun execute(request: ClubRequest): Long {
         val relations = clubRelationLoader.load(request, null)
-        val club = Club(request.name, request.logo, request.room, relations.manager, relations.teacher)
+        val club = Club(request.name, request.logo, relations.room, relations.manager, relations.teacher)
         try {
             clubRepository.saveAndFlush(club)
         } catch (e: DataIntegrityViolationException) {

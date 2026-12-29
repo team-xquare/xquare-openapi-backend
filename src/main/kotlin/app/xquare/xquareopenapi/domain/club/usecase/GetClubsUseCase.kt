@@ -2,6 +2,7 @@ package app.xquare.xquareopenapi.domain.club.usecase
 
 import app.xquare.xquareopenapi.domain.club.ClubRepository
 import app.xquare.xquareopenapi.domain.club.ClubSearchSpecification
+import app.xquare.xquareopenapi.domain.club.normalizeClubRoom
 import app.xquare.xquareopenapi.domain.club.presentation.dto.ClubResponse
 import app.xquare.xquareopenapi.domain.club.presentation.dto.ClubSearchRequest
 import app.xquare.xquareopenapi.domain.student.StudentRepository
@@ -25,7 +26,7 @@ class GetClubsUseCase(
         val spec = ClubSearchSpecification.of(
             request.name?.escapeLike(),
             request.member.map { it.escapeLike() },
-            request.room,
+            request.room?.let(::normalizeClubRoom)?.ifEmpty { null },
             request.teacher,
         )
         val clubs = clubRepository.findAll(spec, pageable)

@@ -31,8 +31,9 @@ interface ClubRepository : JpaRepository<Club, Long>, JpaSpecificationExecutor<C
     fun findLogoFileById(id: Long): String?
 
     // exceptId는 수정 중인 동아리 id다. 자기 자신이 쓰던 교실·교직원은 겹친 것으로 보지 않는다. 등록이면 null.
+    // room은 normalizeClubRoom()을 거친 값이어야 한다.
     @Query("select count(c) > 0 from Club c where c.room = :room and (:exceptId is null or c.id <> :exceptId)")
-    fun existsByRoomExcept(room: ClubRoom, exceptId: Long?): Boolean
+    fun existsByRoomExcept(room: String, exceptId: Long?): Boolean
 
     @Query("select count(c) > 0 from Club c where c.teacher.id = :teacherId and (:exceptId is null or c.id <> :exceptId)")
     fun existsByTeacherExcept(teacherId: Long, exceptId: Long?): Boolean

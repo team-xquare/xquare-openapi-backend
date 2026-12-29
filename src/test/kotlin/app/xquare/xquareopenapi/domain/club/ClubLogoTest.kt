@@ -349,7 +349,7 @@ class ClubLogoTest @Autowired constructor(
 
     private fun club(): Club {
         val manager = studentRepository.save(Student(2345, "학생2345", LocalDate.of(2000, 1, 1), "s2345@dsm.hs.kr"))
-        val club = clubRepository.save(Club("DMS", "logo.png", ClubRoom.ROOM_2_1, manager, null))
+        val club = clubRepository.save(Club("DMS", "logo.png", "2-1", manager, null))
         manager.joinClub(club)
         studentRepository.save(manager)
         return club

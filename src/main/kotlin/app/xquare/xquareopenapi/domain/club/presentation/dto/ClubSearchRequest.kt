@@ -1,6 +1,5 @@
 package app.xquare.xquareopenapi.domain.club.presentation.dto
 
-import app.xquare.xquareopenapi.domain.club.ClubRoom
 import io.swagger.v3.oas.annotations.Parameter
 import io.swagger.v3.oas.annotations.media.Schema
 import jakarta.validation.constraints.Max
@@ -16,8 +15,9 @@ data class ClubSearchRequest(
     @field:Size(max = 10)
     val member: List<String> = emptyList(),
 
-    @field:Parameter(description = "동아리가 사용하는 교실")
-    val room: ClubRoom? = null,
+    // 비었거나 공백뿐이면 조건으로 쓰지 않는다.
+    @field:Parameter(description = "동아리가 사용하는 교실 이름(공백을 정리한 뒤 정확 일치)", example = "2-3")
+    val room: String? = null,
 
     @field:Parameter(description = "담당 선생님 이름(정확 일치)", example = "홍길동")
     val teacher: String? = null,

@@ -1,7 +1,6 @@
 package app.xquare.xquareopenapi.domain.club.presentation.dto
 
 import app.xquare.xquareopenapi.domain.club.Club
-import app.xquare.xquareopenapi.domain.club.ClubRoom
 import app.xquare.xquareopenapi.domain.student.Student
 import app.xquare.xquareopenapi.domain.teacher.Teacher
 import io.swagger.v3.oas.annotations.media.Schema
@@ -14,7 +13,8 @@ data class ClubResponse(
     // 업로드한 로고 이미지 주소(GET /clubs/{id}/logo). 업로드하지 않았으면 null.
     @field:Schema(description = "업로드한 로고 이미지 주소. 로고가 없으면 null", example = "/clubs/1/logo")
     val logoUrl: String?,
-    val room: ClubRoom,
+    @field:Schema(description = "동아리가 사용하는 교실 이름", example = "2-3")
+    val room: String,
     // 팀장 학생이 삭제되면 새 팀장을 정할 때까지 null이다.
     val manager: ClubStudentResponse?,
     val member: List<ClubStudentResponse>,
