@@ -21,6 +21,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.mockito.ArgumentMatchers.any
 import org.mockito.ArgumentMatchers.anyLong
+import org.mockito.ArgumentMatchers.anyString
 import org.mockito.Mockito.doAnswer
 import org.mockito.Mockito.doReturn
 import org.mockito.Mockito.doThrow
@@ -109,7 +110,7 @@ class ClubTest @Autowired constructor(
         assertEquals("/clubs/${club.id}", location)
         assertEquals("DMS", club.name)
         assertEquals("logo.png", club.logo)
-        assertEquals(ClubRoom.ROOM_2_1, club.room)
+        assertEquals("2-1", club.room)
         mockMvc.get("/clubs/${club.id}") {
             apiKey()
         }.andExpect {
@@ -126,12 +127,12 @@ class ClubTest @Autowired constructor(
 
         mockMvc.post("/clubs") {
             bearer(adminToken)
-            json(body(name = "가", room = "ROOM_2_1", manager = first.id!!, member = listOf(first.id!!), teacher = null))
+            json(body(name = "가", room = "2-1", manager = first.id!!, member = listOf(first.id!!), teacher = null))
         }.andExpect { status { isCreated() } }
         mockMvc.post("/clubs") {
             bearer(adminToken)
             json(
-                """{"name":"나","logo":"logo.png","room":"ROOM_2_2","manager":${second.id},"member":[${second.id}]}""",
+                """{"name":"나","logo":"logo.png","room":"2-2","manager":${second.id},"member":[${second.id}]}""",
             )
         }.andExpect { status { isCreated() } }
 
@@ -144,8 +145,8 @@ class ClubTest @Autowired constructor(
         val second = student(2316)
 
         listOf(
-            """{"name":"가","room":"ROOM_2_1","manager":${first.id},"member":[${first.id}]}""",
-            """{"name":"나","logo":null,"room":"ROOM_2_2","manager":${second.id},"member":[${second.id}]}""",
+            """{"name":"가","room":"2-1","manager":${first.id},"member":[${first.id}]}""",
+            """{"name":"나","logo":null,"room":"2-2","manager":${second.id},"member":[${second.id}]}""",
         ).forEach { request ->
             mockMvc.post("/clubs") {
                 bearer(adminToken)
@@ -167,7 +168,7 @@ class ClubTest @Autowired constructor(
 
         mockMvc.patch("/clubs/${club.id}") {
             bearer(adminToken)
-            json("""{"name":"DMS","room":"ROOM_2_1","manager":$manager,"member":[$manager]}""")
+            json("""{"name":"DMS","room":"2-1","manager":$manager,"member":[$manager]}""")
         }.andExpect { status { isOk() } }
 
         assertEquals(null, clubRepository.findById(club.id!!).get().logo)
@@ -234,12 +235,12 @@ class ClubTest @Autowired constructor(
 
     @Test
     fun `다른 동아리가 쓰는 교실이면 ROOM_ALREADY_IN_USE`() {
-        club(room = ClubRoom.ROOM_2_1)
+        club(room = "2-1")
         val manager = student(3101)
 
         mockMvc.post("/clubs") {
             bearer(adminToken)
-            json(body(name = "새 동아리", room = "ROOM_2_1", manager = manager.id!!, member = listOf(manager.id!!)))
+            json(body(name = "새 동아리", room = "2-1", manager = manager.id!!, member = listOf(manager.id!!)))
         }.andExpectRoomInUse()
         assertEquals(1, clubRepository.count())
         // 검사에서 막아야 운영 DB의 제약 이름이 달라도 400이 난다. 제약에 맡기면 이름을 구분하지 못해 500이 된다.
@@ -248,18 +249,18 @@ class ClubTest @Autowired constructor(
 
     @Test
     fun `다른 동아리에 속한 학생이나 담당 교직원을 넣으면 STUDENT_ALREADY_IN_CLUB, TEACHER_ALREADY_IN_CLUB`() {
-        val other = club(room = ClubRoom.ROOM_2_1, withTeacher = true)
+        val other = club(room = "2-1", withTeacher = true)
         val otherMember = studentRepository.findAllByClubIdIn(listOf(other.id!!)).first()
         val otherTeacherId = teacherRepository.findAll().single().id!!
         val manager = student(3101)
 
         mockMvc.post("/clubs") {
             bearer(adminToken)
-            json(body(room = "ROOM_3_1", manager = manager.id!!, member = listOf(manager.id!!, otherMember.id!!)))
+            json(body(room = "3-1", manager = manager.id!!, member = listOf(manager.id!!, otherMember.id!!)))
         }.andExpectStudentInClub()
         mockMvc.post("/clubs") {
             bearer(adminToken)
-            json(body(room = "ROOM_3_1", manager = manager.id!!, member = listOf(manager.id!!), teacher = otherTeacherId))
+            json(body(room = "3-1", manager = manager.id!!, member = listOf(manager.id!!), teacher = otherTeacherId))
         }.andExpectTeacherInClub()
         assertEquals(1, clubRepository.count())
         expectMemberNames(other.id!!, "박철수", "홍길동")
@@ -268,19 +269,19 @@ class ClubTest @Autowired constructor(
 
     @Test
     fun `동시 등록으로 중복 검사를 통과해도 교실이나 교직원이 겹치면 같은 에러를 준다`() {
-        club(room = ClubRoom.ROOM_2_1, withTeacher = true)
+        club(room = "2-1", withTeacher = true)
         val teacherId = teacherRepository.findAll().single().id!!
         val manager = student(3101)
-        doReturn(false).`when`(spiedClubRepository).existsByRoomExcept(any(ClubRoom::class.java) ?: ClubRoom.ROOM_1_1, any())
+        doReturn(false).`when`(spiedClubRepository).existsByRoomExcept(anyString(), any())
         doReturn(false).`when`(spiedClubRepository).existsByTeacherExcept(anyLong(), any())
 
         mockMvc.post("/clubs") {
             bearer(adminToken)
-            json(body(room = "ROOM_2_1", manager = manager.id!!, member = listOf(manager.id!!)))
+            json(body(room = "2-1", manager = manager.id!!, member = listOf(manager.id!!)))
         }.andExpectRoomInUse()
         mockMvc.post("/clubs") {
             bearer(adminToken)
-            json(body(room = "ROOM_3_1", manager = manager.id!!, member = listOf(manager.id!!), teacher = teacherId))
+            json(body(room = "3-1", manager = manager.id!!, member = listOf(manager.id!!), teacher = teacherId))
         }.andExpectTeacherInClub()
         assertEquals(1, clubRepository.count())
     }
@@ -289,7 +290,7 @@ class ClubTest @Autowired constructor(
     // 외래 키 위반이 와도 형식 없는 500이 아니라 TEACHER_NOT_FOUND인지 본다(#26 리뷰).
     @Test
     fun `교직원을 읽은 뒤 그 교직원이 지워져 외래 키에 걸려도 TEACHER_NOT_FOUND`() {
-        val club = club(name = "가", room = ClubRoom.ROOM_2_2, studentNumbers = listOf(1101))
+        val club = club(name = "가", room = "2-2", studentNumbers = listOf(1101))
         val forCreate = teacher("김선생")
         val forUpdate = teacher("김선생")
         val manager = student(3101)
@@ -297,11 +298,11 @@ class ClubTest @Autowired constructor(
 
         mockMvc.post("/clubs") {
             bearer(adminToken)
-            json(body(room = "ROOM_3_1", manager = manager.id!!, member = listOf(manager.id!!), teacher = forCreate.id))
+            json(body(room = "3-1", manager = manager.id!!, member = listOf(manager.id!!), teacher = forCreate.id))
         }.andExpectTeacherNotFound().andExpect { jsonPath("$.message") { value("존재하지 않는 교직원입니다.") } }
         mockMvc.patch("/clubs/${club.id}") {
             bearer(adminToken)
-            json(body(room = "ROOM_2_2", manager = club.manager!!.id!!, member = memberIds(club), teacher = forUpdate.id))
+            json(body(room = "2-2", manager = club.manager!!.id!!, member = memberIds(club), teacher = forUpdate.id))
         }.andExpectTeacherNotFound().andExpect { jsonPath("$.message") { value("존재하지 않는 교직원입니다.") } }
         assertEquals(listOf(club.id), clubRepository.findAll().map { it.id })
         assertEquals(0, teacherRepository.count())
@@ -350,10 +351,9 @@ class ClubTest @Autowired constructor(
             body(logo = "\u3000", manager = id, member = listOf(id)) to "logo",
             body(logo = "a".repeat(256), manager = id, member = listOf(id)) to "logo",
             body(manager = id, member = (1L..51L).toList()) to "member",
-            body(room = "ROOM_9_9", manager = id, member = listOf(id)) to "요청 값이 올바르지 않습니다.",
-            """{"name":"DMS","logo":"logo.png","room":"ROOM_2_1","manager":$id,"member":[$id,null]}""" to "요청 값이 올바르지 않습니다.",
-            """{"name":"DMS","logo":"logo.png","room":"ROOM_2_1","member":[$id]}""" to "요청 값이 올바르지 않습니다.",
-            """{"name":"DMS","logo":"logo.png","room":"ROOM_2_1","manager":$id}""" to "요청 값이 올바르지 않습니다.",
+            """{"name":"DMS","logo":"logo.png","room":"2-1","manager":$id,"member":[$id,null]}""" to "요청 값이 올바르지 않습니다.",
+            """{"name":"DMS","logo":"logo.png","room":"2-1","member":[$id]}""" to "요청 값이 올바르지 않습니다.",
+            """{"name":"DMS","logo":"logo.png","room":"2-1","manager":$id}""" to "요청 값이 올바르지 않습니다.",
             """{"name":"DMS","logo":"logo.png","manager":$id,"member":[$id]}""" to "요청 값이 올바르지 않습니다.",
         ).forEach { (invalid, expectedMessage) ->
             mockMvc.post("/clubs") {
@@ -382,7 +382,7 @@ class ClubTest @Autowired constructor(
             jsonPath("$.id") { value(club.id!!) }
             jsonPath("$.name") { value("DMS") }
             jsonPath("$.logo") { value("logo.png") }
-            jsonPath("$.room") { value("ROOM_2_1") }
+            jsonPath("$.room") { value("2-1") }
             jsonPath("$.manager.id") { value(club.manager!!.id!!) }
             jsonPath("$.manager.studentNumber") { value(2345) }
             jsonPath("$.manager.name") { value("홍길동") }
@@ -427,7 +427,7 @@ class ClubTest @Autowired constructor(
 
     @Test
     fun `조건 없이 조회하면 등록 순으로 첫 페이지 20개와 각 동아리의 구성원을 준다`() {
-        val clubs = (1..21).map { club(name = "동아리$it", room = ClubRoom.entries[it], studentNumbers = listOf(1100 + it, 2100 + it)) }
+        val clubs = (1..21).map { club(name = "동아리$it", room = "교실 $it", studentNumbers = listOf(1100 + it, 2100 + it)) }
 
         mockMvc.get("/clubs") {
             apiKey()
@@ -436,7 +436,7 @@ class ClubTest @Autowired constructor(
             jsonPath("$.content.length()") { value(20) }
             jsonPath("$.content[0].id") { value(clubs.first().id!!) }
             jsonPath("$.content[0].name") { value("동아리1") }
-            jsonPath("$.content[0].room") { value("ROOM_1_2") }
+            jsonPath("$.content[0].room") { value("교실 1") }
             jsonPath("$.content[0].logo") { value("logo.png") }
             jsonPath("$.content[0].manager.studentNumber") { value(1101) }
             jsonPath("$.content[0].member[*].studentNumber") { value(contains(1101, 2101)) }
@@ -452,7 +452,7 @@ class ClubTest @Autowired constructor(
 
     @Test
     fun `page와 size로 원하는 페이지를 준다`() {
-        (1..5).forEach { club(name = "동아리$it", room = ClubRoom.entries[it], studentNumbers = listOf(1100 + it)) }
+        (1..5).forEach { club(name = "동아리$it", room = "교실 $it", studentNumbers = listOf(1100 + it)) }
 
         mockMvc.get("/clubs?page=1&size=2") {
             apiKey()
@@ -467,11 +467,11 @@ class ClubTest @Autowired constructor(
 
     @Test
     fun `동아리명은 일부만 같아도 찾고 %, _, !는 글자 그대로 찾는다`() {
-        club(name = "DMS", room = ClubRoom.ROOM_2_1, studentNumbers = listOf(1101))
-        club(name = "XQUARE DMS", room = ClubRoom.ROOM_2_2, studentNumbers = listOf(1102))
-        club(name = "100%", room = ClubRoom.ROOM_2_3, studentNumbers = listOf(1103))
-        club(name = "a_b", room = ClubRoom.ROOM_2_4, studentNumbers = listOf(1104))
-        club(name = "!", room = ClubRoom.ROOM_2_5, studentNumbers = listOf(1105))
+        club(name = "DMS", room = "2-1", studentNumbers = listOf(1101))
+        club(name = "XQUARE DMS", room = "2-2", studentNumbers = listOf(1102))
+        club(name = "100%", room = "2-3", studentNumbers = listOf(1103))
+        club(name = "a_b", room = "2-4", studentNumbers = listOf(1104))
+        club(name = "!", room = "2-5", studentNumbers = listOf(1105))
 
         expectClubNames("name=DMS", "DMS", "XQUARE DMS")
         listOf("%" to "100%", "_" to "a_b", "!" to "!").forEach { (name, expected) ->
@@ -484,9 +484,9 @@ class ClubTest @Autowired constructor(
 
     @Test
     fun `구성원 이름은 일부만 같아도 찾고 여러 명을 주면 모두 있는 동아리만 준다`() {
-        club(name = "가", room = ClubRoom.ROOM_2_1, studentNumbers = listOf(1101, 1102), names = listOf("박철수", "김민수"))
-        club(name = "나", room = ClubRoom.ROOM_2_2, studentNumbers = listOf(1103, 1104), names = listOf("이철수", "최지훈"))
-        club(name = "다", room = ClubRoom.ROOM_2_3, studentNumbers = listOf(1105), names = listOf("정민수"))
+        club(name = "가", room = "2-1", studentNumbers = listOf(1101, 1102), names = listOf("박철수", "김민수"))
+        club(name = "나", room = "2-2", studentNumbers = listOf(1103, 1104), names = listOf("이철수", "최지훈"))
+        club(name = "다", room = "2-3", studentNumbers = listOf(1105), names = listOf("정민수"))
 
         expectClubNames("member=철수", "가", "나")
         expectClubNames("member=민수", "가", "다")
@@ -497,9 +497,9 @@ class ClubTest @Autowired constructor(
 
     @Test
     fun `구성원 이름의 %, _, !는 글자 그대로 찾는다`() {
-        club(name = "가", room = ClubRoom.ROOM_2_1, studentNumbers = listOf(1101), names = listOf("100%"))
-        club(name = "나", room = ClubRoom.ROOM_2_2, studentNumbers = listOf(1102), names = listOf("a_b"))
-        club(name = "다", room = ClubRoom.ROOM_2_3, studentNumbers = listOf(1103), names = listOf("!"))
+        club(name = "가", room = "2-1", studentNumbers = listOf(1101), names = listOf("100%"))
+        club(name = "나", room = "2-2", studentNumbers = listOf(1102), names = listOf("a_b"))
+        club(name = "다", room = "2-3", studentNumbers = listOf(1103), names = listOf("!"))
 
         listOf("%" to "가", "_" to "나", "!" to "다").forEach { (member, expected) ->
             mockMvc.get("/clubs") {
@@ -511,12 +511,12 @@ class ClubTest @Autowired constructor(
 
     @Test
     fun `교실과 담당 선생님 이름으로 찾는다`() {
-        club(name = "가", room = ClubRoom.ROOM_2_1, studentNumbers = listOf(1101), teacherName = "김선생")
-        club(name = "나", room = ClubRoom.ROOM_2_2, studentNumbers = listOf(1102), teacherName = "김진경")
-        club(name = "다", room = ClubRoom.ROOM_2_3, studentNumbers = listOf(1103))
+        club(name = "가", room = "2-1", studentNumbers = listOf(1101), teacherName = "김선생")
+        club(name = "나", room = "2-2", studentNumbers = listOf(1102), teacherName = "김진경")
+        club(name = "다", room = "2-3", studentNumbers = listOf(1103))
 
-        expectClubNames("room=ROOM_2_2", "나")
-        expectClubNames("room=ROOM_5_9")
+        expectClubNames("room=2-2", "나")
+        expectClubNames("room=5-9")
         // 교직원 검색처럼 선생님 이름은 정확히 일치하는 것만 찾는다.
         expectClubNames("teacher=김선생", "가")
         expectClubNames("teacher=진경")
@@ -524,12 +524,12 @@ class ClubTest @Autowired constructor(
 
     @Test
     fun `조건을 여러 개 주면 모두 만족하는 동아리만 준다`() {
-        club(name = "DMS", room = ClubRoom.ROOM_2_1, studentNumbers = listOf(1101), names = listOf("박철수"), teacherName = "김선생")
-        club(name = "DMS2", room = ClubRoom.ROOM_2_2, studentNumbers = listOf(1102), names = listOf("박철수"), teacherName = "김진경")
-        club(name = "XQUARE", room = ClubRoom.ROOM_2_3, studentNumbers = listOf(1103), names = listOf("박철수"))
+        club(name = "DMS", room = "2-1", studentNumbers = listOf(1101), names = listOf("박철수"), teacherName = "김선생")
+        club(name = "DMS2", room = "2-2", studentNumbers = listOf(1102), names = listOf("박철수"), teacherName = "김진경")
+        club(name = "XQUARE", room = "2-3", studentNumbers = listOf(1103), names = listOf("박철수"))
 
-        expectClubNames("name=DMS&member=철수&room=ROOM_2_1&teacher=김선생", "DMS")
-        expectClubNames("name=DMS&room=ROOM_2_3")
+        expectClubNames("name=DMS&member=철수&room=2-1&teacher=김선생", "DMS")
+        expectClubNames("name=DMS&room=2-3")
     }
 
     @Test
@@ -539,7 +539,6 @@ class ClubTest @Autowired constructor(
             "size=0" to "size: ",
             "size=101" to "size: ",
             "page=21474837&size=100" to "page: ",
-            "room=ROOM_9_9" to "room: 형식이 올바르지 않습니다.",
             (1..11).joinToString("&") { "member=a$it" } to "member: ",
         ).forEach { (query, expectedMessage) ->
             mockMvc.get("/clubs?$query") {
@@ -569,7 +568,7 @@ class ClubTest @Autowired constructor(
 
     @Test
     fun `수정하면 모든 값을 바꾸고 member는 전달한 목록으로 교체한다`() {
-        val club = club(room = ClubRoom.ROOM_2_1)
+        val club = club(room = "2-1")
         val (kept, removed) = studentRepository.findAllByClubIdIn(listOf(club.id!!)).sortedByDescending { it.studentNumber }
         val added = student(3101, "최지훈")
         val teacher = teacher("김선생")
@@ -580,7 +579,7 @@ class ClubTest @Autowired constructor(
                 body(
                     name = "XQUARE",
                     logo = "new.png",
-                    room = "ROOM_3_1",
+                    room = "3-1",
                     manager = added.id!!,
                     member = listOf(kept.id!!, added.id!!),
                     teacher = teacher.id,
@@ -596,7 +595,7 @@ class ClubTest @Autowired constructor(
         }.andExpect {
             jsonPath("$.name") { value("XQUARE") }
             jsonPath("$.logo") { value("new.png") }
-            jsonPath("$.room") { value("ROOM_3_1") }
+            jsonPath("$.room") { value("3-1") }
             jsonPath("$.manager.id") { value(added.id!!) }
             jsonPath("$.member[*].id") { value(contains(kept.id!!.toInt(), added.id!!.toInt())) }
             jsonPath("$.teacher.id") { value(teacher.id!!) }
@@ -626,19 +625,19 @@ class ClubTest @Autowired constructor(
 
     @Test
     fun `자기 동아리의 교실, 구성원, 담당 선생님은 그대로 두고 수정할 수 있다`() {
-        val club = club(room = ClubRoom.ROOM_2_1, withTeacher = true)
+        val club = club(room = "2-1", withTeacher = true)
         val teacherId = teacherRepository.findAll().single().id!!
 
         mockMvc.patch("/clubs/${club.id}") {
             bearer(adminToken)
-            json(body(name = "바뀐 이름", room = "ROOM_2_1", manager = club.manager!!.id!!, member = memberIds(club), teacher = teacherId))
+            json(body(name = "바뀐 이름", room = "2-1", manager = club.manager!!.id!!, member = memberIds(club), teacher = teacherId))
         }.andExpect { status { isOk() } }
 
         mockMvc.get("/clubs/${club.id}") {
             apiKey()
         }.andExpect {
             jsonPath("$.name") { value("바뀐 이름") }
-            jsonPath("$.room") { value("ROOM_2_1") }
+            jsonPath("$.room") { value("2-1") }
             jsonPath("$.member.length()") { value(2) }
             jsonPath("$.teacher.id") { value(teacherId) }
         }
@@ -646,28 +645,28 @@ class ClubTest @Autowired constructor(
 
     @Test
     fun `다른 동아리의 교실, 구성원, 담당 선생님으로 바꾸면 에러를 주고 바꾸지 않는다`() {
-        val club = club(name = "가", room = ClubRoom.ROOM_2_1, studentNumbers = listOf(1101))
-        val other = club(name = "나", room = ClubRoom.ROOM_2_2, studentNumbers = listOf(1102), teacherName = "김선생")
+        val club = club(name = "가", room = "2-1", studentNumbers = listOf(1101))
+        val other = club(name = "나", room = "2-2", studentNumbers = listOf(1102), teacherName = "김선생")
         val managerId = club.manager!!.id!!
         val otherTeacherId = teacherRepository.findAll().single().id!!
 
         mockMvc.patch("/clubs/${club.id}") {
             bearer(adminToken)
-            json(body(room = "ROOM_2_2", manager = managerId, member = listOf(managerId)))
+            json(body(room = "2-2", manager = managerId, member = listOf(managerId)))
         }.andExpectRoomInUse()
         mockMvc.patch("/clubs/${club.id}") {
             bearer(adminToken)
-            json(body(room = "ROOM_2_1", manager = managerId, member = listOf(managerId, other.manager!!.id!!)))
+            json(body(room = "2-1", manager = managerId, member = listOf(managerId, other.manager!!.id!!)))
         }.andExpectStudentInClub()
         mockMvc.patch("/clubs/${club.id}") {
             bearer(adminToken)
-            json(body(room = "ROOM_2_1", manager = managerId, member = listOf(managerId), teacher = otherTeacherId))
+            json(body(room = "2-1", manager = managerId, member = listOf(managerId), teacher = otherTeacherId))
         }.andExpectTeacherInClub()
 
         mockMvc.get("/clubs/${club.id}") {
             apiKey()
         }.andExpect {
-            jsonPath("$.room") { value("ROOM_2_1") }
+            jsonPath("$.room") { value("2-1") }
             jsonPath("$.teacher") { value(null as Any?) }
         }
         expectStudentClub(other.manager!!.id!!, other.id!!)
@@ -677,20 +676,20 @@ class ClubTest @Autowired constructor(
 
     @Test
     fun `동시 수정으로 중복 검사를 통과해도 교실이나 교직원이 겹치면 같은 에러를 준다`() {
-        val club = club(name = "가", room = ClubRoom.ROOM_2_1, studentNumbers = listOf(1101))
-        club(name = "나", room = ClubRoom.ROOM_2_2, studentNumbers = listOf(1102), teacherName = "김선생")
+        val club = club(name = "가", room = "2-1", studentNumbers = listOf(1101))
+        club(name = "나", room = "2-2", studentNumbers = listOf(1102), teacherName = "김선생")
         val managerId = club.manager!!.id!!
         val otherTeacherId = teacherRepository.findAll().single().id!!
-        doReturn(false).`when`(spiedClubRepository).existsByRoomExcept(any(ClubRoom::class.java) ?: ClubRoom.ROOM_1_1, any())
+        doReturn(false).`when`(spiedClubRepository).existsByRoomExcept(anyString(), any())
         doReturn(false).`when`(spiedClubRepository).existsByTeacherExcept(anyLong(), any())
 
         mockMvc.patch("/clubs/${club.id}") {
             bearer(adminToken)
-            json(body(room = "ROOM_2_2", manager = managerId, member = listOf(managerId)))
+            json(body(room = "2-2", manager = managerId, member = listOf(managerId)))
         }.andExpectRoomInUse()
         mockMvc.patch("/clubs/${club.id}") {
             bearer(adminToken)
-            json(body(room = "ROOM_2_1", manager = managerId, member = listOf(managerId), teacher = otherTeacherId))
+            json(body(room = "2-1", manager = managerId, member = listOf(managerId), teacher = otherTeacherId))
         }.andExpectTeacherInClub()
     }
 
@@ -793,14 +792,14 @@ class ClubTest @Autowired constructor(
 
     @Test
     fun `삭제한 동아리의 교실, 학생, 선생님으로 새 동아리를 만들 수 있다`() {
-        val club = club(room = ClubRoom.ROOM_2_1, withTeacher = true)
+        val club = club(room = "2-1", withTeacher = true)
         val members = memberIds(club)
         val teacherId = teacherRepository.findAll().single().id!!
         mockMvc.delete("/clubs/${club.id}") { bearer(adminToken) }.andExpect { status { isOk() } }
 
         mockMvc.post("/clubs") {
             bearer(adminToken)
-            json(body(room = "ROOM_2_1", manager = members.first(), member = members, teacher = teacherId))
+            json(body(room = "2-1", manager = members.first(), member = members, teacher = teacherId))
         }.andExpect { status { isCreated() } }
     }
 
@@ -922,9 +921,9 @@ class ClubTest @Autowired constructor(
 
     @Test
     fun `동아리, 학생, 교직원 목록은 동아리 수와 상관없이 같은 수의 쿼리로 조회한다`() {
-        club(name = "가", room = ClubRoom.ROOM_2_1, studentNumbers = listOf(1101, 1102), teacherName = "선생1")
+        club(name = "가", room = "2-1", studentNumbers = listOf(1101, 1102), teacherName = "선생1")
         val oneClub = listOf("/clubs", "/students", "/teachers").map { queryCount(it) }
-        (2..4).forEach { club(name = "가$it", room = ClubRoom.entries[it], studentNumbers = listOf(1200 + it, 1300 + it), teacherName = "선생$it") }
+        (2..4).forEach { club(name = "가$it", room = "교실 $it", studentNumbers = listOf(1200 + it, 1300 + it), teacherName = "선생$it") }
 
         assertEquals(oneClub, listOf("/clubs", "/students", "/teachers").map { queryCount(it) })
     }
@@ -953,7 +952,7 @@ class ClubTest @Autowired constructor(
         val managerId = club.manager!!.id!!
 
         listOf(
-            mockMvc.post("/clubs") { bearer(userToken); json(body(room = "ROOM_3_1", manager = managerId, member = listOf(managerId))) },
+            mockMvc.post("/clubs") { bearer(userToken); json(body(room = "3-1", manager = managerId, member = listOf(managerId))) },
             mockMvc.patch("/clubs/${club.id}") { bearer(userToken); json(body(name = "바뀜", manager = managerId, member = listOf(managerId))) },
             mockMvc.delete("/clubs/${club.id}") { bearer(userToken) },
         ).forEach {
@@ -984,7 +983,7 @@ class ClubTest @Autowired constructor(
     // 첫 번째 학번이 팀장이다. 기본값은 팀장 2345 홍길동, 구성원 2101 박철수.
     private fun club(
         name: String = "DMS",
-        room: ClubRoom = ClubRoom.ROOM_2_1,
+        room: String = "2-1",
         studentNumbers: List<Int> = listOf(2345, 2101),
         names: List<String> = listOf("홍길동", "박철수"),
         withTeacher: Boolean = false,
@@ -1103,7 +1102,7 @@ class ClubTest @Autowired constructor(
     private fun body(
         name: String = "DMS",
         logo: String = "logo.png",
-        room: String = "ROOM_2_1",
+        room: String = "2-1",
         manager: Long,
         member: List<Long>,
         teacher: Long? = null,

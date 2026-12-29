@@ -1,7 +1,8 @@
 package app.xquare.xquareopenapi.domain.club.presentation.dto
 
-import app.xquare.xquareopenapi.domain.club.ClubRoom
+import app.xquare.xquareopenapi.global.validation.CodePointLength
 import app.xquare.xquareopenapi.global.validation.NotBlankText
+import app.xquare.xquareopenapi.global.validation.SafeText
 import io.swagger.v3.oas.annotations.media.Schema
 import jakarta.validation.constraints.NotBlank
 import jakarta.validation.constraints.Size
@@ -22,7 +23,12 @@ data class ClubRequest(
     @field:Schema(description = "동아리 로고 이미지 키(생략·null 가능)", example = "b0c39b24-792f-48cf-9492-ed238ed48486파일1.png")
     val logo: String? = null,
 
-    val room: ClubRoom,
+    // 정해진 목록이 없고 형식도 강제하지 않는다(OPN-170). 저장할 때 normalizeClubRoom()으로 공백을 정리한다. 길이는 정리하기 전 값으로 센다.
+    @field:NotBlankText
+    @field:CodePointLength(max = 20)
+    @field:SafeText
+    @field:Schema(description = "동아리가 사용하는 교실 이름(1~20자). 앞뒤 공백은 지우고 이어진 공백은 한 칸으로 줄여 저장", example = "2-3", minLength = 1, maxLength = 20)
+    val room: String,
 
     @field:Schema(description = "팀장의 학생 id(member에 포함)", example = "1")
     val manager: Long,

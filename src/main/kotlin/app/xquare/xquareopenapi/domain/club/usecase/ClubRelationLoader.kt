@@ -1,6 +1,7 @@
 package app.xquare.xquareopenapi.domain.club.usecase
 
 import app.xquare.xquareopenapi.domain.club.ClubRepository
+import app.xquare.xquareopenapi.domain.club.normalizeClubRoom
 import app.xquare.xquareopenapi.domain.club.presentation.dto.ClubRequest
 import app.xquare.xquareopenapi.domain.student.Student
 import app.xquare.xquareopenapi.domain.student.StudentRepository
@@ -11,6 +12,8 @@ import app.xquare.xquareopenapi.global.error.XquareException
 import org.springframework.stereotype.Component
 
 class ClubRelations(
+    // 공백을 정리하고 다른 동아리와 겹치지 않는지 확인한 교실 이름. 저장할 때는 요청의 값 대신 이 값을 쓴다.
+    val room: String,
     val members: List<Student>,
     val manager: Student,
     val teacher: Teacher?,
@@ -44,12 +47,14 @@ class ClubRelationLoader(
             // 학생처럼 잠그고 읽어서, 읽은 뒤 교직원 삭제가 먼저 커밋되지 못하게 한다(#26 리뷰).
             teacherRepository.findByIdForUpdate(request.teacher) ?: throw XquareException(ErrorCode.TEACHER_NOT_FOUND)
         }
-        if (clubRepository.existsByRoomExcept(request.room, clubId)) throw XquareException(ErrorCode.ROOM_ALREADY_IN_USE)
+        val room = normalizeClubRoom(request.room)
+        if (clubRepository.existsByRoomExcept(room, clubId)) throw XquareException(ErrorCode.ROOM_ALREADY_IN_USE)
         if (members.any { it.belongsToOtherClub(clubId) }) throw XquareException(ErrorCode.STUDENT_ALREADY_IN_CLUB)
         if (request.teacher != null && clubRepository.existsByTeacherExcept(request.teacher, clubId)) {
             throw XquareException(ErrorCode.TEACHER_ALREADY_IN_CLUB)
         }
         return ClubRelations(
+            room,
             members,
             members.single { it.id == request.manager },
             teacher,

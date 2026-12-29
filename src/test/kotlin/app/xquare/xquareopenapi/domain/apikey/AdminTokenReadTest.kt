@@ -2,7 +2,6 @@ package app.xquare.xquareopenapi.domain.apikey
 
 import app.xquare.xquareopenapi.domain.club.Club
 import app.xquare.xquareopenapi.domain.club.ClubRepository
-import app.xquare.xquareopenapi.domain.club.ClubRoom
 import app.xquare.xquareopenapi.domain.schedule.Schedule
 import app.xquare.xquareopenapi.domain.schedule.ScheduleRepository
 import app.xquare.xquareopenapi.domain.schedule.ScheduleSource
@@ -54,7 +53,7 @@ class AdminTokenReadTest @Autowired constructor(
         val teacher = teacherRepository.save(
             Teacher("김선생", 1, 2, TeacherSubject.MATH, "3층 교무실", true, TeacherPosition.ACADEMIC_AFFAIRS),
         )
-        val club = clubRepository.save(Club("DMS", "logo.png", ClubRoom.ROOM_2_1, student, null))
+        val club = clubRepository.save(Club("DMS", "logo.png", "2-1", student, null))
         student.joinClub(club)
         studentRepository.save(student)
         val schedule = scheduleRepository.save(Schedule(LocalDate.of(2026, 9, 5), "체육대회", null, ScheduleSource.SCHOOL))
