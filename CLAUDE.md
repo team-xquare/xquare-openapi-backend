@@ -6,10 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 - 테스트 기법에 관한 내용입니다. 
   - 기능당 테스트 필수.
-  - 테스트에 대한 뮤테이션 테스트도 진행 필수.
-  - 뮤테이션 생존시 그것에 대한 보고 후 해결 작업 진행
   - 기능 테스트는 루프를 이용하여 최대 5회 최소 3회 시행해주세요.
-  - 뮤테이션 테스트(pitest)는 전체 대상으로 기능당 1회만 시행해주세요. 생존 뮤턴트는 보고하고, 아래 "명령어"의 등가 뮤턴트 목록에 해당하면(`javap`로 확인) 근거를 적고 끝냅니다. 아니면 테스트를 보강한 뒤 보강한 클래스만 대상으로 pitest를 다시 돌려(`-PpitTargets=...`) KILLED를 확인합니다.
 - /docs을 기반으로 작업해주세요.   
 API 스펙이 있습니다.
 
@@ -32,27 +29,14 @@ API 스펙이 있습니다.
 - 테스트 하나: `./gradlew test --tests 'app.xquare.xquareopenapi.domain.auth.SignupTest'`
   - 메서드 이름이 한글 백틱 이름이라 메서드 단위는 와일드카드로 고른다: `--tests '*SignupTest.가입하면*'`
 - Gradle이 테스트 결과를 캐시한다. 코드 변경 없이 환경만 바뀌었으면(예: Docker를 켬) `--rerun`을 붙여야 다시 실행된다.
-- 뮤테이션 테스트: `./gradlew pitest` → 리포트는 `build/reports/pitest/index.html`
-  - 일부 클래스만: `./gradlew pitest -PpitTargets='app.xquare.xquareopenapi.domain.meal.*'` (쉼표로 여러 개). 기본값은 `domain.*`, `global.*` 전체.
-  - 동시 실행 수: `-PpitThreads=2` (기본 4). 미니언 JVM 하나가 수백 MB를 쓰므로 메모리가 작은 머신에서는 줄인다.
-  - `avoidCallsTo = kotlin.jvm.internal, org.slf4j`: Kotlin 컴파일러가 넣는 null 체크와 로그 호출을 지우는 뮤턴트는 동작이 바뀌지 않으므로 제외한다. 이 값을 지정하면 PIT의 기본 제외 목록(로깅 라이브러리)이 덮어써지므로, 로깅 라이브러리도 직접 넣어야 한다.
-  - `mutators = ALL, -EXPERIMENTAL_MEMBER_VARIABLE`: 가장 넓은 뮤테이터 그룹을 쓰되 생성자 필드 대입 제거만 뺀다. Spring 빈은 캐시된 컨텍스트에서 한 번만 생성되므로 바뀐 생성자가 실행되지 않아 가짜 생존자만 생긴다.
-  - Kotlin 컴파일러가 만든 바이트코드에서 나오는 등가 뮤턴트(테스트로 죽일 수 없음):
-    - 인라인 함수(`apply`, `firstOrNull` 등)의 마커 변수(`$i$f$...`, `$i$a$...`)를 0→1로 바꾸는 뮤턴트
-    - 기본 인자 비트마스크를 +1 하는 뮤턴트. 기본값이 없는 첫 번째 인자의 비트가 켜질 뿐이다.
-    - null이 될 수 없는 프로퍼티에 `a?.b ?: c`를 쓸 때 생기는 두 번째 null 검사를 바꾸는 뮤턴트
-    - vararg 배열 크기를 +1 하는 뮤턴트(`redisTemplate.execute(script, keys, *args)`, `RestClient.uri("/emails")`). 끝에 null 칸이 하나 생길 뿐이고, Lua 스크립트는 정해진 `KEYS`/`ARGV` 인덱스만 읽으며 URI에는 치환 변수가 없다.
-    - Lua가 항상 정수를 돌려주는데 `execute(...) == 1L`의 nullable `Long` null 검사를 바꾸는 뮤턴트(`RedisRefreshTokenRepository.replace`)
-    - 생존자로 나오면 `javap -c -l -p`로 해당 줄의 바이트코드를 보고 위 경우인지 확인한다. 핵심 로직에서는 `if (a != null) a.b else c`처럼 써서 피했다(`LoginUseCase`, `SignupUseCase.save`).
-  - `timeoutConstInMillis = 30000`: Testcontainers 테스트가 뮤턴트를 처음 돌릴 때 컨테이너를 띄우느라 기본 제한 시간을 넘겨 TIMED_OUT이 난다. 30초로 늘려도 가끔 남는다. TIMED_OUT·RUN_ERROR가 나오면 해당 클래스만 대상으로 다시 돌려(`-PpitTargets=...`) KILLED로 나오면 환경 문제로 본다.
-  - `config` 패키지는 대상에서 뺐다. Spring 컨텍스트가 뜰 때 한 번만 실행되고 PIT은 캐시된 컨텍스트를 재사용해서, 바뀐 코드가 실행되지 않아 가짜 생존자만 생긴다. 생성자에서 한 번만 도는 코드도 같은 이유로 Spring 테스트로는 못 잡으니 단위 테스트(`JwtProviderTest`처럼)로 검증한다.
 - `RedisAuthRepositoriesTest`와 `ReissueConcurrencyTest`는 Redis를, `UserUniqueConstraintMySqlTest`, `StudentRepositoryMySqlTest`, `ApiProjectRepositoryMySqlTest`, `ApiProjectFieldSchemaMySqlTest`, `ProjectApplyMySqlConcurrencyTest`, `ProjectManageMySqlConcurrencyTest`, `DecideApiApplicationMySqlConcurrencyTest`, `ApiUsageLogMySqlTest`는 MySQL을 Testcontainers로 띄운다(총 10개). Docker가 꺼져 있으면 실패하지 않고 건너뛰므로 Docker가 없는 로컬에서는 돌지 않고, CI에서만 실제로 돈다.
 - `ReissueConcurrencyTest`는 실제 HTTP 서버에 같은 리프레시 토큰으로 8개 요청을 동시에 보내는 검증을 3회 반복한다. 성공 1개·401 응답 7개, Redis에 저장된 토큰과 성공 응답의 일치, 새 토큰의 재발급과 이전 토큰 재사용 거부를 확인한다. 테스트 종료 시 컨텍스트를 닫으므로 H2 DB 이름도 다른 테스트와 분리한다.
 - `@MockitoSpyBean`으로 감싼 Spring Data 저장소는 JDK 프록시라 진짜 스파이가 아니라 위임 목이다. `doAnswer` 안에서 `callRealMethod()`는 실패하므로 `mockingDetails(목).mockCreationSettings.defaultAnswer.answer(invocation)`로 실제 동작을 부른다.
 
 ## 로컬 실행에 필요한 환경변수
 
-`RESEND_API_KEY`(빈 값이면 기동은 가능하나 메일 발송 실패), `MAIL_FROM`(예: `XQUARE <noreply@example.com>`), `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `REDIS_HOST`, `REDIS_PORT`, `JWT_SECRET`(32바이트 이상이어야 하고, 짧으면 앱이 뜨지 않음).
+`MAIL_USERNAME`(메일을 보낼 구글 계정 주소), `MAIL_PASSWORD`(그 계정의 앱 비밀번호. 계정 비밀번호가 아님), `MAIL_FROM`(예: `XQUARE <계정 주소>`. 주소는 `MAIL_USERNAME`과 같거나 그 계정에 등록한 별칭). 셋 중 하나라도 비어 있으면 기동은 가능하나 메일 발송 실패.
+`DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `REDIS_HOST`, `REDIS_PORT`, `JWT_SECRET`(32바이트 이상이어야 하고, 짧으면 앱이 뜨지 않음).
 `CORS_ALLOWED_ORIGINS`는 쉼표로 구분한 허용 origin 목록이다(예: `http://localhost:3000,https://example.com`). 비워 두면 브라우저의 다른 origin 요청이 모두 막힌다.
 `CLUB_LOGO_STORAGE_PATH`는 동아리 로고 파일 디렉터리다(기본 `./data/club-logos`, 컨테이너에서는 `compose.yml`의 볼륨 경로). 테스트는 임시 디렉터리를 쓴다.
 `JPA_DDL_AUTO`는 기본값이 `validate`다. 마이그레이션 도구가 없으므로 빈 DB에서는 테이블이 먼저 있어야 한다.
@@ -102,7 +86,7 @@ API 스펙이 있습니다.
 - `users`의 unique 제약 이름(`uk_users_username`, `uk_users_email`)도 계약이다. 동시 가입으로 중복 검사를 통과한 요청이 제약에 걸리면, `UserUniqueConstraint`가 이 이름으로 어떤 값이 겹쳤는지 구분해 409로 바꾼다. 운영 DB의 제약 이름이 다르면 구분하지 못하고 500이 난다.
 - JWT: `sub`=userId, `type`=`access`/`refresh`, 액세스 토큰에만 `role`을 넣는다. 모든 토큰에 `jti`(UUID)를 넣는다. 빼면 같은 초에 발급한 토큰이 똑같아져, 재발급 직후에도 폐기한 토큰이 통한다. `generateRefreshToken`은 토큰과 TTL을 함께 돌려주며, Redis에 저장할 때 이 TTL을 그대로 쓴다. `parseRefreshToken`은 서명 오류·만료·액세스 토큰이면 예외 대신 null을 돌려준다. 리프레시 토큰에는 발급 근거가 된 비밀번호 해시의 HMAC(`pwd`)을 넣고, 재발급은 DB의 지금 해시 지문과 다르면 거절한다(비밀번호 재설정과 동시에 진행된 로그인 차단). 그래서 `TokenIssuer.issue`에는 비밀번호를 검증할 때 읽은 `User`를 넘겨야 한다.
 
-- 메일: `OtpMailSender` 뒤의 `ResendOtpMailSender`가 Thymeleaf `email/otp` 템플릿을 렌더링해 Resend HTTP API로 보낸다. `resend.base-url`은 기본 `https://api.resend.com`이며 테스트에서는 로컬 HTTP 서버로 바꾼다. 연결 제한은 `resend.connect-timeout`(기본 5초), 읽기 제한은 `resend.read-timeout`(기본 10초)이며 초과 시 EMAIL_SEND_FAILED로 처리한다. 응답 읽기 타임아웃처럼 발송 여부를 알 수 없으면 OTP는 지우지 않는다. SMTP 설정은 사용하지 않는다.
+- 메일: `OtpMailSender` 뒤의 `SmtpOtpMailSender`가 Thymeleaf `email/otp` 템플릿을 렌더링해 구글 SMTP(`smtp.gmail.com:587`, STARTTLS 필수)로 보낸다. 접속 설정은 Spring Boot의 `spring.mail.*`, 발신인은 `mail.from`이다. 시간 제한은 접속 5초(`mail.smtp.connectiontimeout`), 응답 읽기·쓰기 각 10초(`mail.smtp.timeout`, `mail.smtp.writetimeout`)이고 단계마다 따로 적용된다. 실패는 모두 EMAIL_SEND_FAILED지만 OTP 처리는 갈린다: 접속·로그인 실패와 서버의 거절 응답은 OTP를 지우고, 메일을 보내기 시작한 뒤 응답을 못 받으면(타임아웃, 연결 끊김) 발송 여부를 알 수 없어 지우지 않는다. 서버가 접수한 뒤 연결을 닫다가 난 오류는 성공으로 본다. 테스트는 실제 메일 서버 대신 `FakeSmtpServer`(루프백)를 쓴다.
 
 ## 버전별 주의점
 

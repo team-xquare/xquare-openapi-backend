@@ -14,6 +14,21 @@ spring:
     redis:
       host: ${REDIS_HOST}
       port: ${REDIS_PORT}
+  # 이메일 OTP를 보내는 구글 SMTP. username은 구글 계정 주소, password는 계정 비밀번호가 아니라 앱 비밀번호다.
+  # 비어 있으면 앱은 뜨고 발송만 실패한다. starttls.required라서 암호화하지 못하면 계정을 보내지 않고 실패한다.
+  # 시간 제한(밀리초)은 전체 발송이 아니라 접속 한 번, 응답 읽기 한 번, 쓰기 한 번마다 적용된다.
+  mail:
+    host: smtp.gmail.com
+    port: 587
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      "[mail.smtp.auth]": true
+      "[mail.smtp.starttls.enable]": true
+      "[mail.smtp.starttls.required]": true
+      "[mail.smtp.connectiontimeout]": 5000
+      "[mail.smtp.timeout]": 10000
+      "[mail.smtp.writetimeout]": 10000
   # 파일을 받는 API는 동아리 로고뿐이다. max-file-size는 UploadClubLogoUseCase.MAX_SIZE(2MB)와 같게 둔다.
   # 넘으면 GlobalExceptionHandler가 413 CLUB_LOGO_TOO_LARGE로 응답한다. 요청 전체 상한은 multipart 헤더 몫만큼 여유를 둔다.
   servlet:
@@ -53,12 +68,9 @@ club-logo:
 cors:
   allowed-origins: ${CORS_ALLOWED_ORIGINS:}
 
-resend:
-  api-key: ${RESEND_API_KEY:}
+# OTP 메일의 발신인. 주소는 MAIL_USERNAME과 같거나 그 계정에 등록한 별칭이어야 한다.
+mail:
   from: ${MAIL_FROM:}
-  base-url: https://api.resend.com
-  connect-timeout: 5s
-  read-timeout: 10s
 
 # 나이스 급식·학사일정 동기화. api-key가 비어 있으면 동기화를 건너뛴다(앱은 뜬다).
 # 기본 학교는 대덕소프트웨어마이스터고등학교(대전광역시교육청 G10, 학교 코드 7430310).

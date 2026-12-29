@@ -116,10 +116,25 @@ compose의 모든 서비스가 `restart: unless-stopped`라 서버가 재부팅�
 - `JWT_SECRET`: 32바이트 이상. 서버마다 따로 만든다(`openssl rand -hex 32`). 그래서 스테이징 토큰은 운영에서 통하지 않는다.
 - `JPA_DDL_AUTO=validate`
 - `CORS_ALLOWED_ORIGINS`: 프론트엔드 origin. 비우면 브라우저의 다른 origin 요청이 모두 막힌다.
-- 선택: `RESEND_API_KEY`, `MAIL_FROM`(없으면 OTP 메일 발송 실패), `NEIS_API_KEY`(없으면 급식·학사일정 동기화를 건너뜀). 그 밖의 키는 `src/main/resources/application.yaml` 참고.
+- 선택: `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM`(하나라도 없으면 OTP 메일 발송 실패. 아래 "메일 발송 계정" 참고), `NEIS_API_KEY`(없으면 급식·학사일정 동기화를 건너뜀). 그 밖의 키는 `src/main/resources/application.yaml` 참고.
 - `CLUB_LOGO_STORAGE_PATH`는 `.env`가 아니라 `compose.yml`이 넣는다(볼륨 경로와 맞아야 하므로). 위 "동아리 로고 파일" 참고.
 
 `.env`는 커밋하지 않고 서버에만 둔다. 값을 바꾼 뒤에는 `docker compose up -d app`으로 컨테이너를 다시 만들어야 반영된다.
+
+### 메일 발송 계정 (구글 SMTP)
+
+OTP 메일은 구글 계정으로 `smtp.gmail.com:587`에 로그인해 보낸다.
+
+1. 보낼 구글 계정에 2단계 인증을 켜고 [앱 비밀번호](https://support.google.com/accounts/answer/185833)를 만든다. 학교·회사 계정은 관리자 설정에 따라 만들 수 없을 수 있다.
+2. `.env`에 넣는다. 앱 비밀번호 16자리는 공백 없이 적는다.
+   - `MAIL_USERNAME`: 구글 계정 주소
+   - `MAIL_PASSWORD`: 앱 비밀번호(계정 비밀번호가 아님)
+   - `MAIL_FROM`: 발신인. 예: `XQUARE <계정 주소>`. 주소는 `MAIL_USERNAME`과 같거나 그 계정의 "다른 주소에서 메일 보내기"에 등록한 별칭이어야 한다.
+3. 서버에서 바깥으로 나가는 TCP 587이 열려 있는지 확인한다: `nc -vz -w 5 smtp.gmail.com 587`
+
+구글 계정 비밀번호를 바꾸면 앱 비밀번호가 모두 폐기되므로 새로 만들어 넣어야 한다. 개인 계정은 [하루 500통](https://support.google.com/mail/answer/22839)까지 보낼 수 있다.
+
+Resend를 쓰던 서버는 이 버전을 배포하기 **전에** 위 값을 넣는다. 넣지 않으면 앱은 뜨지만 OTP 메일이 모두 실패한다. `RESEND_API_KEY`는 더 이상 읽지 않으므로 배포를 확인한 뒤 지운다.
 
 ## 동아리 로고 파일
 
