@@ -1,11 +1,13 @@
 package app.xquare.xquareopenapi.domain.auth.usecase
 
+import app.xquare.xquareopenapi.domain.auth.presentation.dto.EmailOtpPurpose
 import app.xquare.xquareopenapi.domain.auth.presentation.dto.EmailOtpSendRequest
 import app.xquare.xquareopenapi.global.dto.MessageResponse
 import app.xquare.xquareopenapi.domain.auth.repository.EmailOtpRepository
 import app.xquare.xquareopenapi.domain.auth.repository.OtpSendRejection
 import app.xquare.xquareopenapi.domain.auth.mail.OtpMailMaybeSentException
 import app.xquare.xquareopenapi.domain.auth.mail.OtpMailSender
+import app.xquare.xquareopenapi.domain.user.UserRepository
 import app.xquare.xquareopenapi.global.error.ErrorCode
 import app.xquare.xquareopenapi.global.error.XquareException
 import org.slf4j.LoggerFactory
@@ -18,9 +20,12 @@ class SendEmailOtpUseCase(
     private val emailOtpRepository: EmailOtpRepository,
     private val mailSender: OtpMailSender,
     private val random: SecureRandom,
+    private val userRepository: UserRepository,
 ) {
     fun execute(request: EmailOtpSendRequest, ip: String): MessageResponse {
         val email = normalizeOtpEmail(request.email)
+        // 발송 제한을 세기 전에 확인한다. 잘못 고른 이메일로 쿨다운·발송 횟수가 줄지 않게 하려는 것이다.
+        checkRegistration(email, request.purpose)
         val otp = random.nextInt(100000, 1000000).toString()
         val limit = try {
             emailOtpRepository.save(email, otpIpKey(ip), otp, Duration.ofSeconds(300))
@@ -45,6 +50,18 @@ class SendEmailOtpUseCase(
             throw sendFailed(email, otp, e)
         }
         return MessageResponse("인증코드를 발송했습니다.")
+    }
+
+    private fun checkRegistration(email: String, purpose: EmailOtpPurpose?) {
+        when (purpose) {
+            EmailOtpPurpose.SIGNUP -> if (userRepository.existsByEmail(email)) {
+                throw XquareException(ErrorCode.EMAIL_ALREADY_EXISTS)
+            }
+            EmailOtpPurpose.PASSWORD_RESET -> if (!userRepository.existsByEmail(email)) {
+                throw XquareException(ErrorCode.USER_NOT_FOUND)
+            }
+            null -> Unit
+        }
     }
 
     // 쿨다운과 발송 횟수는 되돌리지 않는다. 타임아웃이면 메일이 실제로 나갔을 수 있고,

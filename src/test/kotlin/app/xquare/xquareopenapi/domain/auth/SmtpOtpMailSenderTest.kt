@@ -6,6 +6,7 @@ import app.xquare.xquareopenapi.domain.auth.mail.OtpMailMaybeSentException
 import app.xquare.xquareopenapi.domain.auth.mail.SmtpOtpMailSender
 import app.xquare.xquareopenapi.domain.auth.presentation.dto.EmailOtpSendRequest
 import app.xquare.xquareopenapi.domain.auth.usecase.SendEmailOtpUseCase
+import app.xquare.xquareopenapi.domain.user.UserRepository
 import app.xquare.xquareopenapi.global.error.ErrorCode
 import app.xquare.xquareopenapi.global.error.XquareException
 import app.xquare.xquareopenapi.global.mail.OtpMailProperties
@@ -14,6 +15,7 @@ import jakarta.mail.Session
 import jakarta.mail.internet.InternetAddress
 import jakarta.mail.internet.MimeMessage
 import org.junit.jupiter.api.Test
+import org.mockito.Mockito.mock
 import org.springframework.boot.autoconfigure.AutoConfigurations
 import org.springframework.boot.env.YamlPropertySourceLoader
 import org.springframework.boot.mail.autoconfigure.MailProperties
@@ -248,7 +250,9 @@ class SmtpOtpMailSenderTest {
     private fun assertSendFails(sender: SmtpOtpMailSender, otpKept: Boolean): String? {
         val repository = FakeEmailOtpRepository(TEST_OTP_PROPERTIES)
         val error = assertFailsWith<XquareException> {
-            SendEmailOtpUseCase(repository, sender, SecureRandom()).execute(EmailOtpSendRequest(EMAIL), "127.0.0.1")
+            // purpose를 보내지 않으므로 가입 여부는 조회하지 않는다.
+            SendEmailOtpUseCase(repository, sender, SecureRandom(), mock(UserRepository::class.java))
+                .execute(EmailOtpSendRequest(EMAIL), "127.0.0.1")
         }
         assertEquals(ErrorCode.EMAIL_SEND_FAILED, error.errorCode)
         assertEquals(if (otpKept) setOf(EMAIL) else emptySet(), repository.otps.keys)
