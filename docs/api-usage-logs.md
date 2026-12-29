@@ -32,6 +32,7 @@
 - `level`: `PUBLIC`, `SCHOOL`, `RESTRICTED` 중 하나. 저장된 단계와 정확히 일치하는 행만 반환하며 단계가 없는 행은 제외합니다. 빈 값, 소문자, 공백, 목록에 없는 값은 `400 INVALID_INPUT`입니다.
 - `projectId`, `userId`: 저장된 id와 정확히 일치하는 행. 정수가 아니면 `400 INVALID_INPUT`입니다.
 - `errorCode`: 정의된 에러 코드 이름 하나(예: `INVALID_API_KEY`). 정의되지 않은 값(대소문자 다름 포함)은 `400 INVALID_INPUT`입니다.
+- `keyOnly`: `true`면 API 키로 프로젝트를 찾은 호출(`projectId`가 있는 행)만 반환합니다. 만료된 키·분야 미승인 거절과 키로 인증된 뒤의 업무 오류는 포함하고, JWT 호출(ADMIN 토큰으로 키 조회 경로를 부른 경우 포함), 키 없는 공개 조회, 맞지 않는 키(`INVALID_API_KEY`, 프로젝트가 없어 `errorCode`로 찾음)는 제외합니다. 생략하거나 `false`면 전체이며, boolean으로 읽을 수 없는 값(예: `abc`)은 `400 INVALID_INPUT`입니다.
 - 모든 필터는 AND로 결합합니다. 예: `GET /admin/api-usage-logs?level=RESTRICTED&errorCode=API_KEY_FIELD_FORBIDDEN&projectId=3`.
 - `page`: 0–1000(기본 0). `size`: 1–100(기본 20). `occurredAt` 내림차순, 동일 시각이면 `id` 내림차순입니다. 응답은 기존 `content`, `page`, `size`, `totalCount`, `totalPage` 형식이며, `content`의 각 행은 필수 필드와 선택 필드(`projectId`, `projectName`, `userId`, `applicantName`, `keyPrefix`, `errorCode`, `accessLevel`, 없으면 null)를 모두 포함합니다. `projectName`·`applicantName`은 상세와 같은 의미(조회 시점의 프로젝트 이름·`userId` 사용자 이름, 대상이 없거나 지워졌으면 null)이며, 페이지의 id 목록으로 프로젝트·사용자를 한 번씩만 읽어 붙입니다(행마다 조회하지 않음). 연속 페이지 조회 시 `from`/`to`를 고정해도 동시 기록이 들어오면 오프셋이 달라질 수 있습니다.
 - 범위·타입 오류는 조회 트랜잭션 전에 `400 INVALID_INPUT`을 반환합니다. 연결 획득과 트랜잭션 종료를 포함한 조회 저장소 오류는 `500 INTERNAL_SERVER_ERROR`, 잠금 충돌은 기존대로 `409 CONCURRENT_UPDATE`입니다.

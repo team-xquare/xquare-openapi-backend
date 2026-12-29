@@ -802,6 +802,40 @@ class ApiUsageLogHttpTest @Autowired constructor(
     }
 
     @Test
+    fun `keyOnly는 키로 프로젝트를 찾은 호출만 남기고 키 경로를 부른 JWT 호출은 빼며 다른 필터와 AND다`() {
+        val admin = jwtProvider.generateAccessToken(1L, Role.ADMIN)
+        assertEquals(200, send("GET", LIST, admin).statusCode())
+        jdbc.update("delete from api_project_fields")
+        jdbc.update("delete from api_projects")
+        val key = ApiKeySecret.generate()
+        val projectId = seedProject(ownerId = 51L, name = "키 호출만", rawKey = key, fields = listOf("STUDENT"))
+        jdbc.update("delete from api_usage_logs")
+
+        assertEquals(200, send("GET", "/students", apiKey = key).statusCode())
+        assertCode(send("GET", "/students/987654321", apiKey = key), 404, "STUDENT_NOT_FOUND")
+        // ADMIN 토큰이 키 조회 경로를 불러도 토큰 필터가 먼저 인증해 프로젝트가 남지 않는다.
+        assertEquals(200, send("GET", "/students", jwtProvider.generateAccessToken(7L, Role.ADMIN)).statusCode())
+        assertEquals(200, send("GET", "/notices", jwtProvider.generateAccessToken(52L, Role.USER)).statusCode())
+        assertCode(send("GET", "/students", apiKey = "xq_not-a-registered-key"), 401, "INVALID_API_KEY")
+        awaitRows(5)
+
+        fun rows(filter: String) = json(send("GET", "$LIST?$filter", admin)).path("content").values()
+            .map { listOf(it.path("route").asString(), it.path("status").asInt(), if (it.path("projectId").isNull) null else it.path("projectId").asLong()) }
+        val keyRows = listOf(listOf("/students/{studentId}", 404, projectId), listOf("/students", 200, projectId))
+        assertEquals(keyRows, rows("keyOnly=true"))
+        assertEquals(listOf(listOf("/students", 200, projectId)), rows("keyOnly=true&status=200"))
+        assertEquals(keyRows, rows("keyOnly=true&level=RESTRICTED"))
+        assertEquals(4, rows("level=RESTRICTED").size)
+        assertEquals(emptyList(), rows("keyOnly=true&errorCode=INVALID_API_KEY"))
+        assertEquals(emptyList(), rows("keyOnly=true&userId=7"))
+        assertEquals(5, rows("keyOnly=false").size)
+        assertEquals(rows(""), rows("keyOnly=false"))
+        assertCode(send("GET", "$LIST?keyOnly=abc", admin), 400, "INVALID_INPUT")
+        jdbc.update("delete from api_project_fields")
+        jdbc.update("delete from api_projects")
+    }
+
+    @Test
     fun `상태 묶음은 범위로 거르고 status와 AND로 적용하며 목록에 없는 값은 400이다`() {
         val admin = jwtProvider.generateAccessToken(1L, Role.ADMIN)
         jdbc.update("delete from api_usage_logs")

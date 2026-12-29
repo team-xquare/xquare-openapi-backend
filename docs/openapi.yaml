@@ -5106,6 +5106,11 @@ paths:
         required: false
         description: '오류 응답의 code(예: INVALID_API_KEY). 정의된 에러 코드가 아니면 400입니다.'
         schema: {type: string, maxLength: 40, example: INVALID_API_KEY}
+      - name: keyOnly
+        in: query
+        required: false
+        description: 'true면 API 키로 프로젝트를 찾은 호출(projectId가 있는 기록)만 돌려줍니다. JWT 호출·키 없는 공개 조회·맞지 않는 키(INVALID_API_KEY)는 빠집니다. 다른 필터와 AND로 적용합니다.'
+        schema: {type: boolean, default: false}
       - name: page
         in: query
         schema: {type: integer, format: int32, minimum: 0, maximum: 1000, default: 0}

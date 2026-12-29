@@ -88,6 +88,9 @@ class GetApiUsageLogsUseCase(
             }
             level?.let { conditions += cb.equal(root.get<String>("accessLevel"), it.name) }
             request.projectId?.let { conditions += cb.equal(root.get<Long>("projectId"), it) }
+            // project_id는 ApiKeyAuthenticationFilter가 키로 프로젝트를 찾았을 때만 key_prefix와 함께 남긴다.
+            // 인덱스(project_id, occurred_at)가 있는 열이라 키 호출이 드문 기간에도 그 행만 읽는다.
+            if (request.keyOnly) conditions += cb.isNotNull(root.get<Long>("projectId"))
             request.userId?.let { conditions += cb.equal(root.get<Long>("userId"), it) }
             errorCode?.let { conditions += cb.equal(root.get<String>("errorCode"), it.name) }
             if (fieldRoutes != null) {
